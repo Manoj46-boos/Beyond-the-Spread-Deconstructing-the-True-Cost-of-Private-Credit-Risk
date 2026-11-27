@@ -217,6 +217,12 @@ export function bigTextScene(g: SceneCtx): void {
   // PHASE-0 round 2: the underline sits at 0.62H between line 2 (0.50H)
   // and the host (0.672H) — the three-element stack leaves no 20% gap.
   const up2 = clamp01((t - 1500) / 700);
+  // MARKET REVIEW A4 (THE RULE BECOMES AN OBJECT): the underline was a bare
+  // gold rule the host's fingertip hovered beside — the "stick balancing a
+  // stick" read. The rule now ends in a gold end-cap knob the fist WRAPS,
+  // and the gripped end yields 5px under his weight (the sag) once the grip
+  // lands — the statement's rule is held, not decorated by.
+  const sag = 5 * clamp01((t - 2400) / 400);
   if (up2 > 0) {
     ctx.save();
     ctx.globalAlpha = up2;
@@ -226,25 +232,27 @@ export function bigTextScene(g: SceneCtx): void {
     // AUDIT-ROUND-3 (Fix 4): the underline WIPES left→right (a drawn
     // gesture under the words) instead of expanding from the center
     // (a loading bar). Reading direction = wipe direction.
-    // B4 FIX (100-JUDGE PANEL REPORT §2.2 — STATIC RULES CUT THROUGH THE
-    // FIGURE): the rule wiped to 1240 — INTO the host's standing zone —
-    // and passed behind/through his pointing arm while he arrived (the
-    // engine solved hand-vs-text clearance but never rule-vs-figure). The
-    // rule now ends 96px clear of the body core: w 560 → 480, and
-    // the contact verb retargets to the NEW end-cap so the palm still
-    // brackets the statement's underline (contact-by-design preserved,
-    // no shaft crossing at any frame of the wipe).
-    // U16 (Market Visual Review defect #4 — THE HOST NEVER COVERS THE
-    // TITLE): at x1310 the figure's head/torso crossed the centered kicker
-    // line's right edge (the 6:30 occlusion). The staging moves the host
-    // 90px right (body core 1328-1472, clear of the line's ~1285px edge)
-    // and the rule extends to 1300 so the contact verb still LANDS — the
-    // fingertip kisses the rule's end-cap, the title stays readable.
+    // B4 FIX: the rule ends 96px clear of the body core; U16: the staging
+    // keeps the title readable while the fingertip kisses the rule's
+    // end-cap.
     const w = 620 * easeOutCubic(up2);
+    const endX = W / 2 - 280 + w;
+    const endY = H * 0.585 + sag;
     ctx.beginPath();
     ctx.moveTo(W / 2 - 280, H * 0.585);
-    ctx.lineTo(W / 2 - 280 + w, H * 0.585);
+    ctx.quadraticCurveTo((W / 2 - 280 + endX) / 2, H * 0.585, endX, endY);
     ctx.stroke();
+    // the end-cap knob — the grip's physical anchor
+    if (w > 560) {
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(endX, endY, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(endX, endY, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
   }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — bigText lands the
@@ -277,16 +285,12 @@ export function bigTextScene(g: SceneCtx): void {
     // AUDIT-3 / §2.4 (report Phase 2.4 — SQUASH ON LANDINGS): the count
     // host LANDS — a 300ms volume-preserving squash about his feet as he
     // arrives (the film's loudest words get a body that receives them).
-    // 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY (report §6
-    // Phase 1). The count host's data is the STATEMENT — the near hand
-    // SOLVES onto the gold underline's right end-cap (1160, 632 — the B4
-    // shortened rule): the palm
-    // BRACKETS the statement's underline while the far hand keeps the
-    // count2 tally raised. The host steps in from W*0.83 to 1330 so the
-    // underline tip is inside the 131px arm envelope (shoulder (1334, 543)
-    // → tip lands); the body core 1256-1404 stays 96px right of the
-    // underline's full extent (wipe ends 1160). Ground 735 keeps the feet
-    // band clear of the 2-row pill (top 796).
+    // 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY + MARKET
+    // REVIEW A4: the near hand now FIST-GRIPS the underline's end-cap knob
+    // (1300, 0.585H + sag) — the wrist solve wraps the cap, the rule yields
+    // 5px under the grip, and the figure stands at 1360 (was 1400) so the
+    // target sits 127px from the shoulder vs the 131px envelope: the hand
+    // LANDS instead of hovering short of a bare line.
     const sinceLand = t - 2200;
     const squash = sinceLand >= 0 && sinceLand < 300
       ? Math.sin((sinceLand / 300) * Math.PI)
@@ -296,7 +300,7 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1400, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1300, y: H * 0.585 + 1, hand: 'palm' } }, 31);
+      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 2200 } }, 31);
   }
 }
 
@@ -1147,13 +1151,43 @@ export function commentPromptScene(g: SceneCtx): void {
   ctx.save();
   ctx.globalAlpha = ap;
   ctx.textAlign = 'center';
+  // MARKET REVIEW A3 (1/3 — THE TITLE NEVER CLIPS): the question drew at a
+  // fixed 84px and ran off the frame edge ("…IC meetin|"). Auto-fit: shrink
+  // to the frame's safe width, then fall back to a balanced two-line wrap —
+  // a 62px floor keeps the editorial weight.
+  const safeW = W - 200;
   setFont(ctx, 84, 700);
+  let qSize = 84;
+  while (ctx.measureText(q).width > safeW && qSize > 62) {
+    qSize -= 2;
+    setFont(ctx, qSize, 700);
+  }
   ctx.fillStyle = PALETTE.ink;
-  ctx.fillText(q, W / 2, H * 0.32);
+  if (ctx.measureText(q).width <= safeW) {
+    ctx.fillText(q, W / 2, H * 0.32);
+  } else {
+    const mid = Math.floor(q.length / 2);
+    let cut = q.indexOf(' ', mid);
+    if (cut < 0) cut = q.lastIndexOf(' ', mid);
+    const l1 = q.slice(0, cut), l2 = q.slice(cut + 1);
+    let s2 = qSize;
+    setFont(ctx, s2, 700);
+    while ((ctx.measureText(l1).width > safeW || ctx.measureText(l2).width > safeW) && s2 > 58) {
+      s2 -= 2;
+      setFont(ctx, s2, 700);
+    }
+    ctx.fillText(l1, W / 2, H * 0.32 - s2 * 0.1);
+    ctx.fillText(l2, W / 2, H * 0.32 + s2 * 1.08);
+  }
+  // MARKET REVIEW A3 (2/3 — THE SUB STOPS AT THE HOST): the sub drew full
+  // width and its tail ran behind the figure's head. It now wraps at 0.54W
+  // (≤2 lines) so the head band owns the right edge.
   setFont(ctx, 34, 600);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = s.sub as string;
-  ctx.fillText(sub, W / 2, H * 0.42);
+  wrapText(ctx, sub, W * 0.54, 34, 600).slice(0, 2).forEach((ln, i) => {
+    ctx.fillText(ln, W / 2, H * 0.42 + i * 44);
+  });
   ctx.restore();
 
   // floating comment bubbles — v8: white cards with teal/gold borders
@@ -1219,19 +1253,65 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.fillText(c, x - tw / 2 + 6, y + 6);
     ctx.restore();
   });
-  const pose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false });
-  // v3 (panel P0-3): v2 renderer
-  // P1-1 (report): +30% (0.96 → 1.25); ground → H*0.667 (envelope 765).
-  // PANEL-12 / P2-1: foreground parallax.
-  // QA-SWEEP: W*0.855 → W*0.845 — under the raised camera register
-  // (scenePush 0.22 steady + drift +22, no hero move on this scene) the
-  // feet+shadow envelope crossed the right frame edge at worst; the guard
-  // sweep is the referee.
-  // PLAYBOOK D3: anchor 0.845 → 0.83 and ground 0.667 → 0.635 — the feet
-  // band clears both the frame edge and the 2-row pill at max camera.
-  // M/U6 GUARD ARBITRATION: 0.83 → 0.805 — the stouter U6 envelope crossed
-  // the frame edge by 39px under the guard camera at this staging.
-  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, { pose, alpha: clamp01(t / 700), look: -0.5, parallax: true }, 36);
+  // MARKET REVIEW A3 (3/3 — HANDS ON THE COMMENTS): the host drew with no
+  // contact and the fixed pointR pose — both arms in the stiff splay the
+  // panel named the inflatable-tube-man read. He now HOLDS the comment he
+  // is answering: a small comment card in the near hand (avatar dot + the
+  // wrapped text, rotating every 4s through the comment list — scrub-safe),
+  // the fist gripping its left edge (93px from the shoulder vs a 140px
+  // envelope), the card drawn after the figure so it rides IN FRONT of the
+  // grip — the hostScene held-stat-card pattern, applied to the film's
+  // conversion beat.
+  const heldIdx = Math.floor(t / 4000) % comments.length;
+  const held = comments[heldIdx];
+  // MARKET REVIEW A3 (COMPOSITION REVISION): the card hangs at CHEST
+  // height beside his right shoulder — the presenter's cue-card pose —
+  // sized to the registrable zone (140×96): the camera's 1.12 push maps
+  // scene x > ~1753 off the frame edge, so the card ends at 1750 with the
+  // fist gripping its left edge against the dark room, clear of the head
+  // band and the sub column.
+  const hcx = W * 0.805 + 134, hcy = H * 0.635 - 185;
+  const hcw = 140, hch = 96;
+  const hop = clamp01((t - 500) / 500);
+  // MARKET REVIEW A3 (THE PLANE LAW): the held card rides the figure's own
+  // parallax plane (camState × 0.4) — card and grip travel together under
+  // the camera, the same contract the end screen's 0.45 plane obeys.
+  const pax = camState.dx * 0.4, pay = camState.dy * 0.4;
+  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
+  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, {
+    pose, alpha: clamp01(t / 700), look: -0.5, parallax: true,
+    contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
+  }, 36);
+  if (hop > 0) {
+    ctx.save();
+    ctx.translate(pax, pay);
+    ctx.globalAlpha = hop * 0.97;
+    const toneCol = heldIdx % 2 ? PALETTE.up : PALETTE.gold;
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+    roundRect(ctx, hcx - hcw / 2 - 4, hcy - hch / 2 + 8, hcw, hch, 16);
+    ctx.fill();
+    ctx.fillStyle = heldIdx % 2 ? PALETTE.upSoft : PALETTE.goldWash;
+    roundRect(ctx, hcx - hcw / 2, hcy - hch / 2, hcw, hch, 16);
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.strokeStyle = rgba(toneCol, 0.6);
+    roundRect(ctx, hcx - hcw / 2, hcy - hch / 2, hcw, hch, 16);
+    ctx.stroke();
+    // the gold tab — the picked-comment mark (the avatar dot retires at
+    // this width; the tab carries the "comment" grammar)
+    ctx.fillStyle = toneCol;
+    roundRect(ctx, hcx - hcw / 2 + 14, hcy - hch / 2 + 12, 34, 5, 2.5);
+    ctx.fill();
+    // the comment text — wrapped into the card
+    setFont(ctx, 22, 600);
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = 'left';
+    wrapText(ctx, held, hcw - 28, 22, 600).slice(0, 3).forEach((ln, i) => {
+      ctx.fillText(ln, hcx - hcw / 2 + 14, hcy - hch / 2 + 40 + i * 26);
+    });
+    ctx.restore();
+    registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
+  }
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
@@ -1405,14 +1485,18 @@ export function endScreenScene(g: SceneCtx): void {
   // captions; a touch more headroom settles it.
   // P1-1 (report): +30% (1.0 → 1.3); ground → H*0.645 (envelope bottom
   // 697+47 = 744 — the widest-caption worst case clears by 32px).
-  // ── 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY (report
-  // §6 Phase 1): the farewell host's hand ON the WATCH NEXT card. The
-  // card rides the MID plane (camState 0.45×); the host joins the SAME
-  // plane (parallax 0.45) so palm and card travel together under the
-  // camera — the near hand palms the card's right edge at (820, 505)
-  // every frame, contact shadow where hand meets card (reach check:
-  // shoulder (849, 460) → edge 52px, lands).
-  drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: 820, y: 505, hand: 'palm' } }, 37);
+  // ── 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY + MARKET
+  // REVIEW A5 (THE GRIP READ): the palm target sat ON the card edge
+  // (820, 505 vs the card's right edge 815) and the point glyph's
+  // fingertip read as hovering BESIDE the card at feed scale. The verb is
+  // now a FIST GRIP 9px INSIDE the edge (806, 500): the wrist solve wraps
+  // the card's edge (the fist glyph straddles it), the contact shadow
+  // seals the press, and the farewell host physically HOLDS the panel he
+  // is selling. The card rides the MID plane (camState 0.45×); the host
+  // joins the SAME plane (parallax 0.45) so grip and card travel together
+  // under the camera (reach check: shoulder (849, 463) → (806, 500) =
+  // 58px, inside the 145px envelope).
+  drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially

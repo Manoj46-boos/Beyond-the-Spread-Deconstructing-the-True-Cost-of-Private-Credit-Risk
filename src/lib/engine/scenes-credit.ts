@@ -18,7 +18,7 @@ import {
 } from './easing';
 import { Stickman, walkIn, accentPulse, nodPulse } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
-import { subjectHalo, floatCoins, drawK3D } from './effects';
+import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, declareHostContact } from './collision';
 
@@ -108,6 +108,27 @@ export function hostScene(g: SceneCtx): void {
   const objCx = hx + 230; // the object plane, right of the figure
   const cardCy = groundY - 312;
   const gripX = objCx - 105, gripY = cardCy + 46;
+  // MARKET VISUAL REVIEW A1 (100-judge panel — HANDS ON THE INFORMATION):
+  // the no-numeral console was an EMPTY 250×34 glass bar with a gold dash —
+  // "a blank glass slab, a UI widget glued to the hand" — and it sat 293px
+  // from the 2.4-rig shoulder against a 268px reach, so the palm clipped to
+  // 94% and HOVERED beside it. The console is now a desk chart board at
+  // figure scale (260×150) carrying the brand's spread-gate motif — gold
+  // tab, THE SPREAD label, a rising sparkline with the gate dip, endpoint
+  // dot — drawn BEFORE the figure so the palm rests ON its top face, and
+  // the touch point moved to (hx+170, top face): 230px from the shoulder,
+  // inside the 268px envelope, elbow bent, contact shadow sealing it.
+  const consoleX = hx + 90;
+  const consoleY = groundY - 268;
+  const consoleW = 260, consoleH = 150;
+  // THE PLANE LAW (the A1 render's root cause): the figure shifts by
+  // camState × 0.4 (parallax) while scene-static objects do NOT — the
+  // solved hand falls behind its target by camState × 0.6 the moment the
+  // camera drifts. Every object the host touches rides the figure's OWN
+  // plane: the board translates by (pax, pay) and the contact target aims
+  // at the SHIFTED position. (The end screen already obeyed this — its
+  // card and host share the 0.45 plane; that grip is the reference.)
+  const pax = camState.dx * 0.4, pay = camState.dy * 0.4;
 
   // the halo + the figure
   subjectHalo(ctx, x, groundY - 170 * rig, 300 * rig, 0.85);
@@ -132,6 +153,74 @@ export function hostScene(g: SceneCtx): void {
   // (the REACTIONS registry) the face pushes to the 1.3 register while the
   // camera pushes; the reveal frames become character frames.
   const rP = reactionAt(g.beat.scene.sceneKey, g.t, g.d);
+  // MARKET REVIEW A1 — THE DESK CHART BOARD (no-numeral beats): drawn
+  // BEFORE the figure so the bracing palm renders ON its top face. The
+  // board carries the brand's spread-gate story — a rising gold sparkline
+  // that dips at the gate and recovers — so the host presents real
+  // information at figure scale instead of an empty slab.
+  if (hasObject && !numeral) {
+    const op = clamp01((t - 1500) / 620);
+    ctx.save();
+    ctx.translate(pax, pay); // the figure's parallax plane — hand and board travel together
+    ctx.globalAlpha = op * 0.95;
+    // the lit glass plate (one-light shadow + gold under-edge, house card)
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+    roundRect(ctx, consoleX - 6, consoleY + 10, consoleW, consoleH, 16);
+    ctx.fill();
+    ctx.fillStyle = rgba(PALETTE.gold, 0.30);
+    roundRect(ctx, consoleX - 3, consoleY - 3, consoleW + 6, consoleH + 6, 17);
+    ctx.fill();
+    ctx.fillStyle = rgba(PALETTE.card, 0.96);
+    roundRect(ctx, consoleX, consoleY, consoleW, consoleH, 16);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, consoleX, consoleY, consoleW, consoleH, 16);
+    ctx.stroke();
+    // the gold tab + the brand label
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, consoleX + 18, consoleY + 16, 56, 6, 3);
+    ctx.fill();
+    setFont(ctx, 21, 700, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.fillText('THE SPREAD', consoleX + 18, consoleY + 46);
+    // the chart plane — hairline baseline + the gate-dip sparkline
+    const baseY = consoleY + consoleH - 22;
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(consoleX + 20, baseY);
+    ctx.lineTo(consoleX + consoleW - 20, baseY);
+    ctx.stroke();
+    const vals = [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88]; // rise, GATE dip, recover
+    const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
+    const pyTop = consoleY + 58, pyBase = baseY - 8;
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 4.5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    let epX = 0, epY = 0;
+    vals.forEach((v, i) => {
+      const px = px0 + ((px1 - px0) * i) / (vals.length - 1);
+      const py = pyBase - (pyBase - pyTop) * v; // MARKET REVIEW A1: v=high draws HIGH (the rise), the dip at the gate
+      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      epX = px; epY = py;
+    });
+    ctx.stroke();
+    // the endpoint dot — the chart's live edge
+    ctx.fillStyle = PALETTE.gold;
+    ctx.beginPath();
+    ctx.arc(epX, epY, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath();
+    ctx.arc(epX, epY, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    registerRect('host-object', consoleX + pax, consoleY + pay, consoleW, consoleH, 'content');
+  }
   drawStickmanV2(ctx, x, groundY, rig, t, {
     pose,
     alpha: clamp01(t / 260),
@@ -151,8 +240,8 @@ export function hostScene(g: SceneCtx): void {
     walkPhase: entrance.walking ? entrance.phase : undefined,
     contact: hasObject
       ? (numeral
-          ? { x: gripX, y: gripY, hand: 'fist' } // the grip verb: fist glyph wraps the card edge
-          : { x: objCx - 60, y: groundY - 238, hand: 'palm' }) // palm rests ON the console top face
+          ? { x: gripX + pax, y: gripY + pay, hand: 'fist' } // the grip verb: fist glyph wraps the card edge (card rides the figure's plane)
+          : { x: consoleX + pax + 90, y: consoleY + pay + 10, hand: 'palm' }) // MARKET REVIEW A1: fingertip kisses the chart board's top face, on its plane
       : undefined,
   }, seed);
   if (hasObject) declareHostContact('host-object');
@@ -165,7 +254,7 @@ export function hostScene(g: SceneCtx): void {
       // the held stat card — the beat's own number on a glass plate
       ctx.save();
       ctx.globalAlpha = op;
-      ctx.translate(objCx, cardCy);
+      ctx.translate(objCx + pax, cardCy + pay); // the figure's parallax plane (A1 plane law)
       ctx.rotate(-0.024);
       // progressive draw: the card WIPES left→right over 600ms (the
       // number is drawn on, never popped — §4.4.4)
@@ -209,29 +298,12 @@ export function hostScene(g: SceneCtx): void {
         ctx.fillText(numeral, -98, 22);
       }
       ctx.restore();
-      registerRect('host-object', objCx - 130, cardCy - 84, 260, 168, 'content');
-    } else {
-      // the glass console — the brace edge the palm rests on (lit glass,
-      // gold rule: a shape at the 320 twin, not dark-on-dark mush)
-      ctx.save();
-      ctx.globalAlpha = op * 0.95;
-      const cx0 = hx + 130, cy0 = groundY - 268;
-      ctx.fillStyle = rgba(PALETTE.gold, 0.22);
-      roundRect(ctx, cx0 - 3, cy0 - 3, 256, 40, 12);
-      ctx.fill();
-      ctx.fillStyle = rgba(PALETTE.card, 0.95);
-      roundRect(ctx, cx0, cy0, 250, 34, 10);
-      ctx.fill();
-      ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, cx0, cy0, 250, 34, 10);
-      ctx.stroke();
-      ctx.fillStyle = PALETTE.gold;
-      roundRect(ctx, cx0 + 14, cy0 + 12, 42, 6, 3);
-      ctx.fill();
-      ctx.restore();
-      registerRect('host-object', hx + 130, groundY - 268, 250, 34, 'content');
+      registerRect('host-object', objCx + pax - 130, cardCy + pay - 84, 260, 168, 'content');
     }
+    // MARKET REVIEW A1: the no-numeral console drew here as an EMPTY
+    // 250×34 glass bar (a UI-widget slab the palm hovered beside). It is
+    // retired — the desk chart board above (drawn before the figure, palm
+    // ON its top face, gate-dip sparkline at figure scale) is the object.
   }
 
   // the host's line — the serif pull-quote column
@@ -321,6 +393,42 @@ export function letterRevealScene(g: SceneCtx): void {
   });
   ctx.restore();
 
+  // U20 (Market Visual Review §4.4.2 — REBUILD THE FIRST 60 SECONDS) +
+  // MARKET VISUAL REVIEW A2 (100-judge panel — THE COLD OPEN COLLISION):
+  // the host drew AFTER the numeral in a single pass — head and forearm
+  // printed OVER the gold glyphs and the sub text ran behind his skull —
+  // and his point target sat INSIDE the "1". The staging is rebuilt:
+  //   • the figure draws BEFORE the numeral block, so the glyphs occlude
+  //     any residual arm overlap (the fingertip tucks behind the number's
+  //     edge — a press, never a plate);
+  //   • he now stands on the numeral's RIGHT flank (1720, 0.66H), clear
+  //     of the sub text (capped at 460px) and the 5% stamp, with the near
+  //     palm pressing the numeral's right edge (bend -1 cross-body brace,
+  //     205px < 223px reach) — the hand ON the number, presenting it.
+  {
+    const hp = clamp01((t - 900) / 480);
+    if (hp > 0) {
+      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
+      const bx = W * 0.72, by = H * 0.42;
+      setFont(ctx, 200, 700, FONT_DISPLAY);
+      const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
+      drawStickmanV2(ctx, 1705, H * 0.66, 2.0, t, {
+        pose,
+        alpha: hp,
+        look: -0.7,
+        scarf: true,
+        hostBody: true,
+        // MARKET REVIEW A2 (THE PLANE LAW): no foreground parallax — the
+        // palm presses the numeral, and numeral and host must share one
+        // plane or the drift pulls the hand off the glyph edge.
+        parallax: false,
+        subject: true,
+        figureTag: 'host',
+        contact: { x: bx + halfBig + 8, y: by + 16, hand: 'palm', bend: -1 },
+      }, 21);
+      declareHostContact('gate-numeral');
+    }
+  }
   // the numbers — the big counter on the right
   const big = String(s.big ?? '');
   const bx = W * 0.72, by = H * 0.42;
@@ -337,7 +445,9 @@ export function letterRevealScene(g: SceneCtx): void {
   setFont(ctx, 30, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = String(s.sub ?? '');
-  wrapText(ctx, sub, 560, 30, 600).forEach((ln, i) => {
+  // MARKET REVIEW A2: the sub column caps at 460px so its left edge clears
+  // the host's body band (he stands on the numeral's right flank now).
+  wrapText(ctx, sub, 460, 30, 600).forEach((ln, i) => {
     ctx.fillText(ln, bx, by + 66 + i * 40);
   });
   ctx.restore();
@@ -367,37 +477,9 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
-  // U20 (Market Visual Review §4.4.2 — REBUILD THE FIRST 60 SECONDS): the
-  // gate is the best hook asset, but its first 45s ran with no character at
-  // all. The host steps in beside the letter and his fingertip LANDS ON the
-  // big numeral the moment it settles (the contact verb keys easeAt to the
-  // numeral's own landing) — the cold open now has the film's character ON
-  // its number inside the first 40 seconds.
-  {
-    const hp = clamp01((t - 900) / 480);
-    if (hp > 0) {
-      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
-      const gx = W * 0.72, gy = H * 0.42;
-      // the fingertip aims at the numeral's left edge (the glyph box the
-      // 200px display numeral actually occupies)
-      setFont(ctx, 200, 700, FONT_DISPLAY);
-      const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
-      // the ground at 0.66H — under the cold-open's 0.14 camera push the
-      // feet band must still clear the caption zone (the guard's rule)
-      drawStickmanV2(ctx, 1005, H * 0.66, 2.0, t, {
-        pose,
-        alpha: hp,
-        look: 0.8,
-        scarf: true,
-        hostBody: true,
-        parallax: true,
-        subject: true,
-        figureTag: 'host',
-        contact: { x: gx - halfBig + 10, y: gy + 16, hand: 'point', easeAt: 1180 },
-      }, 21);
-      declareHostContact('gate-numeral');
-    }
-  }
+  // U20 note: the host's gate staging moved ABOVE the numeral block
+  // (MARKET REVIEW A2 z-split — the figure draws first, the glyphs
+  // occlude the press).
   headline(g, mode === 'distribution' ? 'The distribution rate' : 'The gate', 110, 190);
   noteChip(g, 'fund disclosures — dated as filed');
 }
