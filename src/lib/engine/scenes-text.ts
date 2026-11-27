@@ -230,11 +230,17 @@ export function bigTextScene(g: SceneCtx): void {
     // FIGURE): the rule wiped to 1240 — INTO the host's standing zone —
     // and passed behind/through his pointing arm while he arrived (the
     // engine solved hand-vs-text clearance but never rule-vs-figure). The
-    // rule now ends 96px clear of the body core (1256): w 560 → 480, and
+    // rule now ends 96px clear of the body core: w 560 → 480, and
     // the contact verb retargets to the NEW end-cap so the palm still
     // brackets the statement's underline (contact-by-design preserved,
     // no shaft crossing at any frame of the wipe).
-    const w = 480 * easeOutCubic(up2);
+    // U16 (Market Visual Review defect #4 — THE HOST NEVER COVERS THE
+    // TITLE): at x1310 the figure's head/torso crossed the centered kicker
+    // line's right edge (the 6:30 occlusion). The staging moves the host
+    // 90px right (body core 1328-1472, clear of the line's ~1285px edge)
+    // and the rule extends to 1300 so the contact verb still LANDS — the
+    // fingertip kisses the rule's end-cap, the title stays readable.
+    const w = 620 * easeOutCubic(up2);
     ctx.beginPath();
     ctx.moveTo(W / 2 - 280, H * 0.585);
     ctx.lineTo(W / 2 - 280 + w, H * 0.585);
@@ -290,7 +296,7 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1310, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1160, y: 632, hand: 'palm' } }, 31);
+      drawStickmanV2(ctx, 1400, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, parallax: true, squash, contact: { x: 1300, y: H * 0.585 + 1, hand: 'palm' } }, 31);
   }
 }
 

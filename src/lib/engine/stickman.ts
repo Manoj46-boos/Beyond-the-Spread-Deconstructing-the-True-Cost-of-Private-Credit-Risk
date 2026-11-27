@@ -1318,7 +1318,7 @@ export function riseIn(t: number, dur = 600): number {
  * The settle covers 20% of the strike's return travel — the audit's "20%
  * velocity-tapered settle added to each strike". Pure f(dt), scrub-safe.
  */
-export const ACCENT_WINDOW_MS = 440;
+export const ACCENT_WINDOW_MS = 480;
 
 export function accentEnv(dt: number): number {
   if (dt < 0 || dt > ACCENT_WINDOW_MS) return 0;
@@ -1329,9 +1329,17 @@ export function accentEnv(dt: number): number {
   // before the strike. The negative return reads as the wind-up in
   // every consumer that adds the envelope to an angle; the strike
   // lands at 80-170ms, then the recoil settles as before.
-  if (dt < 80) return -0.4 * Math.sin((dt / 80) * Math.PI * 0.5); // the wind-up
-  if (dt < 170) return Math.sin(((dt - 80) / 90) * Math.PI * 0.5); // the strike
-  const p = (dt - 170) / 270; // the return, 0..1 over 270ms
+  // U11 (Market Visual Review §4.2.3 — THE 120ms WINDUP): the panel's
+  // number is 120ms of opposite windup before every accent strike — the
+  // 80ms windup sampled below the perception floor at the working rigs.
+  // The windup lengthens to 120ms (the pre-load now READS as a load),
+  // the strike keeps its 90ms ballistic climb (120-210ms), and the
+  // recoil+settle return holds its 270ms tail. The window grows 440 →
+  // 480ms; every consumer adds the envelope to an angle, so the extra
+  // 40ms of negative travel simply deepens the anticipation.
+  if (dt < 120) return -0.4 * Math.sin((dt / 120) * Math.PI * 0.5); // the wind-up
+  if (dt < 210) return Math.sin(((dt - 120) / 90) * Math.PI * 0.5); // the strike
+  const p = (dt - 210) / 270; // the return, 0..1 over 270ms
   const travel =
     p < 0.8
       ? 0.8 * (1 - Math.pow(1 - p / 0.8, 2)) // the recoil: decelerating into the settle point

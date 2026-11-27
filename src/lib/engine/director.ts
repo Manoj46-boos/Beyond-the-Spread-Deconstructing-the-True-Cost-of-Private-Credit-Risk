@@ -1117,9 +1117,22 @@ export function drawFrame(
       // scenes cap the veil at 0.22 — the exit motion (the truck) still
       // reads; the frame keeps committed ink. Statement/host scenes keep
       // their caps (the slam owns those frames).
-      const veilCap = familyOf(beat.beat.scene.type) === 'data' ? 0.22 : 0.5;
+      // U14 (Market Visual Review defect #5 — THE GHOST FRAME DIES): the
+      // outgoing veil had no CONTENT FLOOR — on sparse scenes (host,
+      // statement) the outgoing figure AND furniture could both drop below
+      // visibility in the same window (the 18:30 near-blank frame). The
+      // report's rule: hard-cut instead of fading when the outgoing scene
+      // is sparse. SPARSE FAMILIES NOW EXIT ON THE HARD CUT (veil 0) — the
+      // 5% punch + whip-truck carries the motion; data scenes keep their
+      // 0.22 floor; other families cap at 0.28.
+      const sparseFamily =
+        beat.beat.scene.type === 'host' ||
+        beat.beat.scene.type === 'bigText' ||
+        beat.beat.scene.type === 'stampCard' ||
+        beat.beat.scene.type === 'quoteCard';
+      const veilCap = familyOf(beat.beat.scene.type) === 'data' ? 0.22 : sparseFamily ? 0 : 0.28;
       const cap = reactive ? 0
-        : isChapterBoundary ? (exitStyle === 0 ? veilCap : 0.22) : exitStyle === 2 ? 0.22 : 0;
+        : isChapterBoundary ? (exitStyle === 0 ? veilCap : 0.22) : exitStyle === 2 ? (sparseFamily ? 0 : 0.22) : 0;
       white = Math.max(white, cap * Math.pow(exitP, 1.6));
       if (exitStyle === 2 && exitP > 0 && !reactive) {
         // the brand sweep closes a scene instead of only opening chapters

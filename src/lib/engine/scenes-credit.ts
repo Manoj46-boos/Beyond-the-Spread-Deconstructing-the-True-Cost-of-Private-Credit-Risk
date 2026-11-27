@@ -7,7 +7,7 @@
  * of (t, camState) — scrub-deterministic.
  */
 
-import { SceneCtx, declareOnScreenHeadline } from './scene-context';
+import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import {
   PALETTE, rgba, roundRect, card, chip, chipWidth, setFont, fitText, FONT_UI, FONT_DISPLAY,
   glowBlob, mixHex, TONE, scenePlate, paintBg, setRoomLook, chapterFamily, roomInk, LINE_WEIGHTS,
@@ -20,7 +20,7 @@ import { Stickman, walkIn, accentPulse, nodPulse } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
-import { registerRect } from './collision';
+import { registerRect, declareHostContact } from './collision';
 
 // ── shared scene prologue ────────────────────────────────────────────────────
 
@@ -73,14 +73,41 @@ export function hostScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   const stance = (s.stance as string) ?? 'left';
   const hx = stance === 'center' ? 960 : 430;
-  const groundY = 772;
-  const rig = 2.0;
+  // U17b: the ground lifts 772 → 756 — the 2.4 rig's feet band must clear
+  // the caption zone (800) with the camera envelope; the guard flagged the
+  // 772 ground at 11px depth on the c2 host.
+  const groundY = 756;
+  // U17 (Market Visual Review defect #9 — FEED-PROOF HOST) + §4.4.1 —
+  // THE MID-RUN REFRAME: the rig rises 2.0 → 2.4 so the face clears the
+  // ~90px readable band at 1080p (≈15px at the 320 twin), and the camera
+  // DISTANCE alternates on the run clock — every ~12s re-split group
+  // restages the figure (2.4 ↔ 2.15), the report's "change camera
+  // distance" reset. Deterministic in sceneT — scrub-safe.
+  const rig = Math.floor(g.sceneT / 12000) % 2 === 1 ? 2.15 : 2.4;
   const seed = 11;
 
   // the entrance — walk in on the first 1.5s of the group
   const entrance = walkIn(t, hx - 330, hx, 1500,
     Stickman.poseAt(Math.max(0, t - 1500), { gesture: 'idle', speaking: false, seed }), rig, seed);
   const x = entrance.walking ? entrance.x : hx;
+
+  // U18 (Market Visual Review defect #1 + §4.2.1 — EVERY HOST BEAT GETS AN
+  // OBJECT): the engine ships the full contact vocabulary; the host scene
+  // never called it — the figure gestured into an empty room. Two object
+  // classes now, derived deterministically from the beat's own data:
+  //   • a numeral in the beat's quote → a held STAT CARD carrying that
+  //     number (the beat's own value, revealed by a progressive 600ms
+  //     wipe + count-up), the near hand GRIPPING its edge;
+  //   • no numeral → the near hand BRACES on a glass console edge
+  //     (lean/touch contact on a card edge, the report's fourth verb).
+  // The 320 twin now always has a second mass beside the figure.
+  const quote = s.quote as string | undefined;
+  const numMatch = quote ? quote.match(/\$?\d[\d.,]*\s?(?:%|T|bn|billion|million|bps|x)?/i) : null;
+  const numeral = numMatch ? numMatch[0].trim() : '';
+  const hasObject = !entrance.walking && (t > 1500);
+  const objCx = hx + 230; // the object plane, right of the figure
+  const cardCy = groundY - 312;
+  const gripX = objCx - 105, gripY = cardCy + 46;
 
   // the halo + the figure
   subjectHalo(ctx, x, groundY - 170 * rig, 300 * rig, 0.85);
@@ -90,7 +117,7 @@ export function hostScene(g: SceneCtx): void {
     ? entrance.pose
     : Stickman.poseAt(t, {
         gesture: (s.gesture as string) ?? 'idle',
-        speaking: talking,
+        speaking: talking && !hasObject, // the object owns the near hand
         seed,
         sentenceId: g.sentenceId,
         prevSentenceId: g.prevSentenceId,
@@ -100,16 +127,21 @@ export function hostScene(g: SceneCtx): void {
         pointBias: stance === 'center' ? 'right' : 'right',
       });
   const acc = talking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) : 0;
+  // U19 (Market Visual Review §4.4.5 — REACTION CLOSE-UPS AT THE REVEALS):
+  // the reaction envelope keys the face scale — at the film's reveal beats
+  // (the REACTIONS registry) the face pushes to the 1.3 register while the
+  // camera pushes; the reveal frames become character frames.
+  const rP = reactionAt(g.beat.scene.sceneKey, g.t, g.d);
   drawStickmanV2(ctx, x, groundY, rig, t, {
     pose,
     alpha: clamp01(t / 260),
     look: stance === 'center' ? 0.15 : 0.75,
     scarf: true,
-    talk: talkEnv,
+    talk: hasObject ? talkEnv * 0.6 : talkEnv,
     wordTimes: g.wordTimes,
     wordTexts: g.wordTexts,
     beatT: g.beatT,
-    faceScale: 1.12,
+    faceScale: 1.12 + 0.18 * rP,
     hostBody: true,
     parallax: true,
     subject: true,
@@ -117,12 +149,95 @@ export function hostScene(g: SceneCtx): void {
     nod: talking ? nodPulse(g.beatT, g.wordTimes) : 0,
     smear: acc,
     walkPhase: entrance.walking ? entrance.phase : undefined,
+    contact: hasObject
+      ? (numeral
+          ? { x: gripX, y: gripY, hand: 'fist' } // the grip verb: fist glyph wraps the card edge
+          : { x: objCx - 60, y: groundY - 238, hand: 'palm' }) // palm rests ON the console top face
+      : undefined,
   }, seed);
+  if (hasObject) declareHostContact('host-object');
+
+  // THE OBJECT — held stat card or braced console (drawn after the figure
+  // so the held card rides IN FRONT of the gripping hand).
+  if (hasObject) {
+    const op = clamp01((t - 1500) / 620);
+    if (numeral) {
+      // the held stat card — the beat's own number on a glass plate
+      ctx.save();
+      ctx.globalAlpha = op;
+      ctx.translate(objCx, cardCy);
+      ctx.rotate(-0.024);
+      // progressive draw: the card WIPES left→right over 600ms (the
+      // number is drawn on, never popped — §4.4.4)
+      ctx.beginPath();
+      ctx.rect(-130, -84, 260 * easeOutCubic(op), 168);
+      ctx.clip();
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
+      roundRect(ctx, -122, -70, 244, 148, 16);
+      ctx.fill();
+      // U18b: the held card is a LIT glass plate — the house card fill one
+      // glow step up, gold-tabbed, border committed. It must survive the
+      // 320 twin as a shape (the report's dark-on-dark law, applied to the
+      // host's own prop).
+      ctx.fillStyle = rgba(PALETTE.gold, 0.30);
+      roundRect(ctx, -129, -81, 246, 150, 17);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.card, 0.97);
+      roundRect(ctx, -126, -78, 244, 148, 16);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, -126, -78, 244, 148, 16);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, -98, -52, 64, 6, 3);
+      ctx.fill();
+      // the numeral — counted when it is a plain number (progressive),
+      // wiped when it is a compound ($1.9bn)
+      const numParse = numeral.match(/^(\$?)(\d[\d.,]*)(\s?[%Tbn]*)$/i);
+      setFont(ctx, 64, 700, FONT_DISPLAY);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.goldDisplay;
+      if (numParse) {
+        const val = parseFloat(numParse[2].replace(/,/g, ''));
+        const decimals = (numParse[2].split('.')[1] ?? '').length;
+        const shown = val <= 1000
+          ? fmtCountUp(val, op, { decimals, prefix: numParse[1], suffix: numParse[3].toUpperCase() })
+          : numeral;
+        ctx.fillText(shown, -98, 22);
+      } else {
+        ctx.fillText(numeral, -98, 22);
+      }
+      ctx.restore();
+      registerRect('host-object', objCx - 130, cardCy - 84, 260, 168, 'content');
+    } else {
+      // the glass console — the brace edge the palm rests on (lit glass,
+      // gold rule: a shape at the 320 twin, not dark-on-dark mush)
+      ctx.save();
+      ctx.globalAlpha = op * 0.95;
+      const cx0 = hx + 130, cy0 = groundY - 268;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.22);
+      roundRect(ctx, cx0 - 3, cy0 - 3, 256, 40, 12);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.card, 0.95);
+      roundRect(ctx, cx0, cy0, 250, 34, 10);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, cx0, cy0, 250, 34, 10);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, cx0 + 14, cy0 + 12, 42, 6, 3);
+      ctx.fill();
+      ctx.restore();
+      registerRect('host-object', hx + 130, groundY - 268, 250, 34, 'content');
+    }
+  }
 
   // the host's line — the serif pull-quote column
-  const quote = s.quote as string | undefined;
   if (quote) {
-    const qx = 860, qy = 330, qw = 940;
+    const center = stance === 'center';
+    const qx = center ? 110 : 860, qy = center ? 300 : 330, qw = center ? 640 : 940;
     ctx.save();
     ctx.globalAlpha = clamp01((t - 500) / 500);
     setFont(ctx, 54, 700, FONT_DISPLAY);
@@ -250,6 +365,37 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(stamp.label, 0, 92);
       ctx.restore();
+    }
+  }
+  // U20 (Market Visual Review §4.4.2 — REBUILD THE FIRST 60 SECONDS): the
+  // gate is the best hook asset, but its first 45s ran with no character at
+  // all. The host steps in beside the letter and his fingertip LANDS ON the
+  // big numeral the moment it settles (the contact verb keys easeAt to the
+  // numeral's own landing) — the cold open now has the film's character ON
+  // its number inside the first 40 seconds.
+  {
+    const hp = clamp01((t - 900) / 480);
+    if (hp > 0) {
+      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
+      const gx = W * 0.72, gy = H * 0.42;
+      // the fingertip aims at the numeral's left edge (the glyph box the
+      // 200px display numeral actually occupies)
+      setFont(ctx, 200, 700, FONT_DISPLAY);
+      const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
+      // the ground at 0.66H — under the cold-open's 0.14 camera push the
+      // feet band must still clear the caption zone (the guard's rule)
+      drawStickmanV2(ctx, 1005, H * 0.66, 2.0, t, {
+        pose,
+        alpha: hp,
+        look: 0.8,
+        scarf: true,
+        hostBody: true,
+        parallax: true,
+        subject: true,
+        figureTag: 'host',
+        contact: { x: gx - halfBig + 10, y: gy + 16, hand: 'point', easeAt: 1180 },
+      }, 21);
+      declareHostContact('gate-numeral');
     }
   }
   headline(g, mode === 'distribution' ? 'The distribution rate' : 'The gate', 110, 190);
@@ -496,20 +642,56 @@ export function chipsRowScene(g: SceneCtx): void {
   const focusSub = String(s.focusSub ?? '');
   headline(g, String(s.title ?? ''), 110, 190);
 
-  // the chip rail
+  // the chip rail — U23 (Market Visual Review §4.4.3 — FEED-PROOF CHIPS):
+  // every chip carries a gold icon dot (the anchor that survives the 320
+  // downsample) and long labels wrap into TWO-LINE pills instead of
+  // dissolving into a row of wide tablets.
   let x = 110;
   const y = H * 0.42;
   chips.forEach((c, i) => {
     const cp = stagger(t, i, 160, 460, 200);
     if (cp <= 0) return;
-    const w = chipWidth(ctx, c, { size: 34, padX: 30 });
     const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 160, 0), 460), 180, 19);
     ctx.save();
     ctx.globalAlpha = cp;
     ctx.translate(0, (1 - e) * 18);
-    chip(ctx, c, x, y, { size: 34, padX: 30, padY: 16 });
+    if (c.length > 22) {
+      // the two-line pill: wrap at the space nearest the label's midpoint
+      const words = c.split(' ');
+      let split = Math.ceil(words.length / 2);
+      let best = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const d = Math.abs(k - words.length / 2);
+        if (d < best) { best = d; split = k; }
+      }
+      const l1 = words.slice(0, split).join(' ');
+      const l2 = words.slice(split).join(' ');
+      setFont(ctx, 30, 600, FONT_UI);
+      const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 86;
+      ctx.fillStyle = rgba(PALETTE.card, 0.92);
+      roundRect(ctx, x, y - 36, w, 88, 18);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.9);
+      ctx.lineWidth = 2;
+      roundRect(ctx, x, y - 36, w, 88, 18);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(x + 30, y + 4, 8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.textAlign = 'left';
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = roomInk().ink;
+      ctx.fillText(l1, x + 52, y - 2);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(l2, x + 52, y + 34);
+      x += w + 26;
+    } else {
+      const w = chipWidth(ctx, c, { size: 34, padX: 30, iconDot: true });
+      chip(ctx, c, x, y, { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
+      x += w + 26;
+    }
     ctx.restore();
-    x += w + 26;
   });
 
   // the focus plate — this video's lane
@@ -1597,6 +1779,27 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.fillText('periodic marks · judgment · lag', lx + 44, ly + 102);
   // the stepped curve
   const cp = clamp01((t - 500) / 800);
+  // U21 (Market Visual Review §4.5.2 — EVERY CHART GETS AN ANCHOR): the
+  // decorative curve drew with no baseline and no endpoints — "a default
+  // matplotlib shape". The panel now carries a drawn baseline, marked
+  // endpoints (an origin dot + a live head dot on the last mark) and a
+  // period label — the marks read as periodic valuation marks, not a squiggle.
+  const baseY2 = ly + lh * 0.845;
+  ctx.strokeStyle = rgba(PALETTE.grid, 0.9);
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(lx + 44, baseY2);
+  ctx.lineTo(lx + lw - 44, baseY2);
+  ctx.stroke();
+  ctx.strokeStyle = rgba(PALETTE.grid, 0.55);
+  ctx.lineWidth = 1.5;
+  for (const u of [0.25, 0.5, 0.75]) {
+    const gx = lx + 60 + (lw - 120) * u;
+    ctx.beginPath();
+    ctx.moveTo(gx, baseY2);
+    ctx.lineTo(gx, baseY2 - 10);
+    ctx.stroke();
+  }
   ctx.strokeStyle = PALETTE.upVivid;
   ctx.lineWidth = 7;
   ctx.lineCap = 'round';
@@ -1616,6 +1819,28 @@ export function valueLiquidityScene(g: SceneCtx): void {
     }
   }
   ctx.stroke();
+  // the marked endpoints — origin + the live head of the series
+  const headU = Math.min(1, steps * cp) / steps;
+  const hx2 = lx + 60 + (lw - 120) * headU;
+  const hy2 = ly + lh * 0.62 - Math.sin(headU * 4.2) * lh * 0.10 - headU * lh * 0.16;
+  ctx.fillStyle = PALETTE.upVivid;
+  ctx.beginPath();
+  ctx.arc(lx + 60, ly + lh * 0.62, 8, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(hx2, hy2, 11, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = rgba(PALETTE.upVivid, 0.4);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.arc(hx2, hy2, 17, 0, Math.PI * 2);
+  ctx.stroke();
+  // the period label rides the baseline (a protected reading rect)
+  setFont(ctx, 21, 600, FONT_UI);
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.textAlign = 'left';
+  ctx.fillText('periodic marks →', lx + 44, baseY2 + 30);
+  registerRect('valuation-axis', lx + 44, baseY2 + 8, 220, 34, 'content');
   ctx.restore();
 
   // RIGHT — the redemption queue card

@@ -317,7 +317,15 @@ export function kMotifs(
   ctx.restore();
 }
 
-/** The chapter's complement accent object, drawn at background alpha. */
+/** The chapter's complement accent object — U12 (Market Visual Review
+ *  §4.2.2, defect #2): the accent used to float at a FIXED screen-space
+ *  position (84% W / 72% H) with no frame, surface or perspective relation —
+ *  "a random floating Z" that competed with content and was sometimes the
+ *  host's only pointing target. It is now a REAL WALL ELEMENT: a thin
+ *  champagne frame hung on the LEFT wall among the mullions, the chapter
+ *  mark inside it, tilted to the room's one-point perspective, alpha under
+ *  0.10. It can never again be the only object in the host's pointing
+ *  hemisphere — it sits on architecture. */
 export function chapterAccent(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -326,35 +334,44 @@ export function chapterAccent(
   tone: 'up' | 'down' | 'gold' | 'neutral'
 ): void {
   ctx.save();
-  const x = Math.min(W - 300, W * 0.84 + Math.sin(t / 7000) * 8
-    - camState.dx * (1 - BG_PARALLAX) * 0.6);
-  const y = H * 0.72 + Math.cos(t / 6000) * 6;
+  // the left-wall hang: inside the mullion field, above the desk horizon
+  const x = W * 0.125 + Math.sin(t / 9000) * 4 - camState.dx * (1 - BG_PARALLAX) * 0.6;
+  const y = H * 0.315 + Math.cos(t / 8000) * 3;
+  ctx.globalAlpha = 0.10;
+  // the wall plane: a slight one-point-perspective skew (the wall recedes
+  // toward the vanishing point on the right, so the frame leans)
+  ctx.transform(1, -0.055, 0.16, 1, 0, 0);
+  // the thin frame — the mark hangs INSIDE architecture now
+  const fw = 150, fh = 170;
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x - fw / 2, y - fh / 2, fw, fh);
+  // the mat line — the inner hairline a framed plate carries
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(x - fw / 2 + 10, y - fh / 2 + 10, fw - 20, fh - 20);
   if (tone === 'down') {
     // the crimson GAUGE — a small dial with a needle at the mood
-    ctx.globalAlpha = 0.26;
     ctx.strokeStyle = PALETTE.down;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(x, y, 46, 0, Math.PI * 2);
+    ctx.arc(x, y + 8, 42, 0, Math.PI * 2);
     ctx.stroke();
     const ang = Math.PI * 0.62 + Math.sin(t / 5000) * 0.06;
     ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(ang) * 38, y + Math.sin(ang) * 38);
+    ctx.moveTo(x, y + 8);
+    ctx.lineTo(x + Math.cos(ang) * 34, y + 8 + Math.sin(ang) * 34);
     ctx.stroke();
   } else if (tone === 'up') {
     // the teal BARS — three rising bars
-    ctx.globalAlpha = 0.24;
     ctx.fillStyle = PALETTE.upVivid;
     for (let i = 0; i < 3; i++) {
-      const bw = 22;
-      const bh = 34 + i * 22;
-      ctx.fillRect(x - 40 + i * (bw + 12), y + 44 - bh, bw, bh);
+      const bw = 20;
+      const bh = 30 + i * 20;
+      ctx.fillRect(x - 36 + i * (bw + 12), y + 40 - bh, bw, bh);
     }
   } else {
     // the brand mark (gold chapters) / soft ivory mark (neutral)
-    ctx.globalAlpha = 0.24;
-    drawK3D(ctx, x, y - 40, 56, 1, t, false);
+    drawK3D(ctx, x, y - 6, 50, 1, t, false);
   }
   ctx.restore();
 }

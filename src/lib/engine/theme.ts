@@ -52,10 +52,18 @@ export const PALETTE: Palette = {
   // ── ink on the dark room: warm ice ivory ──
   ink: '#F2EFE6',
   inkSoft: '#C7CDDD',
-  inkFaint: '#8B93A9',
+  // U22: the small description ink lifts one step (#8B93A9 → #9FA9C0) —
+  // card descriptions, source tags and kickers read as soft ivory at the
+  // feed instead of dissolving into grey mush.
+  inkFaint: '#9FA9C0',
   // ── glass furniture ──
-  card: '#1B2A4C',
-  cardBorder: '#43588B',
+  // U22 (Market Visual Review defect #11 — DARK-ON-DARK LIFTS ONE STEP):
+  // the card fill and border sat one value step above the room — chain
+  // cards, waterfall rows and fraud documents melted into the background
+  // at 320px. Both tokens lift one step so every glass panel survives the
+  // feed as a SHAPE, and the small description ink lifts to soft ivory.
+  card: '#22335B',
+  cardBorder: '#5870AC',
   // ── the shadow family (deep navy-black, always lower-left) ──
   shadow: '#05091A',
   grid: '#2E4068',
@@ -884,11 +892,17 @@ export function paintBg(
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
   }
   // the ambient light blobs — the room breathes (deep, moody pools)
+  // U13 (Market Visual Review defect #10 — THE WASH STAYS IN THE NAVY BAND):
+  // the per-chapter wash ran at 17-22% blob alpha over the base navy — the
+  // teal 'up' chapters drifted the midnight vault to murky green by 26:00.
+  // The tint now clamps at 8% blob alpha (the report's number): the eye
+  // still registers "new room" at every chapter card, and the brand's navy
+  // identity holds across all 11 chapters.
   const strength =
-    chapterTone === 'neutral' ? 0.20
-    : chapterTone === 'gold' ? 0.22
-    : chapterTone === 'down' ? 0.17
-    : 0.20;
+    chapterTone === 'neutral' ? 0.080
+    : chapterTone === 'gold' ? 0.080
+    : chapterTone === 'down' ? 0.072
+    : 0.080;
   glowBlob(ctx, W * 0.82, H * 0.16 + driftY(t), W * 0.5, wash, strength + 0.012 * pulse);
   glowBlob(ctx, W * 0.1, H * 0.9, W * 0.42, wash, strength * 0.7 + 0.010 * (1 - pulse));
   // THE KEY LIGHT — a warm gold shaft from the upper-right

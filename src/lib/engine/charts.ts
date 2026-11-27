@@ -1611,6 +1611,16 @@ export function statCard(
   } else {
     deskRule(ctx, x + 34, y + (opts.compact ? 25 : 30), w - 68, pop, Math.min(1, ap * 1.6));
   }
+  // U24 (Market Visual Review §4.4.4 — DRAW NUMBERS ON, DO NOT POP THEM):
+  // the whiteboard tell — the card's CONTENT (accent rule, numeral, label,
+  // tag) builds on with a left→right progressive wipe across the card's
+  // 700ms reveal window, riding the count-up the numeral already runs.
+  // The plate keeps its rise+settle; the information is drawn, not popped.
+  const wipeW = (w + 16) * easeInOutCubic(clamp01(ap / 0.9));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(x - 8, y - 8, wipeW, H2 + 16);
+  ctx.clip();
   const bigSize = opts.compact ? 58 : 88;
   const bigBase = opts.compact ? 84 : 138;
   // AUDIT-ROUND-2 (fix 1): the label floor — compact row metrics render at
@@ -1683,6 +1693,7 @@ export function statCard(
       });
     }
   }
+  ctx.restore(); // U24: the progressive content wipe ends
   ctx.restore();
   void t;
 }

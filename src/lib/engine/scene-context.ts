@@ -128,6 +128,16 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // close-up frames host-braced-against-the-wall, hand planted.
   'c8-fund': { atFrac: 0.42, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1420, py: 560 },
   'c9-three': { atFrac: 0.4, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 500, py: 560 },
+  // U25 (Market Visual Review §4.4.5 — REACTION CLOSE-UPS AT THE REVEALS):
+  // the reaction register was staged on three scenes; the report asks for
+  // the film's six REVEAL beats. Two more host-keyed reveals join: the c2
+  // premium reveal (why the asset class earns its spread) and the c10
+  // evidence reveal (the distribution-rate proof). hostScene keys its face
+  // scale to reactionAt(), so these fire the 1.3 face register + the
+  // camera push together — the highest-retention character frames the
+  // engine can produce, now on six beats.
+  'c2-host': { atFrac: 0.38, durMs: AMP.reactionWindowMs, amp: 0.16, px: 430, py: 560 },
+  'c10-host': { atFrac: 0.40, durMs: AMP.reactionWindowMs, amp: 0.18, px: 430, py: 560 },
 };
 
 /**

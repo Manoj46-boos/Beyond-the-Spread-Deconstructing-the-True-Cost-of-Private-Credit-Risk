@@ -8,7 +8,7 @@ import { clamp01, easeInOutSine, easeOutCubic, easeOutQuad, springTo } from './e
 import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, mixHex } from './theme';
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
-import { registerPill, registerFixed } from './collision';
+import { registerPill, registerFixed, guardYieldFixed, guardYieldContent, guardCamera } from './collision';
 import { captionDuplicatesHeadline } from './scene-context';
 // PHASE 4 (FEED THUMB-STOP): the chapter divider joins the stage system.
 import { drawStageWorld } from './stage';
@@ -235,10 +235,74 @@ export function drawCaptions(
   const enterMs = tMs - (active.start - 120);
   const enterE = springTo(0, 1, Math.min(Math.max(enterMs, 0), 420), 200, 24);
   const enterDy = (1 - enterE) * 14;
-  registerPill(W / 2 - widest / 2 - 34, baseY - totalH + 4, widest + 68, totalH);
+  // U15 (Market Visual Review defect #3 — THE PILL NEVER PLATES PROTECTED
+  // INK): the pill used to plate chart axis labels, source lines and card
+  // bottom rows — anything the caption-band guard did not cover. The pill
+  // now YIELDS: it collects this frame's protected rects (fixed furniture
+  // in screen space + camera-riding content rects transformed exactly as
+  // collectViolations does) and shifts horizontally to the nearest
+  // position with no significant overlap, staying inside the frame.
+  // Deterministic in tMs — scrub-safe.
+  const pillW = widest + 68;
+  const pillX0 = W / 2 - widest / 2 - 34;
+  const pillY = baseY - totalH + 4;
+  const protectedRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+  for (const f of guardYieldFixed()) {
+    protectedRects.push({ x: f.x, y: f.y, w: f.w, h: f.h });
+  }
+  const cam = guardCamera();
+  for (const r of guardYieldContent()) {
+    if (cam) {
+      protectedRects.push({
+        x: (r.x - 960) * cam.scale + 960 + cam.dx,
+        y: (r.y - 540) * cam.scale + 540 + cam.dy,
+        w: r.w * cam.scale,
+        h: r.h * cam.scale,
+      });
+    } else {
+      protectedRects.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+    }
+  }
+  const overlapArea = (a: { x: number; y: number; w: number; h: number }, ox: number): number => {
+    const ax0 = pillX0 + ox, ax1 = ax0 + pillW;
+    const ay0 = pillY, ay1 = pillY + totalH;
+    const bx0 = a.x, bx1 = a.x + a.w, by0 = a.y, by1 = a.y + a.h;
+    const ix = Math.min(ax1, bx1) - Math.max(ax0, bx0);
+    const iy = Math.min(ay1, by1) - Math.max(ay0, by0);
+    return ix > 0 && iy > 0 ? ix * iy : 0;
+  };
+  const pillArea = pillW * totalH;
+  const blocked = (ox: number): boolean => {
+    // U15 criterion: a position is blocked when it plates a protected rect
+    // MORE THAN 35% OF THAT RECT'S OWN AREA (a source tag or an axis label
+    // is small — 13% of the pill can be 100% of the tag), or when the total
+    // plating exceeds 22% of the pill's area (the big-rect guard).
+    let sum = 0;
+    for (const a of protectedRects) {
+      const ov = overlapArea(a, ox);
+      if (ov <= 0) continue;
+      sum += ov;
+      const aArea = Math.max(1, a.w * a.h);
+      if (ov > 0.35 * aArea) return true;
+    }
+    return sum > 0.22 * pillArea;
+  };
+  let shift = 0;
+  if (blocked(0)) {
+    const steps = [40, 80, 120, 160, 200, 240, 280, 320, 380, 440, 520, 600];
+    outer:
+    for (const sMag of steps) {
+      for (const sDir of [1, -1]) {
+        const ox = sMag * sDir;
+        if (pillX0 + ox < 8 || pillX0 + pillW + ox > W - 8) continue;
+        if (!blocked(ox)) { shift = ox; break outer; }
+      }
+    }
+  }
+  registerPill(pillX0 + shift, pillY, pillW, totalH);
   ctx.save();
-  const px = W / 2 - widest / 2 - 34;
-  const py = baseY - totalH + 4;
+  const px = pillX0 + shift;
+  const py = pillY;
   ctx.globalAlpha = fade;
   ctx.translate(0, enterDy);
   // PHASE-0 (panel report §7-D4 — ONE LIGHT): the pill's whisper shadow
@@ -279,7 +343,7 @@ export function drawCaptions(
   rows.forEach((row, ri) => {
     const last = ri === rows.length - 1;
     const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
-    let x = W / 2 - rowW / 2;
+    let x = W / 2 - rowW / 2 + shift; // U15: the words ride the pill's yield shift
     const y = py + 22 + ri * rowH + fontSize / 2;
     for (const w of row) {
       const spoken = tMs >= w.t;

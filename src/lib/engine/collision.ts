@@ -117,8 +117,20 @@ export const collisionGuard: State = {
   contactIds: new Set<string>(),
 };
 
+// U15 (Market Visual Review defect #3 — THE PILL NEVER PLATES PROTECTED
+// INK): the caption pill's yield must work on EVERY render (the web
+// client, probes, the harness), not only when the violation guard is
+// flipped on. These registries are populated unconditionally by
+// registerRect / registerFixed and cleared by resetGuard regardless of
+// `enabled`. The violation guard keeps its own enabled-gated registries.
+const yieldFixed: Array<GuardRect & { id: string }> = [];
+const yieldContent: Array<GuardRect & { id: string }> = [];
+
 /** Reset per-frame state. Call at the top of drawFrame when enabled. */
 export function resetGuard(frame: string): void {
+  // U15: the yield registry clears every frame regardless of `enabled`.
+  yieldFixed.length = 0;
+  yieldContent.length = 0;
   if (!collisionGuard.enabled) return;
   collisionGuard.frame = frame;
   collisionGuard.content = [];
@@ -171,6 +183,10 @@ export function registerRect(
   cls: 'content' | 'host' | 'contact' = 'content',
   opts: { edge?: boolean } = {}
 ): void {
+  // U15: the always-on yield registry feeds the caption pill's avoidance.
+  if (w > 0 && h > 0 && x <= 1920 && y <= 1080 && x + w >= 0 && y + h >= 0) {
+    yieldContent.push({ id, x, y, w, h });
+  }
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
   // Ignore degenerate far-offscreen rects (camera bleed fills etc.)
@@ -211,6 +227,8 @@ export function registerPill(x: number, y: number, w: number, h: number): void {
  * exact camera never applies to it; content rects are checked against it
  * after their own camera transform, exactly like the pill. */
 export function registerFixed(id: string, x: number, y: number, w: number, h: number): void {
+  // U15: always-on yield registry (see registerRect).
+  if (w > 0 && h > 0) yieldFixed.push({ id, x, y, w, h });
   const g = collisionGuard;
   if (!g.enabled || w <= 0 || h <= 0) return;
   g.fixed.push({ id, x, y, w, h });
@@ -235,6 +253,27 @@ export function guardCamera(): { dx: number; dy: number; scale: number } | null 
  *  floor on every declared contact verb. */
 export function guardRects(): Array<GuardRect & { id: string; cls?: 'content' | 'host' | 'contact' }> {
   return collisionGuard.content.slice();
+}
+
+/** U15 (Market Visual Review defect #3 — THE PILL NEVER PLATES PROTECTED
+ *  INK): read access to the ALWAYS-ON yield registries — drawCaptions
+ *  consults them to yield the caption pill horizontally to any source
+ *  tag, axis label band or card row the pill would plate. Works on every
+ *  render; the violation guard's own registries stay enabled-gated. */
+export function guardYieldFixed(): Array<GuardRect & { id: string }> {
+  return yieldFixed.slice();
+}
+
+export function guardYieldContent(): Array<GuardRect & { id: string }> {
+  return yieldContent.slice();
+}
+
+/** U15 (Market Visual Review defect #3 — THE PILL NEVER PLATES PROTECTED
+ *  INK): read access to the frame's fixed-furniture rects (screen space) —
+ *  drawCaptions consults it to yield the caption pill horizontally to any
+ *  source tag, axis label band or card row the pill would plate. */
+export function guardFixed(): Array<GuardRect & { id: string }> {
+  return collisionGuard.fixed.slice();
 }
 
 /**
