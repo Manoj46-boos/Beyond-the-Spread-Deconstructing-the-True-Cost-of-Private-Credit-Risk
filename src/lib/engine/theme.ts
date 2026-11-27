@@ -1,0 +1,1006 @@
+import { settleSquash } from './easing';
+/**
+ * Design system — "MIDNIGHT VAULT": a cinematic, dark-luxury financial
+ * documentary look. NOT black — deep midnight navy with ambient gold light,
+ * champagne accents, ice-ivory ink, teal for "supported", crimson for risk.
+ * Built for "Beyond the Spread — the true cost of private credit risk":
+ * the look of a glass tower boardroom at night, not a whiteboard.
+ *
+ * One-light rule (inherited from the house grammar): key light from the
+ * UPPER-RIGHT (warm gold); every shadow falls LOWER-LEFT.
+ */
+
+import { registerRect, registerFixed, declareHostContact } from './collision';
+import { drawStageWorld } from './stage';
+
+export interface Palette {
+  bgTop: string;
+  bgBottom: string;
+  bgSoft: string;
+  ink: string;
+  inkSoft: string;
+  inkFaint: string;
+  card: string;
+  cardBorder: string;
+  shadow: string;
+  grid: string;
+  track: string;
+  sage: string;
+  goldNumeral: string;
+  gold: string;
+  goldDeep: string;
+  goldDisplay: string;
+  goldInk: string;
+  goldWash: string;
+  up: string;
+  upSoft: string;
+  down: string;
+  downSoft: string;
+  upVivid: string;
+  downVivid: string;
+  inkDeep: string;
+  muted: string;
+  chipBg: string;
+  white: string;
+}
+
+export const PALETTE: Palette = {
+  // ── the room ──
+  bgTop: '#0E1830',      // deep midnight navy (never black)
+  bgBottom: '#1C2C50',   // the room lifts toward the floor light
+  bgSoft: '#16223E',
+  // ── ink on the dark room: warm ice ivory ──
+  ink: '#F2EFE6',
+  inkSoft: '#C7CDDD',
+  inkFaint: '#8B93A9',
+  // ── glass furniture ──
+  card: '#1B2A4C',
+  cardBorder: '#43588B',
+  // ── the shadow family (deep navy-black, always lower-left) ──
+  shadow: '#05091A',
+  grid: '#2E4068',
+  track: '#25345A',
+  sage: '#5E7396',
+  // ── champagne gold — the money accent ──
+  goldNumeral: '#6E531F',
+  gold: '#D9A93C',
+  goldDeep: '#9A742B',
+  goldDisplay: '#F0C568',
+  goldInk: '#E9C46A',
+  goldWash: '#31406B',
+  // ── supported (teal) / risk (crimson) ──
+  up: '#2FB8A6',
+  upSoft: '#1D4054',
+  down: '#E05B5B',
+  downSoft: '#4A2840',
+  upVivid: '#3BE2C9',
+  downVivid: '#FF7B6B',
+  inkDeep: '#FFFFFF',
+  muted: '#5E6F94',
+  chipBg: '#223254',
+  // the figure's luminous ivory mass (the "marble" host)
+  white: '#F5F2E9',
+};
+
+/** Minimum type size (design px, 1920×1080 grid). */
+export const TYPE_FLOOR = 40;
+/** The LABEL floor — legends, axis tags, kickers, source tags. */
+export const LABEL_FLOOR = 34;
+
+export function typeFloorWarn(site: string, size: number): void {
+  if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined') {
+    console.warn(`[theme] TYPE_FLOOR clamp at ${site}: text wanted <${size}px>`);
+  }
+}
+
+// ── Typography (bundled OFL faces — Fraunces display serif, Inter UI) ───────
+export const FONT_DISPLAY =
+  '"Fraunces", Georgia, "Times New Roman", "Songti SC", serif';
+export const FONT_UI =
+  '"Inter", "Segoe UI Variable Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
+export const FONT_UI_SEMI =
+  '"Inter", "Segoe UI Variable Display", "Segoe UI Semibold", "Segoe UI", Roboto, sans-serif';
+
+export const TONE = (tone?: string): { main: string; soft: string; vivid?: string } => {
+  switch (tone) {
+    case 'up':
+      return { main: PALETTE.up, soft: PALETTE.upSoft, vivid: PALETTE.upVivid };
+    case 'down':
+      return { main: PALETTE.down, soft: PALETTE.downSoft, vivid: PALETTE.downVivid };
+    case 'gold':
+      return { main: PALETTE.goldDisplay, soft: PALETTE.goldWash, vivid: PALETTE.goldDisplay };
+    case 'muted':
+      return { main: PALETTE.sage, soft: rgba(PALETTE.sage, 0.16) };
+    default:
+      return { main: PALETTE.ink, soft: PALETTE.bgSoft };
+  }
+};
+
+// ── Layout metrics (1920×1080 design grid) ───────────────────────────────────
+export const M = {
+  marginX: 110,
+  marginTop: 96,
+  titleY: 150,
+  sourceY: 1012,
+  captionY: 952,
+  chapterLabelY: 74,
+};
+
+/** Everything below this Y belongs to the caption pill + progress bar. */
+export const CAPTION_ZONE_TOP = 800;
+
+/** rgba() helper: pass a #rrggbb color and alpha. */
+export function rgba(hex: string, a: number): string {
+  const h = hex.replace('#', '');
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return `rgba(${r},${g},${b},${a})`;
+}
+
+export function hexLerp(a: string, b: string, t: number): string {
+  const pa = a.replace('#', '');
+  const pb = b.replace('#', '');
+  const ch = (i: number) =>
+    Math.round(
+      lerpH(parseInt(pa.slice(i, i + 2), 16), parseInt(pb.slice(i, i + 2), 16), t)
+    );
+  return `#${ch(0).toString(16).padStart(2, '0')}${ch(2).toString(16).padStart(2, '0')}${ch(4)
+    .toString(16)
+    .padStart(2, '0')}`;
+}
+const lerpH = (a: number, b: number, t: number): number => a + (b - a) * t;
+
+// ── Canvas drawing helpers ───────────────────────────────────────────────────
+export function roundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+): void {
+  if (w < 10 || h < 10) {
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.closePath();
+    return;
+  }
+  const rr = Math.min(r, w / 2, h / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+
+/** Premium glass card on the midnight room: a lifted navy panel with a
+ *  one-light layered shadow (lower-left), a hairline steel border and an
+ *  optional gold glow. Same API/geometry contract as the light theme. */
+export function card(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  opts: { r?: number; alpha?: number; border?: boolean; glow?: string; tint?: string; settle?: { t: number; landT: number } } = {}
+): void {
+  const { r = 26, alpha = 1, border = true, glow, tint } = opts;
+  registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (opts.settle) {
+    const sq = settleSquash(opts.settle.t - opts.settle.landT);
+    if (sq.sy !== 1) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(sq.sx, sq.sy);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
+  }
+  // layered one-light shadow — deep navy, lower-left, committed mass
+  const sh = tint ?? PALETTE.shadow;
+  ctx.fillStyle = rgba(sh, 0.42);
+  roundRect(ctx, x - 7, y + 13, w, h, r);
+  ctx.fill();
+  ctx.fillStyle = rgba(sh, 0.30);
+  roundRect(ctx, x - 5, y + 8, w, h, r);
+  ctx.fill();
+  if (glow) {
+    ctx.fillStyle = glow;
+    roundRect(ctx, x - 3, y - 3, w + 6, h + 6, r + 3);
+    ctx.fill();
+  }
+  // the glass panel — a vertical sheen so it reads as LIT glass
+  const g = ctx.createLinearGradient(x, y, x, y + h);
+  g.addColorStop(0, mixHex(PALETTE.card, '#FFFFFF', 0.05));
+  g.addColorStop(1, PALETTE.card);
+  ctx.fillStyle = g;
+  roundRect(ctx, x, y, w, h, r);
+  ctx.fill();
+  // top edge catch-light — the glass rim the key light kisses
+  ctx.strokeStyle = rgba('#FFFFFF', 0.14);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(x + 10, y + 1.5);
+  ctx.lineTo(x + w - 10, y + 1.5);
+  ctx.stroke();
+  if (border) {
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = PALETTE.cardBorder;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+export function setFont(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  weight: 300 | 400 | 600 | 700 = 400,
+  family = FONT_UI
+): void {
+  const s = Math.max(size, 22);
+  if (s !== size) typeFloorWarn('setFont', size);
+  ctx.font = `${weight} ${s}px ${family}`;
+}
+
+export function fitText(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxW: number,
+  size: number,
+  weight: 300 | 400 | 600 | 700 = 400,
+  family = FONT_UI,
+  fill = PALETTE.ink
+): number {
+  let s = size;
+  setFont(ctx, s, weight, family);
+  while (ctx.measureText(text).width > maxW && s > TYPE_FLOOR) {
+    s -= 2;
+    setFont(ctx, s, weight, family);
+  }
+  if (ctx.measureText(text).width > maxW && s <= TYPE_FLOOR) {
+    typeFloorWarn(`fitText("${text.slice(0, 24)}…")`, s);
+  }
+  ctx.fillStyle = fill;
+  ctx.fillText(text, x, y);
+  registerRect(`fitText:${text.slice(0, 18)}`, x, y - s, ctx.measureText(text).width, s * 1.2);
+  return s;
+}
+
+/** Draws a small pill chip; returns total width. Dark glass variant. */
+export function chip(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  opts: {
+    size?: number;
+    padX?: number;
+    padY?: number;
+    bg?: string;
+    fg?: string;
+    border?: string;
+    weight?: 300 | 400 | 600 | 700;
+    alpha?: number;
+    iconDot?: string;
+    settle?: { t: number; landT: number };
+  } = {}
+): number {
+  const {
+    size = 32,
+    padX = 22,
+    padY = 13,
+    bg = PALETTE.chipBg,
+    fg = PALETTE.inkSoft,
+    border = PALETTE.cardBorder,
+    weight = 600,
+    alpha = 1,
+    iconDot,
+  } = opts;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  setFont(ctx, size, weight);
+  const tw = ctx.measureText(text).width;
+  const dotW = iconDot ? size * 0.9 + 10 : 0;
+  const w = tw + padX * 2 + dotW;
+  const h = size + padY * 2;
+  registerRect(`chip:${text.slice(0, 14)}`, x, y, w, h);
+  if (opts.settle) {
+    const sq = settleSquash(opts.settle.t - opts.settle.landT);
+    if (sq.sy !== 1) {
+      ctx.translate(x + w / 2, y + h / 2);
+      ctx.scale(sq.sx, sq.sy);
+      ctx.translate(-(x + w / 2), -(y + h / 2));
+    }
+  }
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+  roundRect(ctx, x - 5, y + 7, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = bg;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = border;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.stroke();
+  if (iconDot) {
+    ctx.fillStyle = iconDot;
+    ctx.beginPath();
+    ctx.arc(x + padX + size * 0.45, y + h / 2, size * 0.32, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = fg;
+  ctx.fillText(text, x + padX + dotW, y + h / 2 + size * 0.36);
+  ctx.restore();
+  return w;
+}
+
+export function chipWidth(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  opts: { size?: number; padX?: number; iconDot?: boolean } = {}
+): number {
+  const { size = 28, padX = 22, iconDot } = opts;
+  setFont(ctx, size, 600);
+  return ctx.measureText(text).width + padX * 2 + (iconDot ? size * 0.9 + 10 : 0);
+}
+
+// ── Value planes ─────────────────────────────────────────────────────────────
+export type ValuePlane = 'card' | 'room' | 'desk';
+
+export function valuePlaneFor(chapterIdx: number): ValuePlane {
+  const rot: ValuePlane[] = ['card', 'room', 'desk'];
+  return rot[((chapterIdx % 3) + 3) % 3];
+}
+
+export function roomFill(tone: string): string {
+  const tn = TONE(tone);
+  return tone === 'gold'
+    ? mixHex(PALETTE.goldWash, PALETTE.goldDeep, 0.48)
+    : mixHex(tn.soft, tn.main, 0.48);
+}
+
+/** The ROOM plane slab — a full tone field, architecturally sharp. */
+export function toneRoom(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  tone: string,
+  opts: { ruleX?: number; ruleY?: number; ruleW?: number; ruleH?: number; grow?: number; alpha?: number;
+          heroMaterial?: boolean } = {}
+): void {
+  const { ruleX = x + 34, ruleY = y + 26, ruleW = 64, ruleH = 8, grow = 1, alpha = 1,
+          heroMaterial = false } = opts;
+  registerRect(`toneRoom@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  if (heroMaterial) {
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+    roundRect(ctx, x - 6, y + 12, w, h, 10);
+    ctx.fill();
+  }
+  ctx.fillStyle = roomFill(tone);
+  roundRect(ctx, x, y, w, h, heroMaterial ? 10 : 4);
+  ctx.fill();
+  if (heroMaterial) {
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.35);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, x, y, w, h, 10);
+    ctx.stroke();
+  }
+  ctx.fillStyle = tone === 'gold' ? PALETTE.goldInk : PALETTE.gold;
+  if (grow > 0) roundRect(ctx, ruleX, ruleY, Math.max(2, ruleW * grow), ruleH, ruleH / 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/** The DESK plane rule — one horizontal ink hairline, ledger-style. */
+export function deskRule(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  grow = 1,
+  alpha = 1
+): void {
+  if (grow <= 0) return;
+  registerRect(`deskRule@${Math.round(x)},${Math.round(y)}`, x, y, Math.max(2, w * grow), 4);
+  declareHostContact(`deskRule@${Math.round(x)},${Math.round(y)}`);
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.strokeStyle = roomLookNow() === 'lab' ? rgba(PALETTE.goldInk, 0.5) : rgba(PALETTE.ink, 0.4);
+  ctx.lineWidth = LINE_WEIGHTS.rule;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w * grow, y);
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Soft radial glow blob. */
+export function glowBlob(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  r: number,
+  color: string,
+  alpha: number
+): void {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, rgba(color, alpha));
+  g.addColorStop(0.6, rgba(color, alpha * 0.35));
+  g.addColorStop(1, rgba(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+export function mixHex(a: string, b: string, t: number): string {
+  const pa = parseInt(a.slice(1), 16);
+  const pb = parseInt(b.slice(1), 16);
+  const ch = (sa: number, sb: number) => Math.round(sa + (sb - sa) * t);
+  const r = ch((pa >> 16) & 255, (pb >> 16) & 255);
+  const g = ch((pa >> 8) & 255, (pb >> 8) & 255);
+  const bl = ch(pa & 255, pb & 255);
+  return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+}
+
+// ── Room looks: the navy STUDIO vs the deep-vault DATA LAB ───────────────────
+export type RoomLook = 'studio' | 'lab';
+let roomLook: RoomLook = 'studio';
+export function setRoomLook(look: RoomLook): void { roomLook = look; }
+export function roomLookNow(): RoomLook { return roomLook; }
+/** The LAB plate — the deep-vault register: data rooms drop several steps
+ *  below the navy studio (near-black navy, still blue, never pure black). */
+export const LAB_PLATE = '#0A1226';
+export const LAB_PLATE_STRENGTH = 0.72;
+export function roomInk(): { ink: string; inkSoft: string; inkFaint: string } {
+  if (roomLook !== 'lab') {
+    return { ink: PALETTE.ink, inkSoft: PALETTE.inkSoft, inkFaint: PALETTE.inkFaint };
+  }
+  return { ink: '#F2EFE6', inkSoft: 'rgba(242, 239, 230, 0.82)', inkFaint: 'rgba(242, 239, 230, 0.55)' };
+}
+
+// ── Line weights ─────────────────────────────────────────────────────────────
+export const LINE_WEIGHTS = {
+  hairline: 1.5,
+  rule: 3,
+  chart: 8,
+  headContour: 4.5
+} as const;
+
+/** The editorial scene plate — the dark room's tonal field. Navy studio by
+ *  default; the DATA LAB drops the room several values deeper so charts and
+ *  the gold/teal data ramp read at feed scale. */
+export function scenePlate(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  tone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
+  strength = 0.95,
+  family: string | null = null,
+  opts: { furniture?: boolean } = {}
+): void {
+  const softBase =
+    tone === 'up' ? PALETTE.upSoft
+    : tone === 'down' ? PALETTE.downSoft
+    : tone === 'gold' ? PALETTE.goldWash
+    : '#182647';
+  let soft = mixHex(
+    softBase,
+    tone === 'down' ? PALETTE.down
+    : tone === 'gold' ? PALETTE.gold
+    : PALETTE.up,
+    0.14
+  );
+  ctx.save();
+  // the multiply plate — the room's own tonal field
+  ctx.globalCompositeOperation = 'multiply';
+  ctx.fillStyle = rgba(soft, strength * 0.30);
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'source-over';
+  // the vivid chapter wash — perceptible chroma, still the navy register
+  const vividBase = mixHex(PALETTE.upVivid, PALETTE.upSoft, 0.35);
+  const vividWash =
+    tone === 'down' ? rgba(PALETTE.down, 0.10 * (strength / 0.95))
+    : tone === 'gold' ? rgba(PALETTE.gold, 0.075 * (strength / 0.95))
+    : rgba(vividBase, 0.10 * (strength / 0.95));
+  ctx.fillStyle = vividWash;
+  ctx.fillRect(0, 0, W, H);
+  // the DATA LAB — the room drops into the vault
+  if (roomLook === 'lab') {
+    ctx.fillStyle = rgba(LAB_PLATE, LAB_PLATE_STRENGTH);
+    ctx.fillRect(0, 0, W, H);
+  }
+  // the FLOOR BAND — the stage plane under the figures (deeper, with a
+  // thin horizon catch-light the key light paints)
+  {
+    const bandTop = H * 0.66;
+    const fg = ctx.createLinearGradient(0, bandTop, 0, H);
+    fg.addColorStop(0, rgba(PALETTE.shadow, 0));
+    fg.addColorStop(0.4, rgba(PALETTE.shadow, 0.20));
+    fg.addColorStop(1, rgba(PALETTE.shadow, 0.34));
+    ctx.fillStyle = fg;
+    ctx.fillRect(0, bandTop, W, H - bandTop);
+    // the horizon catch-light — one warm line where the wall meets the floor
+    const hl = ctx.createLinearGradient(0, bandTop - 12, 0, bandTop + 8);
+    hl.addColorStop(0, rgba(PALETTE.gold, 0));
+    hl.addColorStop(0.6, rgba(PALETTE.gold, 0.14));
+    hl.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = hl;
+    ctx.fillRect(0, bandTop - 12, W, 20);
+  }
+  // ── furniture per room family (dark architecture) ──
+  if (H > W || roomLook === 'lab') {
+    // portrait rooms + the deep vault are architecture-free
+  } else if (opts.furniture !== false) {
+    ctx.lineCap = 'round';
+    if (tone === 'up' || tone === 'down') {
+      // THE DATA WINDOW — top-right: a glowing terminal pane
+      const wx = W * 0.775, wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;
+      ctx.save();
+      const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
+      wg.addColorStop(0, rgba(PALETTE.gold, 0.26));
+      wg.addColorStop(1, rgba(PALETTE.gold, 0.07));
+      ctx.fillStyle = wg;
+      roundRect(ctx, wx, wy, ww, wh, 10);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.22);
+      ctx.lineWidth = 3.5;
+      roundRect(ctx, wx, wy, ww, wh, 10);
+      ctx.stroke();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.14);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(wx + ww / 2, wy);
+      ctx.lineTo(wx + ww / 2, wy + wh);
+      ctx.moveTo(wx, wy + wh / 2);
+      ctx.lineTo(wx + ww, wy + wh / 2);
+      ctx.stroke();
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+      roundRect(ctx, wx - 10, wy + wh, ww + 20, 9, 4);
+      ctx.fill();
+      ctx.restore();
+      // THE DESK EDGE — bottom-right
+      const dy2 = H * 0.905;
+      ctx.save();
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.4);
+      roundRect(ctx, W * 0.60, dy2 - 10, W * 0.37, 12, 6);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.60, dy2);
+      ctx.lineTo(W * 0.97, dy2);
+      ctx.stroke();
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(W * 0.855, dy2);
+      ctx.lineTo(W * 0.855, dy2 + H * 0.045);
+      ctx.stroke();
+      ctx.restore();
+    } else if (tone === 'gold') {
+      // THE ARCHIVE SHELF — top-left: dark spines with gold title bands
+      const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.055, sx1 = W * 0.17;
+      ctx.save();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.14);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(sx0, sy1); ctx.lineTo(sx1, sy1);
+      ctx.moveTo(sx0, sy2); ctx.lineTo(sx1, sy2);
+      ctx.stroke();
+      const heights = [34, 26, 30, 22, 28];
+      const widths = [10, 8, 11, 8, 9];
+      heights.forEach((bh, i) => {
+        const bx = sx0 + 14 + i * (sx1 - sx0 - 40) / 5;
+        ctx.fillStyle = rgba('#FFFFFF', 0.10);
+        ctx.fillRect(bx, sy1 - bh, widths[i], bh);
+        ctx.fillStyle = rgba(PALETTE.gold, 0.45);
+        ctx.fillRect(bx + 1, sy1 - bh + 5, widths[i] - 2, 4);
+      });
+      ctx.strokeStyle = rgba('#FFFFFF', 0.13);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(sx0 + 4, sy1); ctx.lineTo(sx0 + 4, sy1 + 8);
+      ctx.moveTo(sx1 - 4, sy1); ctx.lineTo(sx1 - 4, sy1 + 8);
+      ctx.stroke();
+      ctx.restore();
+      glowBlob(ctx, W * 0.105, H * 0.11, W * 0.09, PALETTE.gold, 0.22);
+      ctx.save();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.05);
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 14; i++) {
+        const px2 = ((i * 173) % W);
+        const py2 = H * 0.70 + ((i * 97) % Math.round(H * 0.24));
+        ctx.beginPath();
+        ctx.moveTo(px2 - 26, py2);
+        ctx.lineTo(px2 + 26, py2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    } else {
+      glowBlob(ctx, W * 0.885, H * 0.155, W * 0.11, PALETTE.gold, 0.16);
+    }
+  }
+  setRoomFamily(family ?? null);
+  ctx.restore();
+}
+
+/** B9 RE-SPEC: the chapter room-rail draws in SCREEN space (fixed). */
+export function drawRoomRail(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  family: string,
+  channelName?: string
+): void {
+  ctx.save();
+  ctx.lineCap = 'round';
+  let startX = W * 0.17;
+  if (channelName) {
+    ctx.font = '600 ' + TYPE_FLOOR + 'px Inter, sans-serif';
+    startX = Math.min(W * 0.62, Math.max(startX, 82 + ctx.measureText(channelName.toUpperCase()).width + 74));
+  }
+  const span0 = W * 0.94 - W * 0.17;
+  const span1 = W - 56 - startX;
+  ctx.translate(startX - W * 0.17, 0);
+  ctx.scale(span1 / span0, 1);
+  const fy = 34;
+
+  if (family === 'market') {
+    // THE TAPE — dark chips with gold/teal marks
+    ctx.strokeStyle = rgba('#FFFFFF', 0.14);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.17, fy + 16);
+    ctx.lineTo(W * 0.94, fy + 16);
+    ctx.stroke();
+    const tags: [number, string, string][] = [
+      [0.17, '+10%', PALETTE.down], [0.36, '5.0%', PALETTE.gold],
+      [0.56, '9.2%', PALETTE.gold], [0.76, '2.4%', PALETTE.up],
+    ];
+    tags.forEach(([fx, label, col]) => {
+      const tx = W * fx;
+      ctx.fillStyle = rgba(PALETTE.chipBg, 0.92);
+      roundRect(ctx, tx, fy - 10, 76, 30, 8);
+      ctx.fill();
+      ctx.strokeStyle = rgba(col, 0.75);
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, tx, fy - 10, 76, 30, 8);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      setFont(ctx, 24, 700, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillText(label, tx + 38, fy + 14);
+    });
+    ctx.fillStyle = rgba(PALETTE.down, 0.7);
+    ctx.beginPath();
+    ctx.arc(W * 0.905, fy + 16, 6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (family === 'charts') {
+    // THE INSTRUMENT RAIL — brass ruler + pencil silhouettes
+    ctx.fillStyle = rgba('#FFFFFF', 0.13);
+    for (let i = 0; i < 12; i++) {
+      ctx.beginPath();
+      ctx.arc(W * 0.175 + i * (W * 0.022), fy + 8, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = rgba(PALETTE.gold, 0.5);
+    roundRect(ctx, W * 0.180, fy + 14, 150, 26, 5);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.shadow, 0.6);
+    ctx.lineWidth = 2.5;
+    for (let i = 1; i < 6; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W * 0.180 + i * 24, fy + 14);
+      ctx.lineTo(W * 0.180 + i * 24, fy + 22);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(PALETTE.ink, 0.55);
+    ctx.beginPath();
+    ctx.moveTo(W * 0.360, fy + 16);
+    ctx.lineTo(W * 0.360 + 118, fy + 16);
+    ctx.lineTo(W * 0.360 + 130, fy + 27);
+    ctx.lineTo(W * 0.360 + 118, fy + 38);
+    ctx.lineTo(W * 0.360, fy + 38);
+    ctx.closePath();
+    ctx.fill();
+  } else if (family === 'survey') {
+    // THE POLL RAIL
+    const polls: [number, number, string][] = [
+      [0.17, 34, PALETTE.gold], [0.28, 22, PALETTE.up],
+      [0.39, 30, PALETTE.down], [0.50, 16, PALETTE.ink],
+    ];
+    polls.forEach(([fx, bh, col]) => {
+      const bx = W * fx;
+      ctx.fillStyle = rgba(col, 0.55);
+      roundRect(ctx, bx, fy + 30 - bh, 26, bh, 5);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.14);
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(bx - 6, fy + 30);
+      ctx.lineTo(bx + 32, fy + 30);
+      ctx.stroke();
+    });
+  } else if (family === 'machines') {
+    // THE PIPE RAIL — a dark conduit with a gold valve
+    ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.175, fy + 16);
+    ctx.lineTo(W * 0.90, fy + 16);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(PALETTE.shadow, 0.7);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.175, fy + 12);
+    ctx.lineTo(W * 0.90, fy + 12);
+    ctx.stroke();
+    const vx = W * 0.30;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(vx, fy - 6, 16, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 3.5;
+    for (const a of [0, Math.PI / 3, (2 * Math.PI) / 3]) {
+      ctx.beginPath();
+      ctx.moveTo(vx - Math.cos(a) * 14, fy - 6 - Math.sin(a) * 14);
+      ctx.lineTo(vx + Math.cos(a) * 14, fy - 6 + Math.sin(a) * 14);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba('#FFFFFF', 0.2);
+    roundRect(ctx, W * 0.895, fy + 6, 14, 20, 4);
+    ctx.fill();
+  } else if (family === 'data') {
+    // THE RACK RAIL — six cells with glowing LEDs
+    for (let i = 0; i < 6; i++) {
+      const rx = W * 0.175 + i * (W * 0.046);
+      ctx.fillStyle = rgba('#FFFFFF', 0.10);
+      roundRect(ctx, rx, fy - 6, 40, 46, 5);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.upVivid, 0.85);
+      ctx.beginPath();
+      ctx.arc(rx + 10, fy + 4, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+      ctx.beginPath();
+      ctx.arc(rx + 22, fy + 12, 3.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(rx + 6, fy + 24);
+      ctx.lineTo(rx + 34, fy + 24);
+      ctx.moveTo(rx + 6, fy + 32);
+      ctx.lineTo(rx + 34, fy + 32);
+      ctx.stroke();
+    }
+  } else if (family === 'debt') {
+    // THE COIN-STACK RAIL — glowing gold stacks
+    const stacks: [number, number][] = [[0.17, 5], [0.26, 4], [0.35, 3], [0.44, 2], [0.53, 1]];
+    stacks.forEach(([fx, n]) => {
+      const bx = W * fx;
+      for (let k = 0; k < n; k++) {
+        ctx.fillStyle = rgba(PALETTE.gold, 0.6);
+        roundRect(ctx, bx, fy + 24 - k * 12, 44, 10, 4);
+        ctx.fill();
+        ctx.strokeStyle = rgba('#FFFFFF', 0.2);
+        ctx.lineWidth = 2;
+        roundRect(ctx, bx, fy + 24 - k * 12, 44, 10, 4);
+        ctx.stroke();
+      }
+    });
+  } else if (family === 'odds') {
+    // THE ODDS BOARD RAIL
+    const chips: [number, string, string][] = [
+      [0.17, '6.2%', PALETTE.down], [0.34, '2.41%', PALETTE.up],
+      [0.52, '49%', PALETTE.gold], [0.68, '37%', PALETTE.gold],
+    ];
+    chips.forEach(([fx, label, col]) => {
+      const tx = W * fx;
+      ctx.fillStyle = rgba(PALETTE.chipBg, 0.9);
+      roundRect(ctx, tx, fy - 10, 118, 36, 9);
+      ctx.fill();
+      ctx.strokeStyle = rgba(col, 0.7);
+      ctx.lineWidth = 2.5;
+      roundRect(ctx, tx, fy - 10, 118, 36, 9);
+      ctx.stroke();
+      ctx.fillStyle = col;
+      setFont(ctx, 22, 700, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillText(label, tx + 59, fy + 15);
+    });
+  }
+
+  registerFixed('roomrail', Math.round(startX), 12, Math.max(120, Math.round(W * 0.94) - Math.round(startX)), 46);
+  ctx.restore();
+}
+
+let roomFamily: string | null = null;
+export function setRoomFamily(f: string | null): void { roomFamily = f; }
+export function getRoomFamily(): string | null { return roomFamily; }
+
+let washChapter = -1;
+export function setWashChapter(i: number): void { washChapter = i; }
+
+/** The film's 11 chapters → room-architecture families. */
+export function chapterFamily(chapterIdx: number): string | null {
+  return ([
+    'market',   // c1 — the yield and the gate
+    'survey',   // c2 — why family offices want it
+    'machines', // c3 — follow one interest payment
+    'odds',     // c4 — default is not loss
+    'debt',     // c5 — senior secured
+    'charts',   // c6 — covenants
+    'data',     // c7 — when the statements are the risk
+    'machines', // c8 — the maturity wall
+    'market',   // c9 — value vs liquidity
+    'charts',   // c10 — return evidence
+    null,       // c11 — checklist / close: clean stage
+  ] as (string | null)[])[chapterIdx] ?? null;
+}
+
+/** Paints the standard scene background: the midnight room. */
+export function paintBg(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t = 0,
+  chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral'
+): void {
+  // the base — a vertical navy gradient, never black
+  const base = ctx.createLinearGradient(0, 0, 0, H);
+  base.addColorStop(0, PALETTE.bgTop);
+  base.addColorStop(0.62, mixHex(PALETTE.bgTop, PALETTE.bgBottom, 0.55));
+  base.addColorStop(1, PALETTE.bgBottom);
+  ctx.fillStyle = base;
+  ctx.fillRect(-96, -96, W + 192, H + 192);
+  const pulse = 0.5 + 0.5 * Math.sin(t / 6000);
+  let wash =
+    chapterTone === 'up' ? PALETTE.up
+    : chapterTone === 'down' ? PALETTE.down
+    : chapterTone === 'gold' ? PALETTE.gold
+    : PALETTE.up;
+  // the per-chapter hue drift on the up/neutral family
+  {
+    const tint: Record<number, [string, number]> = {
+      0: [PALETTE.gold, 0.4],
+      2: [PALETTE.gold, 0.3],
+      7: [PALETTE.gold, 0.34],
+      10: [PALETTE.gold, 0.3],
+    };
+    const t2 = tint[washChapter];
+    if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
+  }
+  // the ambient light blobs — the room breathes (deep, moody pools)
+  const strength =
+    chapterTone === 'neutral' ? 0.20
+    : chapterTone === 'gold' ? 0.22
+    : chapterTone === 'down' ? 0.17
+    : 0.20;
+  glowBlob(ctx, W * 0.82, H * 0.16 + driftY(t), W * 0.5, wash, strength + 0.012 * pulse);
+  glowBlob(ctx, W * 0.1, H * 0.9, W * 0.42, wash, strength * 0.7 + 0.010 * (1 - pulse));
+  // THE KEY LIGHT — a warm gold shaft from the upper-right
+  {
+    const key = ctx.createLinearGradient(W, 0, W * 0.42, H * 0.85);
+    key.addColorStop(0, rgba(PALETTE.gold, 0.10));
+    key.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = key;
+    ctx.fillRect(-96, -96, W + 192, H + 192);
+  }
+  drawStageWorld(ctx, W, H, t);
+}
+
+const driftY = (t: number): number => Math.sin(t / 5200) * 26;
+
+export function inkStroke(
+  ctx: CanvasRenderingContext2D,
+  color: string,
+  width: number
+): void {
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+}
+
+/** P2 U12 — one designed room per chapter family, drawn in SCREEN space. */
+export function drawChapterRoom(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  family: string
+): void {
+  const ivory = rgba('#F2EFE6', 0.34);
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // ── the desk surface (drawn first) ──
+  {
+    const hy = H * 0.640;
+    const fy = H * 0.785;
+    const g = ctx.createLinearGradient(0, hy, 0, fy);
+    g.addColorStop(0, rgba(PALETTE.shadow, 0.10));
+    g.addColorStop(1, rgba(PALETTE.shadow, 0.26));
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, fy);
+    ctx.lineTo(W * 0.115, hy);
+    ctx.lineTo(W * 0.885, hy);
+    ctx.lineTo(W * 0.97, fy);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = rgba('#FFFFFF', 0.05);
+    ctx.lineWidth = 2;
+    for (const u of [0.28, 0.58, 0.84]) {
+      const y0 = hy + (fy - hy) * u;
+      const half = W * (0.425 - 0.085 * u);
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 - half, y0);
+      ctx.lineTo(W * 0.5 + half, y0);
+      ctx.stroke();
+    }
+    // the front edge catch-light
+    ctx.strokeStyle = rgba('#FFFFFF', 0.12);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.03, fy);
+    ctx.lineTo(W * 0.97, fy);
+    ctx.stroke();
+  }
+  void ivory; void family;
+  // ── the horizon prop — console + one silhouette, left floor ──
+  {
+    const py = H * 0.655, px0 = W * 0.055, pw = W * 0.075;
+    ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(px0, py);
+    ctx.lineTo(px0 + pw, py);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(px0 + pw * 0.14, py);
+    ctx.lineTo(px0 + pw * 0.14, py + H * 0.045);
+    ctx.moveTo(px0 + pw * 0.86, py);
+    ctx.lineTo(px0 + pw * 0.86, py + H * 0.045);
+    ctx.stroke();
+    ctx.fillStyle = rgba('#FFFFFF', 0.12);
+    if (family === 'machines') {
+      ctx.beginPath();
+      ctx.roundRect(px0 + pw * 0.28, py - H * 0.052, pw * 0.30, H * 0.052, 4);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(px0 + pw * 0.56, py - H * 0.070, pw * 0.16, H * 0.022, 3);
+      ctx.fill();
+    } else if (family === 'data') {
+      ctx.beginPath();
+      ctx.roundRect(px0 + pw * 0.26, py - H * 0.050, pw * 0.34, H * 0.024, 3);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.roundRect(px0 + pw * 0.26, py - H * 0.024, pw * 0.34, H * 0.024, 3);
+      ctx.fill();
+    } else {
+      ctx.beginPath();
+      ctx.roundRect(px0 + pw * 0.24, py - H * 0.044, pw * 0.36, H * 0.044, 4);
+      ctx.fill();
+      ctx.strokeStyle = ivory;
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.arc(px0 + pw * 0.42, py - H * 0.022, H * 0.013, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+  ctx.restore();
+}

@@ -1,0 +1,1870 @@
+/**
+ * MIDNIGHT VAULT — the private-credit film's bespoke scenes.
+ *
+ * Every drawer follows the house contract: paint the room (bg()), plate the
+ * family architecture, draw the content with the theme's glass/gold grammar,
+ * declare the on-screen headline (caption dedup), and stay a pure function
+ * of (t, camState) — scrub-deterministic.
+ */
+
+import { SceneCtx, declareOnScreenHeadline } from './scene-context';
+import {
+  PALETTE, rgba, roundRect, card, chip, chipWidth, setFont, fitText, FONT_UI, FONT_DISPLAY,
+  glowBlob, mixHex, TONE, scenePlate, paintBg, setRoomLook, chapterFamily, roomInk, LINE_WEIGHTS,
+} from './theme';
+import {
+  clamp01, easeOutCubic, easeInOutSine, easeOutBack, springTo, hash01, hashStr, stagger,
+  window4, landPulse, fmtCountUp,
+} from './easing';
+import { Stickman, walkIn, accentPulse, nodPulse } from './stickman';
+import { drawStickmanV2, talkAt } from './stickman-v2';
+import { subjectHalo, floatCoins, drawK3D } from './effects';
+import { sceneTitle, statCard, wrapText } from './charts';
+import { registerRect } from './collision';
+
+// ── shared scene prologue ────────────────────────────────────────────────────
+
+type Tone = 'up' | 'down' | 'gold' | 'neutral';
+
+/** Paint the room + the family architecture plate. */
+function bg(g: SceneCtx, tone: Tone = 'neutral', lab = false): void {
+  setRoomLook(lab ? 'lab' : 'studio');
+  paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone ?? tone);
+  scenePlate(g.ctx, g.W, g.H, tone, 0.95, chapterFamily(g.chapterIdx) ?? null);
+}
+
+/** The scene's serif headline (top-left, rotating gold accent). */
+function headline(g: SceneCtx, text: string, x = 110, y = 190, maxW = 1500): void {
+  sceneTitle(g.ctx, text, x, y, clamp01(g.t / 420), maxW);
+  declareOnScreenHeadline(text);
+}
+
+/** A soft glass footnote chip, bottom-left. */
+function noteChip(g: SceneCtx, text: string, y = 972, tone: string | null = null): void {
+  if (!text) return;
+  const ctx = g.ctx;
+  setFont(ctx, 26, 600, FONT_UI);
+  const tw = ctx.measureText(text).width;
+  const x = 110;
+  ctx.save();
+  ctx.globalAlpha = 0.85 * clamp01(g.t / 380);
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
+  roundRect(ctx, x - 16, y - 26, tw + 44, 42, 21);
+  ctx.fill();
+  ctx.strokeStyle = rgba(tone ?? PALETTE.cardBorder, 0.8);
+  ctx.lineWidth = 2;
+  roundRect(ctx, x - 16, y - 26, tw + 44, 42, 21);
+  ctx.stroke();
+  ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
+  ctx.textAlign = 'left';
+  ctx.fillText(text, x + 6, y + 2);
+  ctx.restore();
+}
+
+/** Count-up easing for numeric reveals. */
+function countUp(target: number, p: number, decimals = 0, prefix = '', suffix = ''): string {
+  return fmtCountUp(target, clamp01(p / 0.5), { decimals, prefix, suffix });
+}
+
+// ── THE HOST — the marble banker on his stage ────────────────────────────────
+
+export function hostScene(g: SceneCtx): void {
+  bg(g, 'neutral');
+  const { ctx, W, H, t, s } = g;
+  const stance = (s.stance as string) ?? 'left';
+  const hx = stance === 'center' ? 960 : 430;
+  const groundY = 772;
+  const rig = 2.0;
+  const seed = 11;
+
+  // the entrance — walk in on the first 1.5s of the group
+  const entrance = walkIn(t, hx - 330, hx, 1500,
+    Stickman.poseAt(Math.max(0, t - 1500), { gesture: 'idle', speaking: false, seed }), rig, seed);
+  const x = entrance.walking ? entrance.x : hx;
+
+  // the halo + the figure
+  subjectHalo(ctx, x, groundY - 170 * rig, 300 * rig, 0.85);
+  const talking = g.speaking;
+  const talkEnv = talking ? talkAt(g.beatT, g.wordTimes) : 0;
+  const pose = entrance.walking
+    ? entrance.pose
+    : Stickman.poseAt(t, {
+        gesture: (s.gesture as string) ?? 'idle',
+        speaking: talking,
+        seed,
+        sentenceId: g.sentenceId,
+        prevSentenceId: g.prevSentenceId,
+        sentenceT: g.sentenceT,
+        wordTimes: g.gWordTimes,
+        words: g.wordTexts,
+        pointBias: stance === 'center' ? 'right' : 'right',
+      });
+  const acc = talking ? accentPulse(g.beatT, g.wordTimes, g.wordTexts) : 0;
+  drawStickmanV2(ctx, x, groundY, rig, t, {
+    pose,
+    alpha: clamp01(t / 260),
+    look: stance === 'center' ? 0.15 : 0.75,
+    scarf: true,
+    talk: talkEnv,
+    wordTimes: g.wordTimes,
+    wordTexts: g.wordTexts,
+    beatT: g.beatT,
+    faceScale: 1.12,
+    hostBody: true,
+    parallax: true,
+    subject: true,
+    figureTag: 'host',
+    nod: talking ? nodPulse(g.beatT, g.wordTimes) : 0,
+    smear: acc,
+    walkPhase: entrance.walking ? entrance.phase : undefined,
+  }, seed);
+
+  // the host's line — the serif pull-quote column
+  const quote = s.quote as string | undefined;
+  if (quote) {
+    const qx = 860, qy = 330, qw = 940;
+    ctx.save();
+    ctx.globalAlpha = clamp01((t - 500) / 500);
+    setFont(ctx, 54, 700, FONT_DISPLAY);
+    const lines = wrapText(ctx, quote, qw, 54, 700);
+    ctx.fillStyle = roomInk().ink;
+    lines.slice(0, 4).forEach((ln, i) => {
+      ctx.fillText(ln, qx, qy + i * 72);
+    });
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, qx, qy - 44, 86, 7, 3.5);
+    ctx.fill();
+    ctx.restore();
+    declareOnScreenHeadline(quote);
+  }
+  const note = (s.note as string) ?? '';
+  if (note) noteChip(g, note);
+}
+
+// ── THE LETTER — the BCRED gate cold open ────────────────────────────────────
+
+export function letterRevealScene(g: SceneCtx): void {
+  bg(g, 'gold');
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'gate';
+
+  // the letter — a paper card on the dark desk
+  const lw = 600, lh = 600;
+  const lx = W * 0.30 - lw / 2, ly = H * 0.455 - lh / 2;
+  const pop = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
+  ctx.save();
+  ctx.translate(W * 0.30, H * 0.485);
+  ctx.scale(0.9 + 0.1 * pop, 0.9 + 0.1 * pop);
+  ctx.rotate(-0.012);
+  ctx.translate(-W * 0.30, -H * 0.485);
+  // paper — warm ivory, one-light shadow
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+  roundRect(ctx, lx - 8, ly + 14, lw, lh, 14);
+  ctx.fill();
+  const paper = ctx.createLinearGradient(0, ly, 0, ly + lh);
+  paper.addColorStop(0, '#F7F3E8');
+  paper.addColorStop(1, '#EDE7D6');
+  ctx.fillStyle = paper;
+  roundRect(ctx, lx, ly, lw, lh, 14);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#B9AE8E', 0.8);
+  ctx.lineWidth = 2;
+  roundRect(ctx, lx, ly, lw, lh, 14);
+  ctx.stroke();
+  // the letterhead
+  setFont(ctx, 30, 700, FONT_UI);
+  ctx.fillStyle = '#3A3D33';
+  ctx.textAlign = 'left';
+  ctx.fillText('BCRED · INVESTOR LETTER', lx + 48, ly + 84);
+  setFont(ctx, 24, 400, FONT_UI);
+  ctx.fillStyle = '#6E6E5E';
+  ctx.fillText(String(s.cap ?? 'fund disclosure'), lx + 48, ly + 126);
+  ctx.strokeStyle = rgba('#3A3D33', 0.35);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(lx + 48, ly + 152);
+  ctx.lineTo(lx + lw - 48, ly + 152);
+  ctx.stroke();
+  // the highlighted disclosure lines
+  const rows: Array<[string, string]> =
+    mode === 'distribution'
+      ? [['9.2% annualized', 'distribution rate · Class I shares'], ['paid while', 'the gate held at 5%']]
+      : [['June 2026', ''], ['~10% of shares', 'redemption requests received'], ['5.0% repurchase', 'the fund agreed to return']];
+  let ry = ly + 208;
+  rows.forEach(([big, sub], i) => {
+    const rowP = stagger(t, i, 320, 560, 260);
+    ctx.globalAlpha = rowP;
+    setFont(ctx, 44, 700, FONT_DISPLAY);
+    ctx.fillStyle = i === rows.length - 1 ? '#8F6E12' : '#23251E';
+    ctx.fillText(big, lx + 48, ry);
+    if (sub) {
+      setFont(ctx, 22, 400, FONT_UI);
+      ctx.fillStyle = '#6E6E5E';
+      ctx.fillText(sub, lx + 48, ry + 30);
+    }
+    ry += sub ? 104 : 66;
+  });
+  ctx.restore();
+
+  // the numbers — the big counter on the right
+  const big = String(s.big ?? '');
+  const bx = W * 0.72, by = H * 0.42;
+  const bp = clamp01((t - 420) / 700);
+  ctx.save();
+  ctx.globalAlpha = bp;
+  const bSize = Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150;
+  setFont(ctx, bSize, 700, FONT_DISPLAY);
+  ctx.textAlign = 'center';
+  // the gold glow behind the numeral
+  glowBlob(ctx, bx, by - 40, 320, PALETTE.gold, 0.22 * bp);
+  ctx.fillStyle = PALETTE.goldDisplay;
+  ctx.fillText(big, bx, by);
+  setFont(ctx, 30, 600, FONT_UI);
+  ctx.fillStyle = PALETTE.inkSoft;
+  const sub = String(s.sub ?? '');
+  wrapText(ctx, sub, 560, 30, 600).forEach((ln, i) => {
+    ctx.fillText(ln, bx, by + 66 + i * 40);
+  });
+  ctx.restore();
+
+  // the stamp — the gate closing
+  const stamp = s.stamp as { text: string; label: string; tone: string } | undefined;
+  if (stamp && mode === 'gate') {
+    const sp = clamp01((t - 1200) / 420);
+    if (sp > 0) {
+      const sk = 1 + (1 - easeOutBack(sp)) * 0.6;
+      ctx.save();
+      ctx.globalAlpha = sp;
+      ctx.translate(W * 0.72, H * 0.615);
+      ctx.rotate(-0.10);
+      ctx.scale(sk, sk);
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.lineWidth = 6;
+      roundRect(ctx, -170, -58, 340, 116, 16);
+      ctx.stroke();
+      setFont(ctx, 64, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.textAlign = 'center';
+      ctx.fillText(stamp.text, 0, 6);
+      setFont(ctx, 23, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(stamp.label, 0, 92);
+      ctx.restore();
+    }
+  }
+  headline(g, mode === 'distribution' ? 'The distribution rate' : 'The gate', 110, 190);
+  noteChip(g, 'fund disclosures — dated as filed');
+}
+
+// ── THE CHAIN — Borrower → Loan → Fund → Investor ────────────────────────────
+
+const NODE_GLYPH: Record<string, (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, col: string) => void> = {
+  Borrower: (ctx, x, y, r, col) => {
+    // a factory: roof + body + door
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r, y + r * 0.7);
+    ctx.lineTo(x - r, y - r * 0.2);
+    ctx.lineTo(x - r * 0.35, y - r * 0.55);
+    ctx.lineTo(x - r * 0.35, y - r * 0.2);
+    ctx.lineTo(x + r * 0.3, y - r * 0.62);
+    ctx.lineTo(x + r * 0.3, y - r * 0.2);
+    ctx.lineTo(x + r, y - r * 0.2);
+    ctx.lineTo(x + r, y + r * 0.7);
+    ctx.closePath();
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.45, y + r * 0.7);
+    ctx.lineTo(x - r * 0.45, y + r * 0.15);
+    ctx.stroke();
+  },
+  Loan: (ctx, x, y, r, col) => {
+    // a document with a percent tick
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    roundRect(ctx, x - r * 0.62, y - r * 0.8, r * 1.24, r * 1.6, 8);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.32, y - r * 0.34);
+    ctx.lineTo(x + r * 0.32, y - r * 0.34);
+    ctx.moveTo(x - r * 0.32, y + r * 0.05);
+    ctx.lineTo(x + r * 0.2, y + r * 0.05);
+    ctx.stroke();
+  },
+  Fund: (ctx, x, y, r, col) => {
+    // a bank: pediment + columns
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.85, y - r * 0.25);
+    ctx.lineTo(x, y - r * 0.85);
+    ctx.lineTo(x + r * 0.85, y - r * 0.25);
+    ctx.stroke();
+    for (const dx of [-0.55, 0, 0.55]) {
+      ctx.beginPath();
+      ctx.moveTo(x + dx * r, y - r * 0.1);
+      ctx.lineTo(x + dx * r, y + r * 0.62);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.85, y + r * 0.62);
+    ctx.lineTo(x + r * 0.85, y + r * 0.62);
+    ctx.stroke();
+  },
+  Investor: (ctx, x, y, r, col) => {
+    // a person: head + shoulders
+    ctx.strokeStyle = col;
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.arc(x, y - r * 0.34, r * 0.34, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x - r * 0.62, y + r * 0.66);
+    ctx.quadraticCurveTo(x, y - r * 0.05, x + r * 0.62, y + r * 0.66);
+    ctx.stroke();
+  },
+};
+
+export function chainFlowScene(g: SceneCtx): void {
+  bg(g, 'gold');
+  const { ctx, W, H, t, s } = g;
+  const nodes = (s.nodes as string[]) ?? ['Borrower', 'Loan', 'Fund', 'Investor'];
+  const highlight = (s.highlight as number) ?? -1;
+  const title = String(s.title ?? '');
+  const mode = (s.mode as string) ?? 'layers';
+  const n = nodes.length;
+  const gap = 330;
+  const x0 = W / 2 - ((n - 1) * gap) / 2;
+  const nodeY = H * 0.56;
+  const cardW = 250, cardH = 210;
+
+  if (title) {
+    // the title card register — big serif center
+    ctx.save();
+    ctx.globalAlpha = clamp01(t / 500);
+    setFont(ctx, 70, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText(title, W / 2, H * 0.24);
+    setFont(ctx, 28, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText('the four layers the money moves through', W / 2, H * 0.30);
+    ctx.restore();
+    declareOnScreenHeadline(title);
+  }
+
+  // connectors with traveling coins
+  for (let i = 0; i < n - 1; i++) {
+    const ax = x0 + i * gap + cardW / 2 + 14;
+    const bx = x0 + (i + 1) * gap - cardW / 2 - 14;
+    const ap = clamp01((t - 500 - i * 240) / 500);
+    if (ap <= 0) continue;
+    ctx.save();
+    ctx.globalAlpha = ap;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.setLineDash([4, 16]);
+    ctx.lineDashOffset = -t / 22;
+    ctx.beginPath();
+    ctx.moveTo(ax, nodeY);
+    ctx.lineTo(ax + (bx - ax) * ap, nodeY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    // the arrowhead
+    ctx.beginPath();
+    ctx.moveTo(ax + (bx - ax) * ap - 14, nodeY - 9);
+    ctx.lineTo(ax + (bx - ax) * ap, nodeY);
+    ctx.lineTo(ax + (bx - ax) * ap - 14, nodeY + 9);
+    ctx.stroke();
+    // the traveling coin
+    const coinP = ((t / 2200) + i * 0.28) % 1;
+    if (coinP < ap) floatCoins(ctx, ax + (bx - ax) * coinP, nodeY - 34, t, 1, 0);
+    ctx.restore();
+  }
+
+  // the node cards
+  nodes.forEach((label, i) => {
+    const np = stagger(t, i, 220, 520, 140);
+    if (np <= 0) return;
+    const cx = x0 + i * gap;
+    const e = springTo(0, 1, Math.min(Math.max(t - 140 - i * 220, 0), 520), 190, 20);
+    const isHi = highlight === i;
+    ctx.save();
+    ctx.translate(cx, nodeY);
+    ctx.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
+    ctx.globalAlpha = np;
+    // the glow on the highlighted layer
+    if (isHi) glowBlob(ctx, 0, 0, 260, PALETTE.gold, 0.24);
+    card(ctx, -cardW / 2, -cardH / 2, cardW, cardH, {
+      r: 20,
+      glow: isHi ? rgba(PALETTE.gold, 0.35) : undefined,
+    });
+    // the glyph
+    const glyph = NODE_GLYPH[label];
+    if (glyph) glyph(ctx, 0, -18, 52, isHi ? PALETTE.goldDisplay : PALETTE.inkSoft);
+    setFont(ctx, 28, 700, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText(label.toUpperCase(), 0, 76);
+    ctx.restore();
+  });
+
+  // the layer notes on the final/conclusion beats
+  if (mode === 'final') {
+    const notes = [
+      'stress can enter here',
+      'documents decide who is protected',
+      'structure gates the exit',
+      'liquidity is not the yield',
+    ];
+    const hi = highlight >= 0 ? highlight : -1;
+    nodes.forEach((_, i) => {
+      const np = window4(t, 400 + i * 160, 560 + i * 160, 1e9, 1e9);
+      if (np <= 0) return;
+      ctx.save();
+      ctx.globalAlpha = np * (highlight < 0 || highlight === i ? 1 : 0.35);
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = highlight === i ? PALETTE.goldInk : PALETTE.inkFaint;
+      ctx.fillText(notes[i], x0 + i * gap, nodeY + cardH / 2 + 56);
+      ctx.restore();
+    });
+    void hi;
+  }
+}
+
+// ── STAT CARDS — the duo/trio reveal ─────────────────────────────────────────
+
+export function statCardsScene(g: SceneCtx): void {
+  bg(g, 'neutral', true);
+  const { ctx, W, H, t, s } = g;
+  const cards = (s.cards as Array<{ big: string; label: string; tone?: string }>) ?? [];
+  const kicker = String(s.kicker ?? '');
+  const caption = String(s.caption ?? '');
+  const n = cards.length;
+  const cw = Math.min(520, (W - 380) / Math.max(1, n) - 60);
+  const ch = 340;
+  const x0 = W / 2 - ((n - 1) * (cw + 70)) / 2;
+  const y0 = H * 0.47;
+
+  if (kicker) headline(g, kicker, 110, 190, 1400);
+
+  cards.forEach((c, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 260, 0), 560), 180, 20);
+    if (e <= 0.01) return;
+    statCard(ctx, {
+      x: x0 + i * (cw + 70),
+      y: y0 - ch / 2 + (1 - e) * 40,
+      w: cw,
+      h: ch,
+      big: c.big,
+      label: c.label,
+      tone: c.tone ?? 'gold',
+      p: clamp01((t - 200 - i * 260) / 700),
+      t,
+      landT: 200 + i * 260,
+    });
+  });
+
+  if (caption) {
+    const cp = clamp01((t - 800) / 500);
+    if (cp > 0) {
+      ctx.save();
+      ctx.globalAlpha = cp;
+      ctx.textAlign = 'center';
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(caption, W / 2, y0 + ch / 2 + 84);
+      ctx.restore();
+    }
+  }
+}
+
+// ── CHIPS ROW — the labelled universe ────────────────────────────────────────
+
+export function chipsRowScene(g: SceneCtx): void {
+  bg(g, 'neutral', true);
+  const { ctx, W, H, t, s } = g;
+  const chips = (s.chips as string[]) ?? [];
+  const focus = String(s.focus ?? '');
+  const focusSub = String(s.focusSub ?? '');
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  // the chip rail
+  let x = 110;
+  const y = H * 0.42;
+  chips.forEach((c, i) => {
+    const cp = stagger(t, i, 160, 460, 200);
+    if (cp <= 0) return;
+    const w = chipWidth(ctx, c, { size: 34, padX: 30 });
+    const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 160, 0), 460), 180, 19);
+    ctx.save();
+    ctx.globalAlpha = cp;
+    ctx.translate(0, (1 - e) * 18);
+    chip(ctx, c, x, y, { size: 34, padX: 30, padY: 16 });
+    ctx.restore();
+    x += w + 26;
+  });
+
+  // the focus plate — this video's lane
+  if (focus) {
+    const fp = clamp01((t - 700) / 560);
+    if (fp > 0) {
+      const fw = 980, fh = 190;
+      const fx = W / 2 - fw / 2, fy = H * 0.60;
+      ctx.save();
+      ctx.globalAlpha = fp;
+      glowBlob(ctx, W / 2, fy + fh / 2, 420, PALETTE.gold, 0.20);
+      card(ctx, fx, fy, fw, fh, { r: 22, glow: rgba(PALETTE.gold, 0.30) });
+      setFont(ctx, 58, 700, FONT_DISPLAY);
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.textAlign = 'center';
+      ctx.fillText(focus, W / 2, fy + 84);
+      if (focusSub) {
+        setFont(ctx, 28, 400, FONT_UI);
+        ctx.fillStyle = PALETTE.inkSoft;
+        ctx.fillText(focusSub, W / 2, fy + 136);
+      }
+      ctx.restore();
+      declareOnScreenHeadline(focus);
+    }
+  }
+}
+
+// ── THE LOAN TICKET — SOFR + spread, built row by row ────────────────────────
+
+export function loanTicketScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'build';
+  const rows = (s.rows as string[]) ?? [];
+  const highlight = (s.highlight as number) ?? -1;
+
+  // the ticket card
+  const tw = 1080, th = 545;
+  const tx = W / 2 - tw / 2, ty = H * 0.46 - th / 2 + 16;
+  const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
+  ctx.save();
+  ctx.translate(tx + tw / 2, ty + th / 2);
+  ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+  ctx.translate(-(tx + tw / 2), -(ty + th / 2));
+  card(ctx, tx, ty, tw, th, { r: 24 });
+  // the ticket header
+  setFont(ctx, 30, 700, FONT_UI);
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.textAlign = 'left';
+  ctx.fillText('DIRECT LENDING · FLOATING RATE', tx + 56, ty + 76);
+  ctx.fillStyle = PALETTE.gold;
+  roundRect(ctx, tx + 56, ty + 96, 120, 7, 3.5);
+  ctx.fill();
+  // the coupon line — SOFR + spread
+  const cp = clamp01((t - 320) / 600);
+  if (cp > 0) {
+    ctx.save();
+    ctx.globalAlpha = cp;
+    setFont(ctx, 64, 700, FONT_DISPLAY);
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText('coupon = SOFR', tx + 56, ty + 190);
+    const plusX = tx + 56 + ctx.measureText('coupon = SOFR').width + 24;
+    ctx.fillStyle = PALETTE.upVivid;
+    ctx.fillText('+ spread', plusX, ty + 190);
+    // the = result, counting up
+    const rate = countUp(8.6, clamp01((t - 600) / 700), 1, '', '%');
+    setFont(ctx, 44, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(`≈ ${rate} today — an illustration, not a quote`, tx + 56, ty + 244);
+    ctx.restore();
+  }
+  // the rows — the ticket's structure
+  const rowY0 = ty + 306;
+  const rowList = mode === 'why' ? rows : ['reference rate · SOFR + floor', 'credit spread', 'fees / OID', 'seniority + covenants + maturity'];
+  rowList.forEach((label, i) => {
+    const rp = stagger(t, i, 150, 440, 520);
+    if (rp <= 0) return;
+    const ry = rowY0 + i * 62;
+    const isHi = highlight === i;
+    if (isHi) {
+      ctx.fillStyle = rgba(PALETTE.gold, 0.12);
+      roundRect(ctx, tx + 40, ry - 34, tw - 80, 50, 12);
+      ctx.fill();
+    }
+    ctx.save();
+    ctx.globalAlpha = rp;
+    setFont(ctx, 30, isHi ? 700 : 400, FONT_UI);
+    ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkSoft;
+    ctx.fillText(label, tx + 64, ry);
+    // the row's value tick
+    ctx.fillStyle = isHi ? PALETTE.gold : PALETTE.grid;
+    roundRect(ctx, tx + tw - 100, ry - 12, 34, 6, 3);
+    ctx.fill();
+    ctx.restore();
+  });
+  ctx.restore();
+
+  // the mode callouts
+  if (mode === 'ref') {
+    const cp = clamp01((t - 700) / 500);
+    if (cp > 0) {
+      ctx.save();
+      ctx.globalAlpha = cp;
+      ctx.textAlign = 'center';
+      setFont(ctx, 34, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('the reference rate is the environment — not skill', W / 2, ty + th + 76);
+      ctx.restore();
+      declareOnScreenHeadline('the reference rate is the environment');
+    }
+  }
+  if (mode === 'spread') {
+    const cp = clamp01((t - 700) / 500);
+    if (cp > 0) {
+      ctx.save();
+      ctx.globalAlpha = cp;
+      ctx.textAlign = 'center';
+      setFont(ctx, 34, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.goldInk;
+      ctx.fillText('the spread pays for: credit · structure · complexity · illiquidity', W / 2, ty + th + 76);
+      ctx.restore();
+      declareOnScreenHeadline('the spread pays for credit, structure, complexity, illiquidity');
+    }
+  }
+  headline(g, String(s.title ?? 'The loan ticket'), 110, 190);
+}
+
+// ── UPSTREAM FLOW — the payment's journey ────────────────────────────────────
+
+export function upstreamFlowScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const highlight = (s.highlight as number) ?? 0;
+  const stages = [
+    { label: 'THE BUSINESS', sub: 'sells · pays · invests' },
+    { label: 'THE INTEREST', sub: 'cash coupon on the loan' },
+    { label: 'THE FUND', sub: 'fees · financing · expenses' },
+    { label: 'THE INVESTOR', sub: 'distributions + NAV' },
+  ];
+  const n = stages.length;
+  const gap = 420;
+  const x0 = W / 2 - ((n - 1) * gap) / 2;
+  const y = H * 0.52;
+  const bw = 300, bh = 170;
+
+  stages.forEach((st, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 160 - i * 220, 0), 520), 185, 20);
+    if (e <= 0.01) return;
+    const cx = x0 + i * gap;
+    const isHi = highlight === i;
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(0.92 + 0.08 * e, 0.92 + 0.08 * e);
+    if (isHi) glowBlob(ctx, 0, 0, 250, PALETTE.gold, 0.22);
+    card(ctx, -bw / 2, -bh / 2, bw, bh, { r: 20, glow: isHi ? rgba(PALETTE.gold, 0.3) : undefined });
+    setFont(ctx, 30, 700, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = isHi ? PALETTE.goldDisplay : roomInk().ink;
+    ctx.fillText(st.label, 0, -14);
+    setFont(ctx, 24, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(st.sub, 0, 30);
+    ctx.restore();
+    // the flow coins
+    if (i < n - 1) {
+      const fp = clamp01((t - 400 - i * 220) / 500);
+      if (fp > 0) {
+        const ax = cx + bw / 2 + 16;
+        const bx2 = x0 + (i + 1) * gap - bw / 2 - 16;
+        ctx.save();
+        ctx.globalAlpha = fp;
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+        ctx.lineWidth = 4;
+        ctx.setLineDash([3, 14]);
+        ctx.lineDashOffset = -t / 20;
+        ctx.beginPath();
+        ctx.moveTo(ax, y);
+        ctx.lineTo(ax + (bx2 - ax) * fp, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        const coinP = ((t / 2000) + i * 0.33) % 1;
+        if (coinP < fp) floatCoins(ctx, ax + (bx2 - ax) * coinP, y - 30, t, 1, 0);
+        ctx.restore();
+      }
+    }
+  });
+
+  // the costs stripping out (under the fund stage)
+  const cp = window4(t, 1400, 1700, 1e9, 1e9);
+  if (cp > 0) {
+    ctx.save();
+    ctx.globalAlpha = cp * 0.9;
+    setFont(ctx, 26, 600, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText('financing costs · management fees · expenses leave here', x0 + 2 * gap, y + bh / 2 + 66);
+    ctx.strokeStyle = rgba(PALETTE.down, 0.5 * cp);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x0 + 2 * gap, y + bh / 2 + 30);
+    ctx.lineTo(x0 + 2 * gap, y + bh / 2 + 44);
+    ctx.stroke();
+    ctx.restore();
+  }
+  headline(g, String(s.title ?? ''), 110, 190);
+}
+
+// ── THE SEESAW — floating rate moves the risk ────────────────────────────────
+
+export function seesawScene(g: SceneCtx): void {
+  bg(g, 'down', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'intro';
+  const cx = W / 2, cy = H * 0.52;
+  const half = 430;
+  const tilt = mode === 'intro' ? 0 : mode === 'rise' ? -0.10 : -0.16;
+  const wob = Math.sin(t / 1300) * (mode === 'intro' ? 0.02 : 0.012);
+
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  // the fulcrum
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(tilt + wob);
+  // the plank
+  const planks = ctx.createLinearGradient(-half, 0, half, 0);
+  planks.addColorStop(0, mixHex(PALETTE.card, '#FFFFFF', 0.06));
+  planks.addColorStop(1, PALETTE.card);
+  ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+  roundRect(ctx, -half, -16, half * 2, 34, 17);
+  ctx.fill();
+  ctx.fillStyle = planks;
+  roundRect(ctx, -half, -16, half * 2, 30, 15);
+  ctx.fill();
+  ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-half + 14, -14);
+  ctx.lineTo(half - 14, -14);
+  ctx.stroke();
+  // the two ends
+  const endP = clamp01((t - 400) / 500);
+  ctx.globalAlpha = endP;
+  setFont(ctx, 28, 700, FONT_UI);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.upVivid;
+  ctx.fillText('LENDER: coupon rises', -half + 170, -56);
+  ctx.fillStyle = mode === 'strain' ? PALETTE.downVivid : PALETTE.inkSoft;
+  ctx.fillText('BORROWER: bill rises', half - 190, -56);
+  // strain cracks
+  if (mode === 'strain') {
+    const cr = clamp01((t - 900) / 400);
+    ctx.globalAlpha = cr;
+    ctx.strokeStyle = rgba(PALETTE.downVivid, 0.9);
+    ctx.lineWidth = 3;
+    for (const dx of [120, 210, 320]) {
+      ctx.beginPath();
+      ctx.moveTo(dx, -14);
+      ctx.lineTo(dx + 14, 2);
+      ctx.lineTo(dx + 2, 12);
+      ctx.stroke();
+    }
+    glowBlob(ctx, 240, 0, 200, PALETTE.down, 0.20 * cr);
+  }
+  ctx.restore();
+  // the fulcrum triangle
+  ctx.fillStyle = PALETTE.cardBorder;
+  ctx.beginPath();
+  ctx.moveTo(cx - 46, cy + 118);
+  ctx.lineTo(cx, cy + 4);
+  ctx.lineTo(cx + 46, cy + 118);
+  ctx.closePath();
+  ctx.fill();
+
+  // the caption
+  const cap =
+    mode === 'intro' ? 'the same rate moves both ends'
+    : mode === 'rise' ? 'the reference rate rises — both sides feel it'
+    : 'the feature that protects the income can weaken the payer';
+  const cp = clamp01((t - 700) / 500);
+  if (cp > 0) {
+    ctx.save();
+    ctx.globalAlpha = cp;
+    ctx.textAlign = 'center';
+    setFont(ctx, 34, 600, FONT_UI);
+    ctx.fillStyle = mode === 'strain' ? PALETTE.downVivid : PALETTE.inkSoft;
+    ctx.fillText(cap, W / 2, H * 0.80);
+    ctx.restore();
+    declareOnScreenHeadline(cap);
+  }
+}
+
+// ── THE 100-LOAN GRID — default vs loss, the illustration ────────────────────
+
+export function defaultGridScene(g: SceneCtx): void {
+  bg(g, 'down', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'build';
+  const defaults = (s.defaults as number) ?? 0;
+  const recovery = (s.recovery as number) ?? 60;
+  const counters = (s.counters as Array<{ big: string; label: string; tone: string }>) ?? [];
+
+  // the grid — 100 loans, 10×10, drawing on in waves
+  const gw = 560, gh = 470;
+  const gx = W * 0.27 - gw / 2, gy = H * 0.50 - gh / 2;
+  const cell = Math.min(gw / 10, gh / 10) - 8;
+  for (let i = 0; i < 100; i++) {
+    const cx = gx + (i % 10) * (gw / 10) + cell / 2 + 4;
+    const cy = gy + Math.floor(i / 10) * (gh / 10) + cell / 2 + 4;
+    const ap = stagger(t, i, 9, 300, 100);
+    if (ap <= 0) break;
+    const isDef = i < defaults;
+    const defPop = isDef ? clamp01((t - 1300 - i * 90) / 260) : 0;
+    ctx.save();
+    ctx.globalAlpha = ap;
+    if (isDef && defPop > 0) {
+      // the default stamp — crimson with a ring
+      ctx.fillStyle = rgba(PALETTE.down, 0.28 * defPop);
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.62 * (0.4 + 0.6 * defPop), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.downVivid, 0.9 * defPop);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx, cy, cell * 0.42, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.strokeStyle = rgba(PALETTE.downVivid, 0.85 * defPop);
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(cx - cell * 0.16, cy - cell * 0.16);
+      ctx.lineTo(cx + cell * 0.16, cy + cell * 0.16);
+      ctx.moveTo(cx + cell * 0.16, cy - cell * 0.16);
+      ctx.lineTo(cx - cell * 0.16, cy + cell * 0.16);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = rgba(PALETTE.upVivid, 0.75);
+      roundRect(ctx, cx - cell / 2, cy - cell / 2, cell, cell, 6);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+  // the grid's frame label
+  setFont(ctx, 26, 600, FONT_UI);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillText('100 loans · 1 unit each · 10% cash coupon', gx + gw / 2, gy + gh + 46);
+
+  // the recovery gauge — the slider that changes everything
+  const rpY = gy + gh + 96;
+  const rw = gw;
+  ctx.save();
+  ctx.globalAlpha = clamp01((t - 1500) / 500);
+  setFont(ctx, 26, 600, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillText(`recovery on defaulted principal: ${recovery}%`, gx, rpY);
+  ctx.fillStyle = PALETTE.track;
+  roundRect(ctx, gx, rpY + 18, rw, 14, 7);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.gold;
+  roundRect(ctx, gx, rpY + 18, rw * clamp01(recovery / 100), 14, 7);
+  ctx.fill();
+  ctx.beginPath();
+  ctx.arc(gx + rw * recovery / 100, rpY + 25, 13, 0, Math.PI * 2);
+  ctx.fillStyle = PALETTE.goldDisplay;
+  ctx.fill();
+  ctx.strokeStyle = rgba(PALETTE.shadow, 0.7);
+  ctx.lineWidth = 3;
+  ctx.stroke();
+  ctx.restore();
+
+  // the counters — the economics
+  const cy0 = H * 0.40;
+  counters.forEach((c, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 300, 0), 520), 180, 20);
+    if (e <= 0.01) return;
+    const cx = W * 0.72;
+    const y = cy0 + i * 130;
+    ctx.save();
+    ctx.globalAlpha = e;
+    ctx.translate(cx, y);
+    ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+    setFont(ctx, 72, 700, FONT_DISPLAY);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TONE(c.tone).main;
+    ctx.fillText(c.big, 30, 0);
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(c.label, 34, 38);
+    ctx.strokeStyle = rgba(TONE(c.tone).main, 0.5);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, -44);
+    ctx.lineTo(0, 52);
+    ctx.stroke();
+    ctx.restore();
+  });
+  headline(g, String(s.title ?? ''), 110, 190);
+}
+
+// ── THE DEFAULT MIX — what "6.2%" is made of ─────────────────────────────────
+
+export function defaultMixScene(g: SceneCtx): void {
+  bg(g, 'down', true);
+  const { ctx, W, H, t, s } = g;
+  const total = String(s.total ?? '6.2%');
+  const totalLabel = String(s.totalLabel ?? '');
+  const bars = (s.bars as Array<{ label: string; pct: number; tone: string }>) ?? [];
+
+  // the total — the hero numeral with its glow
+  const tp = clamp01((t - 200) / 700);
+  if (tp > 0) {
+    ctx.save();
+    ctx.globalAlpha = tp;
+    glowBlob(ctx, W * 0.24, H * 0.42, 300, PALETTE.gold, 0.20);
+    setFont(ctx, 170, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(total, W * 0.24, H * 0.46);
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    wrapText(ctx, totalLabel, 480, 26, 400).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.24, H * 0.52 + i * 36);
+    });
+    ctx.restore();
+  }
+  // the bars — the mix
+  const bx = W * 0.46, bw = W * 0.44;
+  bars.forEach((b, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 260, 0), 520), 185, 20);
+    if (e <= 0.01) return;
+    const y = H * 0.36 + i * 140;
+    ctx.save();
+    ctx.globalAlpha = e;
+    setFont(ctx, 28, 600, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(b.label, bx, y);
+    setFont(ctx, 34, 700, FONT_DISPLAY);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = TONE(b.tone).main;
+    ctx.fillText(`${b.pct}%`, bx + bw, y);
+    ctx.fillStyle = PALETTE.track;
+    roundRect(ctx, bx, y + 22, bw, 22, 11);
+    ctx.fill();
+    ctx.fillStyle = TONE(b.tone).vivid ?? TONE(b.tone).main;
+    roundRect(ctx, bx, y + 22, bw * (b.pct / 100) * e, 22, 11);
+    ctx.fill();
+    ctx.restore();
+  });
+  // the honest-sample note
+  const np = clamp01((t - 1300) / 500);
+  if (np > 0) {
+    ctx.save();
+    ctx.globalAlpha = np;
+    setFont(ctx, 26, 600, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText('shares of default events, not of the portfolio — samples and definitions differ', bx, H * 0.78);
+    ctx.restore();
+  }
+  headline(g, 'What the default number is made of', 110, 190);
+}
+
+// ── THE CAPITAL-STRUCTURE WATERFALL ──────────────────────────────────────────
+
+export function capWaterfallScene(g: SceneCtx): void {
+  bg(g, 'gold', true);
+  const { ctx, W, H, t, s } = g;
+  const layers = (s.layers as string[]) ?? [];
+  const highlight = (s.highlight as number) ?? 0;
+  const mode = (s.mode as string) ?? 'build';
+  const bw = 1150;
+  const bx = W / 2 - bw / 2;
+  const bh = 92, gapY = 26;
+  const y0 = H * 0.42;
+  const widths = [1.0, 0.86, 0.72, 0.58];
+  const tones = ['gold', 'up', 'neutral', 'down'];
+  const subs = [
+    'the lender\u2019s claim — first money out',
+    'second claims on the collateral',
+    'absorbs losses after the secured claims',
+    'the cushion that protects everyone above',
+  ];
+
+  layers.forEach((label, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 220, 0), 540), 180, 20);
+    if (e <= 0.01) return;
+    const y = y0 + i * (bh + gapY);
+    const w = bw * widths[i];
+    const isHi = highlight === i;
+    const pulse = isHi ? 1 + Math.sin(t / 700) * 0.012 : 1;
+    ctx.save();
+    ctx.translate(bx + w / 2, y + bh / 2);
+    ctx.scale(pulse * (0.95 + 0.05 * e), pulse * (0.95 + 0.05 * e));
+    ctx.translate(-(bx + w / 2), -(y + bh / 2));
+    if (isHi) glowBlob(ctx, bx + w / 2, y + bh / 2, 320, PALETTE.gold, 0.22);
+    card(ctx, bx + (bw - w) / 2, y, w, bh, {
+      r: 16,
+      glow: isHi ? rgba(PALETTE.gold, 0.32) : undefined,
+    });
+    setFont(ctx, 34, 700, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = isHi ? PALETTE.goldDisplay : roomInk().ink;
+    ctx.fillText(label.toUpperCase(), bx + (bw - w) / 2 + 44, y + bh / 2 + 4);
+    setFont(ctx, 24, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.textAlign = 'right';
+    ctx.fillText(subs[i], bx + (bw - w) / 2 + w - 44, y + bh / 2 + 4);
+    ctx.restore();
+    // the seniority arrow on the left
+    if (i === 0) {
+      const ap = clamp01((t - 900) / 500);
+      if (ap > 0) {
+        ctx.save();
+        ctx.globalAlpha = ap;
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.moveTo(bx - 40, y0 - 8);
+        ctx.lineTo(bx - 40, y0 + layers.length * (bh + gapY) - gapY + 8);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(bx - 52, y0 + 4);
+        ctx.lineTo(bx - 40, y0 - 8);
+        ctx.lineTo(bx - 28, y0 + 4);
+        ctx.stroke();
+        setFont(ctx, 24, 700, FONT_UI);
+        ctx.textAlign = 'right';
+        ctx.fillStyle = PALETTE.goldInk;
+        ctx.fillText('priority', bx - 56, y0 + 4);
+        ctx.restore();
+      }
+    }
+  });
+
+  // the risks — the label is not the guarantee
+  if (mode === 'risks') {
+    const rp = window4(t, 500, 800, 1e9, 1e9);
+    if (rp > 0) {
+      ctx.save();
+      ctx.globalAlpha = rp;
+      const risks = ['collateral worth less', 'intangibles that melt', 'unitranche\u2019s hidden priorities', 'impaired is impaired'];
+      risks.forEach((r, i) => {
+        chip(ctx, r, 110 + i * 420, y0 + layers.length * (bh + gapY) + 26, {
+          size: 26, padX: 24, padY: 12,
+          bg: rgba(PALETTE.downSoft, 0.5),
+          fg: PALETTE.inkSoft,
+          border: rgba(PALETTE.down, 0.6),
+        });
+      });
+      ctx.restore();
+    }
+  }
+  headline(g, String(s.title ?? ''), 110, 190);
+}
+
+// ── THE COVENANT CLOCK — timing is the value ─────────────────────────────────
+
+export function covenantClockScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const mode2 = (s.mode2 as string) ?? 'maintenance';
+  const laneY = H * 0.42;
+  const laneGap = 170;
+  const tx0 = 150, tx1 = W - 150;
+  const lanes = mode2 === 'compare'
+    ? [
+        { label: 'MAINTENANCE COVENANT', color: PALETTE.up, events: [[0.10, 'breach — month 3'], [0.34, 'negotiate · restructure'], [0.62, 'value still recoverable']] },
+        { label: 'PAYMENT DEFAULT ONLY', color: PALETTE.down, events: [[0.66, 'default — month 9'], [0.88, 'negotiate — after value lost']] },
+      ]
+    : [
+        { label: 'MAINTENANCE COVENANT', color: PALETTE.up, events: [[0.10, 'breach — month 3'], [0.34, 'negotiate · restructure'], [0.62, 'value still recoverable']] },
+      ];
+
+  lanes.forEach((lane, li) => {
+    const ap = clamp01((t - 200 - li * 300) / 500);
+    if (ap <= 0) return;
+    const y = laneY + li * laneGap;
+    ctx.save();
+    ctx.globalAlpha = ap;
+    setFont(ctx, 28, 700, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = lane.color;
+    ctx.fillText(lane.label, tx0, y - 74);
+    // the track
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+    ctx.lineWidth = 6;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(tx0, y);
+    ctx.lineTo(tx0 + (tx1 - tx0) * ap, y);
+    ctx.stroke();
+    // the events pop
+    lane.events.forEach(([fx, label], ei) => {
+      const ep = clamp01((t - 500 - li * 300 - ei * 340) / 320);
+      if (ep <= 0) return;
+      const ex = tx0 + (tx1 - tx0) * (fx as number);
+      const pop = springTo(0, 1, Math.min((t - 500 - li * 300 - ei * 340), 320), 190, 19);
+      ctx.save();
+      ctx.translate(ex, y);
+      ctx.scale(pop, pop);
+      ctx.fillStyle = lane.color;
+      ctx.beginPath();
+      ctx.arc(0, 0, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.shadow, 0.6);
+      ctx.lineWidth = 3;
+      ctx.stroke();
+      setFont(ctx, 24, 600, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.inkSoft;
+      const above = ei % 2 === 0;
+      ctx.fillText(String(label), 0, above ? -30 : 46);
+      ctx.restore();
+    });
+    ctx.restore();
+  });
+
+  // the value-loss bar — the comparison's payoff
+  if (mode2 === 'compare') {
+    const vp = clamp01((t - 1500) / 600);
+    if (vp > 0) {
+      const y = laneY + 1 * laneGap + 92;
+      const bw = tx1 - tx0;
+      ctx.save();
+      ctx.globalAlpha = vp;
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText('value left when the lender finally reaches the table:', tx0, y);
+      ctx.fillStyle = rgba(PALETTE.up, 0.7);
+      roundRect(ctx, tx0, y + 18, bw * 0.62 * vp, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.down, 0.7);
+      roundRect(ctx, tx0 + bw * 0.66, y + 18, bw * 0.30 * vp, 20, 10);
+      ctx.fill();
+      setFont(ctx, 24, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.upVivid;
+      ctx.fillText('more', tx0 + bw * 0.31, y + 54);
+      ctx.fillStyle = PALETTE.downVivid;
+      ctx.fillText('less', tx0 + bw * 0.81, y + 54);
+      ctx.restore();
+    }
+  }
+  headline(g, String(s.title ?? ''), 110, 190);
+}
+
+// ── COV-LITE SHIFT — 10% → 48% ───────────────────────────────────────────────
+
+export function covLiteShiftScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const bars = (s.bars as Array<{ label: string; pct: number; tone: string }>) ?? [];
+  const caption = String(s.caption ?? '');
+  headline(g, 'Covenant-lite is spreading', 110, 190);
+
+  const bw = 240, bhMax = 420;
+  const x0 = W / 2 - (bars.length * (bw + 180) - 180) / 2;
+  const yBase = H * 0.70;
+  bars.forEach((b, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 300 - i * 380, 0), 700), 150, 18);
+    if (e <= 0.01) return;
+    const bh = bhMax * (b.pct / 100) * e;
+    const x = x0 + i * (bw + 180);
+    // the bar — a glass column with a glowing cap
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+    roundRect(ctx, x - 6, yBase - bh + 10, bw + 12, bh, 14);
+    ctx.fill();
+    const grad = ctx.createLinearGradient(0, yBase - bh, 0, yBase);
+    grad.addColorStop(0, mixHex(TONE(b.tone).main, '#FFFFFF', 0.25));
+    grad.addColorStop(1, TONE(b.tone).soft);
+    ctx.fillStyle = grad;
+    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    ctx.fill();
+    ctx.strokeStyle = rgba(TONE(b.tone).main, 0.7);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    ctx.stroke();
+    // the cap light
+    ctx.fillStyle = rgba('#FFFFFF', 0.25);
+    roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
+    ctx.fill();
+    // the value + label
+    setFont(ctx, 64, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = TONE(b.tone).main;
+    ctx.fillText(`${countUp(b.pct, clamp01((t - 300 - i * 380) / 800))}%`, x + bw / 2, yBase - bh - 34);
+    setFont(ctx, 30, 600, FONT_UI);
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(b.label, x + bw / 2, yBase + 48);
+    ctx.restore();
+  });
+
+  const cp = clamp01((t - 1300) / 500);
+  if (cp > 0) {
+    ctx.save();
+    ctx.globalAlpha = cp;
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(caption, W / 2, H * 0.80);
+    ctx.restore();
+  }
+}
+
+// ── THE DENOMINATOR — 5.0x vs 6.25x ──────────────────────────────────────────
+
+export function leverageMathScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'headline';
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  const drawFrac = (cx: number, cy: number, num: string, den: string, result: string, tone: string, alpha: number): void => {
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    setFont(ctx, 58, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText(num, cx, cy - 22);
+    ctx.fillText(den, cx, cy + 62);
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.7);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 120, cy + 18);
+    ctx.lineTo(cx + 120, cy + 18);
+    ctx.stroke();
+    setFont(ctx, 84, 700, FONT_DISPLAY);
+    ctx.fillStyle = TONE(tone).main;
+    ctx.fillText(result, cx + 330, cy + 26);
+    ctx.restore();
+  };
+
+  if (mode === 'headline') {
+    drawFrac(W / 2 - 180, H * 0.50, 'Debt 500', 'EBITDA 100', '5.0x', 'gold', clamp01((t - 300) / 500));
+  } else {
+    // headline fades, adjusted slides in
+    const hA = clamp01(1 - (t - 300) / 400);
+    if (hA > 0) drawFrac(W / 2 - 180, H * 0.50, 'Debt 500', 'EBITDA 100', '5.0x', 'gold', hA);
+    const aA = clamp01((t - 700) / 600);
+    if (aA > 0) {
+      drawFrac(W / 2 - 180, H * 0.50, 'Debt 500', 'adjusted 80', '6.25x', 'down', aA);
+      // the 30 of phantom earnings crossing out
+      const cp = clamp01((t - 1000) / 500);
+      if (cp > 0) {
+        ctx.save();
+        ctx.globalAlpha = cp;
+        setFont(ctx, 27, 600, FONT_UI);
+        ctx.textAlign = 'center';
+        ctx.fillStyle = PALETTE.downVivid;
+        ctx.fillText('30 of the 100 were assumed future savings', W / 2, H * 0.645);
+        ctx.strokeStyle = rgba(PALETTE.downVivid, 0.85);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(W / 2 - 250, H * 0.645 - 12);
+        ctx.quadraticCurveTo(W / 2, H * 0.645 - 2, W / 2 + 262, H * 0.645 - 12);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+  }
+  const note = mode === 'headline'
+    ? 'the headline read'
+    : 'the same debt, a more conservative question';
+  const np = clamp01((t - (mode === 'headline' ? 800 : 1500)) / 500);
+  if (np > 0) {
+    ctx.save();
+    ctx.globalAlpha = np;
+    setFont(ctx, 32, 600, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(note, W / 2, H * 0.80);
+    ctx.restore();
+    declareOnScreenHeadline(note);
+  }
+}
+
+// ── THE PIK TOGGLE ───────────────────────────────────────────────────────────
+
+export function pikToggleScene(g: SceneCtx): void {
+  bg(g, 'up', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'toggle';
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  // the toggle — ON draws PIK interest into the balance
+  const on = mode !== 'toggle' || t > 800;
+  const tx = W * 0.30, ty = H * 0.40;
+  ctx.save();
+  ctx.translate(tx, ty);
+  const knobX = on ? 52 : 0;
+  const knobE = springTo(0, 1, Math.min(Math.max(t - (mode === 'toggle' ? 800 : 0), 0), 420), 190, 20);
+  ctx.fillStyle = on ? rgba(PALETTE.gold, 0.35) : PALETTE.track;
+  roundRect(ctx, -60, -30, 120, 60, 30);
+  ctx.fill();
+  ctx.strokeStyle = on ? rgba(PALETTE.goldDisplay, 0.8) : rgba(PALETTE.inkSoft, 0.5);
+  ctx.lineWidth = 3;
+  roundRect(ctx, -60, -30, 120, 60, 30);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(-30 + knobX * knobE, 0, 22, 0, Math.PI * 2);
+  ctx.fillStyle = on ? PALETTE.goldDisplay : PALETTE.inkSoft;
+  ctx.fill();
+  setFont(ctx, 26, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = on ? PALETTE.goldInk : PALETTE.inkFaint;
+  ctx.fillText('PIK TOGGLE', 80, 10);
+  ctx.restore();
+
+  // the loan balance — flat when OFF, compounding when ON
+  const chartX = W * 0.30, chartY = H * 0.72, chartW = 640, chartH = 220;
+  const bp = clamp01((t - 500) / 600);
+  ctx.save();
+  ctx.globalAlpha = bp;
+  ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(chartX, chartY);
+  ctx.lineTo(chartX + chartW, chartY);
+  ctx.stroke();
+  // the accrual curve (rises with the toggle) and the cash line (flat)
+  const grow = on ? easeInOutSine(clamp01((t - 900) / 1400)) : 0;
+  ctx.strokeStyle = PALETTE.goldDisplay;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(chartX, chartY - 8);
+  for (let i = 0; i <= 40; i++) {
+    const u = (i / 40) * Math.max(0.02, grow);
+    ctx.lineTo(chartX + chartW * u, chartY - 8 - chartH * 0.55 * u * u);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = rgba(PALETTE.upVivid, 0.9);
+  ctx.lineWidth = 5;
+  ctx.setLineDash([10, 10]);
+  ctx.beginPath();
+  ctx.moveTo(chartX, chartY - 8 - chartH * 0.16);
+  ctx.lineTo(chartX + chartW * bp, chartY - 8 - chartH * 0.16);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  setFont(ctx, 24, 600, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.goldInk;
+  ctx.fillText('loan balance (accruing)', chartX + 8, chartY - chartH * 0.62);
+  ctx.fillStyle = PALETTE.upVivid;
+  ctx.fillText('cash interest (flat)', chartX + 8, chartY + 30);
+  ctx.restore();
+
+  if (mode === 'grow') {
+    const wp = clamp01((t - 1200) / 500);
+    if (wp > 0) {
+      ctx.save();
+      ctx.globalAlpha = wp;
+      setFont(ctx, 32, 600, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('useful liquidity management — or a bigger debt to repay', chartX, chartY - chartH - 34);
+      ctx.restore();
+      declareOnScreenHeadline('useful liquidity management — or a bigger debt to repay');
+    }
+  }
+}
+
+// ── THE DOCUMENTS — alleged deception ────────────────────────────────────────
+
+export function fraudDocsScene(g: SceneCtx): void {
+  bg(g, 'down', true);
+  const { ctx, W, H, t, s } = g;
+  const entity = String(s.entity ?? '');
+  const amount = String(s.amount ?? '');
+  const amountLabel = String(s.amountLabel ?? '');
+  const chain = (s.chain as string[]) ?? ['invoices', 'financing vehicle', 'lender'];
+  const flags = (s.flags as string[]) ?? [];
+  const alleged = String(s.mode ?? '') === 'alleged';
+
+  headline(g, entity, 110, 190);
+
+  // the amount — the hero numeral
+  const ap = clamp01((t - 260) / 650);
+  if (ap > 0) {
+    ctx.save();
+    ctx.globalAlpha = ap;
+    glowBlob(ctx, W * 0.76, H * 0.40, 300, PALETTE.down, 0.18);
+    setFont(ctx, 130, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.downVivid;
+    ctx.fillText(amount, W * 0.76, H * 0.44);
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    wrapText(ctx, amountLabel, 520, 26, 400).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.76, H * 0.50 + i * 36);
+    });
+    ctx.restore();
+  }
+
+  // the document chain
+  const n = chain.length;
+  const gap = 360;
+  const x0 = W * 0.28 - ((n - 1) * gap) / 2;
+  const y = H * 0.66;
+  chain.forEach((label, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 260, 0), 520), 185, 20);
+    if (e <= 0.01) return;
+    const cx = x0 + i * gap;
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
+    card(ctx, -120, -74, 240, 148, { r: 14 });
+    // the document's folded corner
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.4);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(70, -74);
+    ctx.lineTo(70, -46);
+    ctx.lineTo(98, -46);
+    ctx.stroke();
+    // the suspect ticks
+    for (const dy of [-14, 12, 38]) {
+      ctx.beginPath();
+      ctx.moveTo(-70, dy);
+      ctx.lineTo(30, dy);
+      ctx.stroke();
+    }
+    setFont(ctx, 24, 600, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(label, 0, 104);
+    ctx.restore();
+    if (i < n - 1) {
+      const lp = clamp01((t - 700 - i * 260) / 400);
+      if (lp > 0) {
+        ctx.save();
+        ctx.globalAlpha = lp;
+        ctx.strokeStyle = rgba(PALETTE.down, 0.7);
+        ctx.lineWidth = 5;
+        ctx.setLineDash([6, 12]);
+        ctx.lineDashOffset = -t / 18;
+        ctx.beginPath();
+        ctx.moveTo(cx + 128, y);
+        ctx.lineTo(cx + gap - 128, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.restore();
+      }
+    }
+  });
+
+  // the ALLEGED stamp
+  const stampT = alleged ? 400 : 1500;
+  const sp = clamp01((t - stampT) / 380);
+  if (sp > 0 && !alleged) {
+    ctx.save();
+    ctx.globalAlpha = sp * 0.92;
+    ctx.translate(W * 0.76, H * 0.60);
+    ctx.rotate(-0.09);
+    const k = 1 + (1 - easeOutBack(sp)) * 0.5;
+    ctx.scale(k, k);
+    ctx.strokeStyle = PALETTE.down;
+    ctx.lineWidth = 6;
+    roundRect(ctx, -168, -52, 336, 104, 12);
+    ctx.stroke();
+    setFont(ctx, 52, 700, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.downVivid;
+    ctx.fillText('ALLEGED', 0, 12);
+    setFont(ctx, 20, 600, FONT_UI);
+    ctx.fillText('charges — not convictions', 0, 84);
+    ctx.restore();
+  }
+
+  // the flags
+  flags.forEach((f, i) => {
+    const fp = stagger(t, i, 240, 440, 900);
+    if (fp <= 0) return;
+    ctx.save();
+    ctx.globalAlpha = fp;
+    chip(ctx, f, 110, H * 0.86 + 0, {
+      size: 24, padX: 20, padY: 10,
+      bg: rgba(PALETTE.downSoft, 0.55),
+      fg: PALETTE.inkSoft,
+      border: rgba(PALETTE.down, 0.55),
+      alpha: fp,
+    });
+    ctx.restore();
+  });
+}
+
+// ── THE MATURITY WALL — a schedule, not a cliff ──────────────────────────────
+
+export function maturityWallScene(g: SceneCtx): void {
+  bg(g, 'gold', true);
+  const { ctx, W, H, t, s } = g;
+  const bars = (s.bars as Array<{ label: string; pct: number; tone: string }>) ?? [];
+  const caption = String(s.caption ?? '');
+  const big = String(s.big ?? '');
+  const bigLabel = String(s.bigLabel ?? '');
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  const bw = 210;
+  const bhMax = 360;
+  const maxPct = Math.max(1, ...bars.map((b) => b.pct));
+  const x0 = W / 2 - (bars.length * (bw + 120) - 120) / 2;
+  const yBase = H * 0.72;
+  bars.forEach((b, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 300 - i * 220, 0), 640), 160, 19);
+    if (e <= 0.01) return;
+    const bh = bhMax * (b.pct / maxPct) * e;
+    const x = x0 + i * (bw + 120);
+    ctx.save();
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
+    roundRect(ctx, x - 6, yBase - bh + 10, bw + 12, bh, 14);
+    ctx.fill();
+    const isNear = b.tone === 'gold';
+    const grad = ctx.createLinearGradient(0, yBase - bh, 0, yBase);
+    grad.addColorStop(0, isNear ? PALETTE.goldDisplay : mixHex(TONE(b.tone).main, '#FFFFFF', 0.15));
+    grad.addColorStop(1, isNear ? PALETTE.goldWash : TONE(b.tone).soft);
+    ctx.fillStyle = grad;
+    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    ctx.fill();
+    ctx.strokeStyle = rgba(isNear ? PALETTE.gold : TONE(b.tone).main, 0.7);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    ctx.stroke();
+    ctx.fillStyle = rgba('#FFFFFF', 0.22);
+    roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
+    ctx.fill();
+    setFont(ctx, 28, 600, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(b.label, x + bw / 2, yBase + 46);
+    ctx.restore();
+  });
+
+  // the 37% callout
+  const bp = clamp01((t - 1200) / 600);
+  if (bp > 0 && big) {
+    ctx.save();
+    ctx.globalAlpha = bp;
+    setFont(ctx, 96, 700, FONT_DISPLAY);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(big, W * 0.84, H * 0.40);
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(bigLabel, W * 0.84, H * 0.45);
+    ctx.restore();
+  }
+  const cp = clamp01((t - 800) / 500);
+  if (cp > 0 && caption) {
+    ctx.save();
+    ctx.globalAlpha = cp;
+    setFont(ctx, 26, 400, FONT_UI);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(caption, 110, H * 0.86);
+    ctx.restore();
+  }
+}
+
+// ── VALUE vs ACCESS — the split screen ───────────────────────────────────────
+
+export function valueLiquidityScene(g: SceneCtx): void {
+  bg(g, 'neutral', true);
+  const { ctx, W, H, t, s } = g;
+  const mode = (s.mode as string) ?? 'value';
+  headline(g, String(s.title ?? 'VALUE vs ACCESS'), 110, 190);
+
+  // LEFT — the valuation card (a slow stepped curve)
+  const lw = 780, lh = 420;
+  const lx = W * 0.27 - lw / 2, ly = H * 0.50 - lh / 2 + 10;
+  const e1 = springTo(0, 1, Math.min(Math.max(t - 150, 0), 560), 175, 20);
+  ctx.save();
+  ctx.translate(lx + lw / 2, ly + lh / 2);
+  ctx.scale(0.94 + 0.06 * e1, 0.94 + 0.06 * e1);
+  ctx.translate(-(lx + lw / 2), -(ly + lh / 2));
+  card(ctx, lx, ly, lw, lh, { r: 22 });
+  setFont(ctx, 30, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = roomInk().ink;
+  ctx.fillText('LOAN VALUATION', lx + 44, ly + 64);
+  setFont(ctx, 24, 400, FONT_UI);
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillText('periodic marks · judgment · lag', lx + 44, ly + 102);
+  // the stepped curve
+  const cp = clamp01((t - 500) / 800);
+  ctx.strokeStyle = PALETTE.upVivid;
+  ctx.lineWidth = 7;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  const steps = 9;
+  for (let i = 0; i <= steps * cp; i++) {
+    const u = i / steps;
+    const px = lx + 60 + (lw - 120) * u;
+    const py = ly + lh * 0.62 - Math.sin(u * 4.2) * lh * 0.10 - u * lh * 0.16;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+    if (i < steps) {
+      const u2 = Math.min(1, (i + 0.42) / steps) * cp;
+      const px2 = lx + 60 + (lw - 120) * Math.min(1, (i + 0.42) / steps);
+      const py2 = ly + lh * 0.62 - Math.sin(Math.min(1, (i + 0.42) / steps) * 4.2) * lh * 0.10 - Math.min(1, (i + 0.42) / steps) * lh * 0.16;
+      ctx.lineTo(px2, py2);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+
+  // RIGHT — the redemption queue card
+  const rw = 780, rh = 420;
+  const rx = W * 0.73 - rw / 2, ry = H * 0.50 - rh / 2 + 10;
+  const e2 = springTo(0, 1, Math.min(Math.max(t - 350, 0), 560), 175, 20);
+  ctx.save();
+  ctx.translate(rx + rw / 2, ry + rh / 2);
+  ctx.scale(0.94 + 0.06 * e2, 0.94 + 0.06 * e2);
+  ctx.translate(-(rx + rw / 2), -(ry + rh / 2));
+  card(ctx, rx, ry, rw, rh, { r: 22 });
+  setFont(ctx, 30, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = roomInk().ink;
+  ctx.fillText('REDEMPTION QUEUE', rx + 44, ry + 64);
+  setFont(ctx, 24, 400, FONT_UI);
+  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillText('quarterly windows · caps · waiting', rx + 44, ry + 102);
+  // the waiting dots + the gate bar
+  const dp = clamp01((t - 700) / 700);
+  const gate = s.gate as { req: string; rep: string; note: string } | undefined;
+  for (let i = 0; i < 7; i++) {
+    const dpp = clamp01(dp * 7 - i);
+    if (dpp <= 0) break;
+    const dx = rx + 90 + i * 92;
+    const dy = ry + 180 + Math.sin(t / 900 + i) * 4;
+    ctx.globalAlpha = dpp;
+    ctx.beginPath();
+    ctx.arc(dx, dy, 17, 0, Math.PI * 2);
+    ctx.fillStyle = i < 5 ? rgba(PALETTE.gold, 0.85) : rgba(PALETTE.inkSoft, 0.45);
+    ctx.fill();
+    if (i === 4) {
+      // the gate — the 5% cap line
+      ctx.strokeStyle = PALETTE.down;
+      ctx.lineWidth = 5;
+      ctx.setLineDash([8, 8]);
+      ctx.beginPath();
+      ctx.moveTo(rx + 60, ry + 236);
+      ctx.lineTo(rx + rw - 60, ry + 236);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      setFont(ctx, 22, 700, FONT_UI);
+      ctx.fillStyle = PALETTE.downVivid;
+      ctx.textAlign = 'left';
+      ctx.fillText('the quarterly cap', rx + 62, ry + 264);
+    }
+  }
+  ctx.globalAlpha = 1;
+  if (gate) {
+    setFont(ctx, 28, 700, FONT_UI);
+    ctx.fillStyle = PALETTE.goldInk;
+    ctx.fillText(`${gate.req} requested  →  ${gate.rep} repurchased`, rx + 44, ry + 330);
+    setFont(ctx, 22, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(gate.note, rx + 44, ry + 366);
+  }
+  ctx.restore();
+
+  // the bridge arrow
+  const bp = clamp01((t - 900) / 500);
+  if (bp > 0) {
+    ctx.save();
+    ctx.globalAlpha = bp;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+    ctx.lineWidth = 5;
+    ctx.setLineDash([4, 14]);
+    ctx.lineDashOffset = -t / 22;
+    ctx.beginPath();
+    ctx.moveTo(W * 0.27 + lw / 2 + 30, H * 0.50);
+    ctx.lineTo(W * 0.73 - rw / 2 - 30, H * 0.50);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+  }
+
+  // the stats mode — the fund's answers
+  const stats = s.stats as Array<{ big: string; label: string; tone: string }> | undefined;
+  if (mode === 'stats' && stats) {
+    const n = stats.length;
+    const cw = Math.min(430, (rw + lw) / n - 40);
+    stats.forEach((st, i) => {
+      const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 240, 0), 520), 185, 20);
+      if (e <= 0.01) return;
+      statCard(ctx, {
+        x: W / 2 - ((n - 1) * (cw + 50)) / 2 + i * (cw + 50) - cw / 2 + cw / 2 - cw / 2,
+        y: H * 0.795,
+        w: cw,
+        h: 0,
+        big: st.big,
+        label: st.label,
+        tone: st.tone,
+        p: clamp01((t - 400 - i * 240) / 700),
+        t,
+        compact: true,
+      });
+    });
+  }
+
+  if (mode === 'cap' || mode === 'fair') {
+    const cp = clamp01((t - 1000) / 500);
+    if (cp > 0) {
+      const cap = mode === 'fair'
+        ? 'a public price can overshoot · a private mark can lag — neither is automatically right'
+        : 'the cap protects the fund — and the exiting investor waits';
+      ctx.save();
+      ctx.globalAlpha = cp;
+      setFont(ctx, 32, 600, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(cap, W / 2, H * 0.83);
+      ctx.restore();
+      declareOnScreenHeadline(cap);
+    }
+  }
+}
+
+// ── THE RETURN COLUMNS — three answers ───────────────────────────────────────
+
+export function returnColumnsScene(g: SceneCtx): void {
+  bg(g, 'gold', true);
+  const { ctx, W, H, t, s } = g;
+  const cols = (s.cols as Array<{ big: string; label: string; tag: string; tone: string }>) ?? [];
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  const n = cols.length;
+  const cw = Math.min(500, (W - 300) / n - 50);
+  const ch = 430;
+  cols.forEach((c, i) => {
+    const e = springTo(0, 1, Math.min(Math.max(t - 250 - i * 320, 0), 560), 180, 20);
+    if (e <= 0.01) return;
+    const cx = W / 2 + (i - (n - 1) / 2) * (cw + 60);
+    ctx.save();
+    ctx.translate(cx, H * 0.52);
+    ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+    if (i === 0) glowBlob(ctx, 0, 0, 300, PALETTE.gold, 0.16);
+    card(ctx, -cw / 2, -ch / 2, cw, ch, {
+      r: 22,
+      glow: i === 0 ? rgba(PALETTE.gold, 0.28) : undefined,
+    });
+    // the index badge
+    ctx.fillStyle = rgba(TONE(c.tone).main, 0.18);
+    ctx.beginPath();
+    ctx.arc(0, -ch / 2 + 58, 26, 0, Math.PI * 2);
+    ctx.fill();
+    setFont(ctx, 26, 700, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = TONE(c.tone).main;
+    ctx.fillText(String(i + 1), 0, -ch / 2 + 50);
+    // the big value
+    setFont(ctx, i === 2 ? 96 : 62, 700, FONT_DISPLAY);
+    ctx.fillStyle = TONE(c.tone).main;
+    const bigLines = c.big.length > 10 ? c.big.split(' vs ') : [c.big];
+    bigLines.forEach((bl, bi) => {
+      ctx.fillText(bl, 0, -ch / 2 + 140 + bi * 66);
+    });
+    // the label
+    setFont(ctx, 24, 400, FONT_UI);
+    ctx.fillStyle = PALETTE.inkSoft;
+    wrapText(ctx, c.label, cw - 100, 24, 400).slice(0, 3).forEach((ln, li) => {
+      ctx.fillText(ln, 0, -ch / 2 + 268 + li * 32);
+    });
+    // the caveat tag
+    ctx.strokeStyle = rgba(TONE(c.tone).main, 0.65);
+    ctx.lineWidth = 2.5;
+    setFont(ctx, 22, 700, FONT_UI);
+    const tagW = ctx.measureText(c.tag.toUpperCase()).width + 44;
+    roundRect(ctx, -tagW / 2, ch / 2 - 78, tagW, 44, 22);
+    ctx.stroke();
+    ctx.fillStyle = TONE(c.tone).main;
+    ctx.fillText(c.tag.toUpperCase(), 0, ch / 2 - 48);
+    ctx.restore();
+  });
+}
+
+// ── THE CHECKLIST — five questions, saveable ─────────────────────────────────
+
+export function checklistScene(g: SceneCtx): void {
+  bg(g, 'gold');
+  const { ctx, W, H, t, s } = g;
+  const items = (s.items as string[]) ?? [];
+  headline(g, String(s.title ?? ''), 110, 190);
+
+  // the checklist card
+  const cw = 1240, ch = Math.max(300, 128 + items.length * 96);
+  const cx = W / 2 - cw / 2, cy = H * 0.545 - ch / 2 + 20;
+  const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
+  ctx.save();
+  ctx.translate(cx + cw / 2, cy + ch / 2);
+  ctx.scale(0.95 + 0.05 * e, 0.95 + 0.05 * e);
+  ctx.translate(-(cx + cw / 2), -(cy + ch / 2));
+  card(ctx, cx, cy, cw, ch, { r: 26, glow: rgba(PALETTE.gold, 0.22) });
+  // the header
+  setFont(ctx, 28, 700, FONT_UI);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = PALETTE.goldInk;
+  ctx.fillText('BEYOND THE SPREAD · THE FIVE QUESTIONS', cx + 64, cy + 70);
+  ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(cx + 64, cy + 92);
+  ctx.lineTo(cx + cw - 64, cy + 92);
+  ctx.stroke();
+  // the items
+  items.forEach((item, i) => {
+    const ip = stagger(t, i, 260, 480, 400);
+    if (ip <= 0) return;
+    const iy = cy + 152 + i * 96;
+    ctx.save();
+    ctx.globalAlpha = ip;
+    // the gold numeral
+    setFont(ctx, 44, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.fillText(String(i + 1), cx + 64, iy);
+    // the question
+    setFont(ctx, 30, 600, FONT_UI);
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText(item, cx + 128, iy);
+    // the checkbox — draws a gold check when the item settles
+    const cbx = cx + cw - 110;
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.5);
+    ctx.lineWidth = 3;
+    roundRect(ctx, cbx - 22, iy - 34, 44, 44, 10);
+    ctx.stroke();
+    const check = clamp01(ip * 1.3 - 0.3);
+    if (check > 0) {
+      ctx.strokeStyle = PALETTE.goldDisplay;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      const k = easeOutBack(check);
+      ctx.beginPath();
+      ctx.moveTo(cbx - 12, iy - 12);
+      ctx.lineTo(cbx - 12 + 10 * k, iy - 2);
+      ctx.lineTo(cbx + 12, iy - 2 - 16 * k);
+      ctx.stroke();
+    }
+    ctx.restore();
+  });
+  ctx.restore();
+
+  if (items.length === 0) {
+    const pp = clamp01((t - 700) / 500);
+    if (pp > 0) {
+      ctx.save();
+      ctx.globalAlpha = pp;
+      setFont(ctx, 34, 600, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText('five questions — one page — save it', W / 2, cy + ch + 90);
+      ctx.restore();
+    }
+  }
+}
