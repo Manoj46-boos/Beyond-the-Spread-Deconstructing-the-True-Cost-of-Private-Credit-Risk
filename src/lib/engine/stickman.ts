@@ -543,6 +543,15 @@ export class Stickman {
         // never the whisper tier.
         let full = 0;
         if (opts.wordTimes) {
+          // MARKET VISUAL REVIEW C2 (THE REFRACTORY WINDOW): at dense
+          // speech a tier-1 strike landed every ~350-450ms — the forearm
+          // teleported between poses faster than a 12fps strip can follow
+          // (the report's "twitchy, rubber-limbed presenter"). Strikes
+          // enforce a 380ms refractory window: inside it a content word
+          // keeps its emphasis (the head/lean terms still answer) but the
+          // ARM kick rides the whisper register — every strike is
+          // followable again. Deterministic, scrub-safe.
+          let lastStrike = -1e9;
           for (let wi = 0; wi < opts.wordTimes.length; wi++) {
             const wt = opts.wordTimes[wi];
             if (t >= wt && t < wt + ACCENT_WINDOW_MS) {
@@ -554,9 +563,13 @@ export class Stickman {
               // two-tier design intended. The gate is shared with the
               // smear system (accentPulse) so smears ride real strikes.
               const isFull = w ? accentFire(w) : false;
-              const tier = w ? (isFull ? 1 : 12 / 44) : 1;
+              const refractory = wt - lastStrike < 380;
+              const tier = w ? (isFull && !refractory ? 1 : 12 / 44) : 1;
               accent = Math.max(accent, accentEnv(t - wt) * tier);
-              if (isFull) full = Math.max(full, accentEnv(t - wt));
+              if (isFull && !refractory) {
+                full = Math.max(full, accentEnv(t - wt));
+                lastStrike = wt;
+              }
             }
           }
         }
@@ -597,6 +610,15 @@ export class Stickman {
           // as one of the three body-action hero events.
           headYaw: (pose.headYaw ?? 0) + accent * 3.5 + full * HERO.headLeadDeg,
         };
+        // MARKET VISUAL REVIEW C2 (THE SETTLE — the classical pair's
+        // second half): the spring froze at full extension until the next
+        // sentence — every strike held its pose like a snapshot. After the
+        // spring lands (st > 700ms) the gesture eases 10% of the way back
+        // toward the previous sentence's arm line over 600ms — the
+        // follow-through every premium gesture ends on. Pure function of
+        // (t, sentence data).
+        const settleK = clamp01((sT - 700) / 600) * 0.1;
+        if (settleK > 0) pose = blendPose(pose, prevPose, settleK);
       } else {
         // legacy fallback (no sentence data — e.g. the shorts cutter):
         // the PANEL-12 spring cycle among the three open poses
@@ -623,7 +645,23 @@ export class Stickman {
       // pose forever. The pose keys existed; the blend path above never
       // reached them. The blend block above smooths the transition, so
       // the settle reads as a pose change, not a snap.
-      pose = POSES.idle;
+      // MARKET VISUAL REVIEW C4 (THE 15-MINUTE REPEAT): the settle was
+      // ONE static pose — host_first @0:53 and host_late @15:45 drew the
+      // same stance, arm angles and head tilt fifteen minutes apart (the
+      // report: "the same drawing twice"). The idle is now a 4-STATE POOL
+      // keyed by the sentence id (the same hash rule the sentence
+      // grammar uses): hands-low idle, the think, the close, the low
+      // talkA — each narrated beat settles into a DIFFERENT resting
+      // stance, sprung over the house spring. No repeat at zero cost.
+      const pool = opts.sentenceId !== undefined
+        ? ['idle', 'think', 'close', 'talkA']
+        : ['idle'];
+      const idxOf = (id: string | undefined): number =>
+        id !== undefined ? (Math.floor(hashStr(id) * pool.length) % pool.length + pool.length) % pool.length : 0;
+      const target = POSES[pool[idxOf(opts.sentenceId)]] ?? POSES.idle;
+      const prevT = POSES[pool[idxOf(opts.prevSentenceId ?? opts.sentenceId)]] ?? POSES.idle;
+      const stT = opts.sentenceT ?? 1e9;
+      pose = blendPose(prevT, target, clamp01(springTo(0, 1, Math.max(0, stT), 150, 12)));
     } else {
       pose = POSES[gesture] ?? POSES.idle;
     }
@@ -713,17 +751,17 @@ export class Stickman {
       // (12 → 8, -16 → -10, -14 → -9, 16 → 10) — a still frame taken
       // mid-stride (the sweep frames) must not show a ballet turnout; the
       // roll-through survives at a quieter register.
-      { at: 0.00, lu: -24, ll: -30, lift: 2,  toe: 8,   root: 0,  lean: 5,  chin: 1 },
+      { at: 0.00, lu: -24, ll: -30, lift: 2,  toe: 8,   root: 0,  lean: 9,  chin: 2 },
       // knee-high swing — the caricatured pass of the SWING leg
-      // (AUDIT-ROUND-3 iter-2: -46 → -50, the knee drives harder)
+      // (AUDIT-ROUND-3 iter-2: -46 -> -50, the knee drives harder)
       // B11: the knee drives -44 (was -50) and the ankle flexes toe-UP
       // (-16) — the swing leg leads with the HEEL like a walked step, not
       // the pointed-toe kick the audit named the goose-step.
-      { at: 0.10, lu: -6,  ll: -44, lift: 15, toe: -10, root: -2, lean: 4,  chin: 0 },
+      { at: 0.10, lu: -6,  ll: -44, lift: 15, toe: -10, root: -2, lean: 8,  chin: 1 },
       // mid-swing — the thigh sweeps forward, the foot clears the ground
-      { at: 0.25, lu: 12,  ll: -30, lift: 17, toe: -10, root: -3, lean: 3,  chin: 0 },
+      { at: 0.25, lu: 12,  ll: -30, lift: 17, toe: -10, root: -3, lean: 7,  chin: 1 },
       // REACH — the leg extends, the heel presents ahead
-      { at: 0.40, lu: 25,  ll: -6,  lift: 4,  toe: -9,  root: 2,  lean: 4,  chin: -2 },
+      { at: 0.40, lu: 25,  ll: -6,  lift: 4,  toe: -9,  root: 2,  lean: 8,  chin: -3 },
       // CONTACT — the lunge: leg extended ahead, heel strikes, body LOW,
       // the chin tucks INTO the plant
       // P1 (Verdict report — MOTION RE-REGISTRATION): the vertical extremes
@@ -731,19 +769,19 @@ export class Stickman {
       // beats differ in head height by >= 4% of the figure at the 320 twin —
       // the verdict's acceptance test. The ground anchor keeps the planted
       // foot ON the line (rootY stays the stance leg's reach).
-      { at: 0.50, lu: 27,  ll: 2,   lift: 0,  toe: -9,  root: 12, lean: 5,  chin: -4 },
+      { at: 0.50, lu: 27,  ll: 2,   lift: 0,  toe: -9,  root: 12, lean: 10, chin: -6 },
       // DOWN — the absorb: weight lands, the knee flexes, pelvis LOWEST
-      { at: 0.60, lu: 18,  ll: -18, lift: 0,  toe: -4,  root: 18, lean: 4,  chin: -2 },
+      { at: 0.60, lu: 18,  ll: -18, lift: 0,  toe: -4,  root: 18, lean: 9,  chin: -3 },
       // P1 — THE 2-FRAME HOLD ON THE DOWN KEY: a duplicate DOWN at 0.645
       // makes the sample HOLD at the absorb for ~50-60ms (2 frames at 30fps
       // on the film's stride clock) — the weight visibly LANDS instead of
       // kissing the floor and bouncing on.
-      { at: 0.645, lu: 18, ll: -18, lift: 0,  toe: -4,  root: 18, lean: 4,  chin: -2 },
+      { at: 0.645, lu: 18, ll: -18, lift: 0,  toe: -4,  root: 18, lean: 9,  chin: -3 },
       // PASS — the tall crossing: stance leg near-vertical, body TALLEST
-      { at: 0.75, lu: 4,   ll: -10, lift: 0,  toe: 2,   root: -12, lean: 3,  chin: 2 },
+      { at: 0.75, lu: 4,   ll: -10, lift: 0,  toe: 2,   root: -12, lean: 6,  chin: 3 },
       // ROLL-THROUGH — the heel lifts, the toe loads toward the next push
-      // (iter-2: stays tall into the push, root -1 → -3)
-      { at: 0.90, lu: -12, ll: -8,  lift: 0,  toe: 10,  root: -3, lean: 4,  chin: 1 },
+      // (iter-2: stays tall into the push, root -1 -> -3)
+      { at: 0.90, lu: -12, ll: -8,  lift: 0,  toe: 10,  root: -3, lean: 7,  chin: 2 },
     ];
     // sample the table: smoothstep between adjacent keys — the pose
     // HOLDS near each extreme (a drawn in-between, not a linear slide)
@@ -794,6 +832,28 @@ export class Stickman {
     const rAUw = -rLU * armAmp + 7;
     const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
     const swingR = liftR / (17 * Math.max(0.3, S) || 1);
+    // MARKET VISUAL REVIEW C1 (THE DEAD-COLUMN WALK): the old fold added a
+    // ONE-SIDED +10..40° offset — on the forward arm it bent the forearm
+    // OUTWARD (extending the reach, which reads as straight), on the
+    // trailing arm it stayed ≤14° (invisible at these rigs): the elbows
+    // never read and the arms hung as columns. The pump now folds the
+    // forearm toward VERTICAL from BOTH sides (the anatomical elbow) and
+    // DRIVES from the swing phase: the forward-swinging arm folds to ~72°
+    // (the fist pumps up by the ribs — the Becker read), the trailing arm
+    // keeps ~16-30° so the elbow never snaps straight. At the 2.4 rig the
+    // forearm-to-upper-arm angle now swings 16°↔72° every stride — visible
+    // at 1080p and at the 320 twin. Pure function of the stride clock.
+    const foldFor = (aUw: number, swing: number): number => {
+      // 0 = arm fully back, 1 = arm fully forward (swing span ±27° × amp)
+      const norm = clamp01((aUw + 27 * armAmp + 7) / (54 * armAmp));
+      return (16 + 56 * Math.pow(norm, 1.15)) * (0.78 + 0.22 * swing);
+    };
+    const foldL = foldFor(lAUw, swingL);
+    const foldR = foldFor(rAUw, swingR);
+    // toward vertical from both sides: positive angles bend down-back,
+    // negative angles bend up-forward — one elbow, two directions
+    const lAL = lAUw >= 0 ? lAUw - foldL : lAUw + foldL * (0.55 + 0.45 * clamp01((lAUw + 53) / 53));
+    const rAL = rAUw >= 0 ? rAUw - foldR : rAUw + foldR * (0.55 + 0.45 * clamp01((rAUw + 53) / 53));
     return {
       ...base(),
       rootY,
@@ -801,14 +861,10 @@ export class Stickman {
       headTilt: sL.chin,
       lLU, lLL, rLU, rLL,
       lAU: lAUw,
-      // B11: the elbow FOLDS on BOTH arms now — the forward arm folds
-      // hard (the elbow leads the swing, flexion grows with forwardness),
-      // the back arm keeps a drawn ~14° bend instead of snapping straight
-      // (the old Math.max(0, lAUw) gate left the trailing arm a straight
-      // stick — the audit's "the elbows never bend").
-      lAL: lAUw + 14 + 30 * clamp01(lAUw / 40) * (0.7 + 0.3 * swingL) - 4,
+      // C1: the folds are computed above (the bidirectional pump)
+      lAL,
       rAU: rAUw,
-      rAL: rAUw + 14 + 30 * clamp01(rAUw / 40) * (0.7 + 0.3 * swingR) + 4,
+      rAL,
       smile: 0.35,
       browRaise: 0.1,
       lLift: liftL,

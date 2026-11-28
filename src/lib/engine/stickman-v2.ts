@@ -1625,12 +1625,19 @@ export function drawStickmanV2(
   let stretch = Math.min(1, r.stretch ?? 0);
   if (r.walkPhase !== undefined && r.squash === undefined) {
     const cyc = ((r.walkPhase % 1) + 1) % 1;
+    // MARKET VISUAL REVIEW C3 (SQUASH INVISIBLE AT 12FPS): the old pulse
+    // decayed over 0.18 cycles at exp rate 4.0 — a 12fps burst sampled the
+    // tail (≤0.5% compression) and the body height read CONSTANT through
+    // every foot plant. The pulse widens to 0.30 cycles with a 2.2 decay
+    // and a 0.22 peak: the strike sample now catches ~4% compression
+    // (~20px at the 2.4 rig) and the two neighbours ~1.5-2% (~10px) — the
+    // weight reads in any burst. Same closed form, still scrub-safe.
     const strikePulse = (ph: number): number => {
       const d = ((cyc - ph) % 1 + 1) % 1; // time since this foot's strike
-      return d < 0.18 ? Math.exp(-(d / 0.18) * 4.0) : 0;
+      return d < 0.30 ? Math.exp(-(d / 0.30) * 2.2) : 0;
     };
-    squash = Math.max(strikePulse(0.18), strikePulse(0.68)) * 0.16;
-    stretch = Math.max(strikePulse(0.45), strikePulse(0.95)) * 0.1;
+    squash = Math.max(strikePulse(0.18), strikePulse(0.68)) * 0.22;
+    stretch = Math.max(strikePulse(0.45), strikePulse(0.95)) * 0.12;
   }
   // BLUEPRINT Phase 2: the jaw multiplier reaches the mouth (the shock
   // reaction's 2x gasp).
@@ -2270,7 +2277,7 @@ export function drawStickmanV2(
       // band), the blade opens at 7.4 units (~6px of screen width at rig 1)
       // so the film's one owned colour reads in every host frame.
       const tieSway = Math.sin(t / 900 + seed * 1.3) * 2.2
-        + (r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 3.2 : 0)
+        + (r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 6.5 : 0)
         + (r.smear ?? 0) * 3;
       const knotY = rY(0.995, 0) - 1.5, knotX = rX(0.995, 0);
       ctx.fillStyle = FIG.tie;

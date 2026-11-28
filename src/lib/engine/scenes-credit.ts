@@ -86,9 +86,15 @@ export function hostScene(g: SceneCtx): void {
   const rig = Math.floor(g.sceneT / 12000) % 2 === 1 ? 2.15 : 2.4;
   const seed = 11;
 
-  // the entrance — walk in on the first 1.5s of the group
-  const entrance = walkIn(t, hx - 330, hx, 1500,
-    Stickman.poseAt(Math.max(0, t - 1500), { gesture: 'idle', speaking: false, seed }), rig, seed);
+  // the entrance — MARKET VISUAL REVIEW C4 (NARRATION PACING): the walk
+  // ran the first 1.5s while the beat's dense line already delivered —
+  // "a presenter cannot pace continuously and sound authoritative" (the
+  // 8:51 burst showed a full stride cycle through the PIK line). The walk
+  // compresses to 1.0s — a brisk, purposeful entrance that PLANTS on the
+  // mark before the sentence settles; the object/gate windows follow.
+  const WALK_MS = 1000;
+  const entrance = walkIn(t, hx - 330, hx, WALK_MS,
+    Stickman.poseAt(Math.max(0, t - WALK_MS), { gesture: 'idle', speaking: false, seed }), rig, seed);
   const x = entrance.walking ? entrance.x : hx;
 
   // U18 (Market Visual Review defect #1 + §4.2.1 — EVERY HOST BEAT GETS AN
@@ -104,7 +110,7 @@ export function hostScene(g: SceneCtx): void {
   const quote = s.quote as string | undefined;
   const numMatch = quote ? quote.match(/\$?\d[\d.,]*\s?(?:%|T|bn|billion|million|bps|x)?/i) : null;
   const numeral = numMatch ? numMatch[0].trim() : '';
-  const hasObject = !entrance.walking && (t > 1500);
+  const hasObject = !entrance.walking && (t > WALK_MS);
   const objCx = hx + 230; // the object plane, right of the figure
   const cardCy = groundY - 312;
   const gripX = objCx - 105, gripY = cardCy + 46;
@@ -159,7 +165,7 @@ export function hostScene(g: SceneCtx): void {
   // that dips at the gate and recovers — so the host presents real
   // information at figure scale instead of an empty slab.
   if (hasObject && !numeral) {
-    const op = clamp01((t - 1500) / 620);
+    const op = clamp01((t - WALK_MS) / 620);
     ctx.save();
     ctx.translate(pax, pay); // the figure's parallax plane — hand and board travel together
     ctx.globalAlpha = op * 0.95;
@@ -249,7 +255,7 @@ export function hostScene(g: SceneCtx): void {
   // THE OBJECT — held stat card or braced console (drawn after the figure
   // so the held card rides IN FRONT of the gripping hand).
   if (hasObject) {
-    const op = clamp01((t - 1500) / 620);
+    const op = clamp01((t - WALK_MS) / 620);
     if (numeral) {
       // the held stat card — the beat's own number on a glass plate
       ctx.save();
@@ -1095,8 +1101,29 @@ export function seesawScene(g: SceneCtx): void {
   const mode = (s.mode as string) ?? 'intro';
   const cx = W / 2, cy = H * 0.52;
   const half = 430;
-  const tilt = mode === 'intro' ? 0 : mode === 'rise' ? -0.10 : -0.16;
-  const wob = Math.sin(t / 1300) * (mode === 'intro' ? 0.02 : 0.012);
+  // MARKET VISUAL REVIEW D6 (THE DEAD METAPHOR): the plank tilted by a
+  // MODE CONSTANT under floating text — "nothing sits on it, nobody
+  // pushes it". The seesaw is now ACTED OUT: gold coupon coins DROP onto
+  // the lender's end (one per beat, each with a landing spring), the
+  // plank tilt is DRIVEN by the landed coin count (spring overshoot per
+  // landing), and the borrower's bill stack visibly COMPRESSES under the
+  // load. The metaphor physically plays; the frame keeps a continuous
+  // animation alive in every mode.
+  const coinN = mode === 'intro' ? 0 : mode === 'rise' ? 3 : 4;
+  let driven = 0;
+  const coinDrop: number[] = [];
+  for (let ci = 0; ci < coinN; ci++) {
+    const p = springTo(0, 1, Math.min(Math.max(t - 600 - ci * 500, 0), 700), 160, 16);
+    coinDrop.push(p);
+    driven += p;
+  }
+  const tiltBase = mode === 'intro' ? 0 : -0.03;
+  const tilt = tiltBase - driven * 0.033;
+  // MARKET VISUAL REVIEW D6 (INTRO MODE IS NOT EXEMPT): the intro beat's
+  // ±0.02 rad wobble was sub-pixel — the empty plank read as FROZEN for
+  // its whole window. An empty seesaw TEETERS: a slow ±2.6° rock on a
+  // 2.6s clock — clearly visible, physically honest, continuous.
+  const wob = Math.sin(t / 1300) * (mode === 'intro' ? 0.045 : 0.01);
 
   headline(g, String(s.title ?? ''), 110, 190);
 
@@ -1120,6 +1147,41 @@ export function seesawScene(g: SceneCtx): void {
   ctx.moveTo(-half + 14, -14);
   ctx.lineTo(half - 14, -14);
   ctx.stroke();
+  // D6 — the coupon coins land ON the lender's end and stack up
+  coinDrop.forEach((p, ci) => {
+    if (p <= 0.01) return;
+    const coinX = -half + 150;
+    const stackY = -18 - ci * 13;
+    const dropY = stackY - (1 - p) * 210; // falls from above, springs to rest
+    ctx.globalAlpha = clamp01(p * 1.6);
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.beginPath();
+    ctx.ellipse(coinX, dropY, 30, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.fillStyle = rgba('#FFFFFF', 0.3);
+    ctx.beginPath();
+    ctx.ellipse(coinX - 6, dropY - 3, 12, 4, 0, 0, Math.PI * 2);
+    ctx.fill();
+  });
+  // D6 — the borrower's bill stack rides the far end and COMPRESSES
+  if (coinN > 0) {
+    const billP = clamp01(driven / Math.max(1, coinN));
+    for (let bi = 0; bi < 3; bi++) {
+      const bh2 = 11 * (1 - 0.14 * billP);
+      const by2 = -16 - bi * (bh2 + 3);
+      ctx.globalAlpha = clamp01((t - 500) / 500);
+      ctx.fillStyle = bi === 2 && mode === 'strain' ? PALETTE.downVivid : rgba(PALETTE.upVivid, 0.85);
+      roundRect(ctx, half - 185, by2 - bh2, 74, bh2, 4);
+      ctx.fill();
+      ctx.strokeStyle = rgba('#FFFFFF', 0.3);
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, half - 185, by2 - bh2, 74, bh2, 4);
+      ctx.stroke();
+    }
+  }
   // the two ends
   const endP = clamp01((t - 400) / 500);
   ctx.globalAlpha = endP;
@@ -1183,8 +1245,12 @@ export function defaultGridScene(g: SceneCtx): void {
   const counters = (s.counters as Array<{ big: string; label: string; tone: string }>) ?? [];
 
   // the grid — 100 loans, 10×10, drawing on in waves
-  const gw = 560, gh = 470;
-  const gx = W * 0.27 - gw / 2, gy = H * 0.50 - gh / 2;
+  // MARKET VISUAL REVIEW D1 (THE GRID'S RECOVERED NOTE UNDER THE PILL):
+  // the 470px grid + its note rows ran to y 871 — the gauge sat fully
+  // under the caption pill. The grid compresses to 380px at 0.40H and the
+  // note + gauge ride directly under it, clear of the 742 pill top.
+  const gw = 520, gh = 380;
+  const gx = W * 0.27 - gw / 2, gy = H * 0.40 - gh / 2;
   const cell = Math.min(gw / 10, gh / 10) - 8;
   for (let i = 0; i < 100; i++) {
     const cx = gx + (i % 10) * (gw / 10) + cell / 2 + 4;
@@ -1221,29 +1287,33 @@ export function defaultGridScene(g: SceneCtx): void {
     }
     ctx.restore();
   }
-  // the grid's frame label
+  // the grid's frame label — MARKET VISUAL REVIEW D2: lifted out of the
+  // 14px-grey register (readable ink) and REGISTERED so the collision
+  // guard owns it against the caption pill.
   setFont(ctx, 26, 600, FONT_UI);
   ctx.textAlign = 'center';
-  ctx.fillStyle = PALETTE.inkFaint;
-  ctx.fillText('100 loans · 1 unit each · 10% cash coupon', gx + gw / 2, gy + gh + 46);
+  ctx.fillStyle = PALETTE.inkSoft;
+  ctx.fillText('100 loans · 1 unit each · 10% cash coupon', gx + gw / 2, gy + gh + 34);
+  registerRect('grid-note', gx, gy + gh + 10, gw, 34, 'content');
 
   // the recovery gauge — the slider that changes everything
-  const rpY = gy + gh + 96;
+  const rpY = gy + gh + 62;
   const rw = gw;
   ctx.save();
   ctx.globalAlpha = clamp01((t - 1500) / 500);
   setFont(ctx, 26, 600, FONT_UI);
   ctx.textAlign = 'left';
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillStyle = PALETTE.inkSoft;
   ctx.fillText(`recovery on defaulted principal: ${recovery}%`, gx, rpY);
+  registerRect('grid-gauge', gx, rpY - 24, rw, 60, 'content');
   ctx.fillStyle = PALETTE.track;
-  roundRect(ctx, gx, rpY + 18, rw, 14, 7);
+  roundRect(ctx, gx, rpY + 16, rw, 14, 7);
   ctx.fill();
   ctx.fillStyle = PALETTE.gold;
-  roundRect(ctx, gx, rpY + 18, rw * clamp01(recovery / 100), 14, 7);
+  roundRect(ctx, gx, rpY + 16, rw * clamp01(recovery / 100), 14, 7);
   ctx.fill();
   ctx.beginPath();
-  ctx.arc(gx + rw * recovery / 100, rpY + 25, 13, 0, Math.PI * 2);
+  ctx.arc(gx + rw * recovery / 100, rpY + 23, 13, 0, Math.PI * 2);
   ctx.fillStyle = PALETTE.goldDisplay;
   ctx.fill();
   ctx.strokeStyle = rgba(PALETTE.shadow, 0.7);
@@ -1290,6 +1360,9 @@ export function defaultMixScene(g: SceneCtx): void {
   const bars = (s.bars as Array<{ label: string; pct: number; tone: string }>) ?? [];
 
   // the total — the hero numeral with its glow
+  // MARKET VISUAL REVIEW D6 (THE FROZEN NUMERAL): the hero drew once and
+  // froze — "the only motion across 1.6s is the karaoke highlight". It
+  // now COUNTS UP over the reveal window like every other hero figure.
   const tp = clamp01((t - 200) / 700);
   if (tp > 0) {
     ctx.save();
@@ -1298,7 +1371,11 @@ export function defaultMixScene(g: SceneCtx): void {
     setFont(ctx, 170, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.goldDisplay;
-    ctx.fillText(total, W * 0.24, H * 0.46);
+    const totalNum = parseFloat(total);
+    const totalShown = Number.isFinite(totalNum)
+      ? `${countUp(totalNum, clamp01((t - 200) / 900), total.includes('.') ? 1 : 0)}%`
+      : total;
+    ctx.fillText(totalShown, W * 0.24, H * 0.46);
     setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     wrapText(ctx, totalLabel, 480, 26, 400).forEach((ln, i) => {
@@ -1306,12 +1383,17 @@ export function defaultMixScene(g: SceneCtx): void {
     });
     ctx.restore();
   }
-  // the bars — the mix
+  // the bars — the mix. MARKET VISUAL REVIEW D6 (THE VISIBLE BREATH):
+  // the rows froze after landing — the frame read as a podcast still. The
+  // fills breathe ±3% of their width on a slow 2.7s clock (phase-shifted
+  // per row) — the sampling wobble the note describes, ACTED by the bars;
+  // ~±14px of travel at 1080p, clearly visible in any burst.
   const bx = W * 0.46, bw = W * 0.44;
   bars.forEach((b, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
-    const y = H * 0.36 + i * 140;
+    const y = H * 0.34 + i * 124;
+    const breathe = 1 + Math.sin(t / 2700 + i * 1.4) * 0.03;
     ctx.save();
     ctx.globalAlpha = e;
     setFont(ctx, 28, 600, FONT_UI);
@@ -1326,19 +1408,35 @@ export function defaultMixScene(g: SceneCtx): void {
     roundRect(ctx, bx, y + 22, bw, 22, 11);
     ctx.fill();
     ctx.fillStyle = TONE(b.tone).vivid ?? TONE(b.tone).main;
-    roundRect(ctx, bx, y + 22, bw * (b.pct / 100) * e, 22, 11);
+    roundRect(ctx, bx, y + 22, bw * (b.pct / 100) * e * breathe, 22, 11);
     ctx.fill();
     ctx.restore();
   });
-  // the honest-sample note
+  // MARKET VISUAL REVIEW D2 (THE SOURCE NOTE): the 26px inkFaint line at
+  // 0.78H sat in the caption band AND the sub-gate register. It lifts
+  // into a readable glass chip directly under the bars, REGISTERED.
   const np = clamp01((t - 1300) / 500);
   if (np > 0) {
     ctx.save();
     ctx.globalAlpha = np;
-    setFont(ctx, 26, 600, FONT_UI);
+    setFont(ctx, 25, 600, FONT_UI);
+    const noteTxt = 'shares of default events, not of the portfolio — samples and definitions differ';
+    const ntw = ctx.measureText(noteTxt).width;
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
+    roundRect(ctx, bx - 16, H * 0.66 - 30, ntw + 64, 44, 22);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx - 16, H * 0.66 - 30, ntw + 64, 44, 22);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.gold;
+    ctx.beginPath();
+    ctx.arc(bx + 8, H * 0.66 - 8, 6, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('shares of default events, not of the portfolio — samples and definitions differ', bx, H * 0.78);
+    ctx.fillText(noteTxt, bx + 26, H * 0.66 - 2);
+    registerRect('mix-note', bx - 16, H * 0.66 - 30, ntw + 64, 44, 'content');
     ctx.restore();
   }
   headline(g, 'What the default number is made of', 110, 190);
@@ -1354,8 +1452,13 @@ export function capWaterfallScene(g: SceneCtx): void {
   const mode = (s.mode as string) ?? 'build';
   const bw = 1150;
   const bx = W / 2 - bw / 2;
-  const bh = 92, gapY = 26;
-  const y0 = H * 0.42;
+  // MARKET VISUAL REVIEW D1 (THE PILL PLATES THE EQUITY ROW): the 4-row
+  // stack at 0.42H put the EQUITY cushion row at y 808-900 — fully inside
+  // the caption band ("its right half hidden"; the row IS the joke of the
+  // chart). The stack compresses (rows 78px, gaps 14) and lifts to 0.345H:
+  // the EQUITY row now bottoms at 721, clear of the 742 two-row pill top.
+  const bh = 78, gapY = 14;
+  const y0 = H * 0.345;
   const widths = [1.0, 0.86, 0.72, 0.58];
   const tones = ['gold', 'up', 'neutral', 'down'];
   const subs = [
@@ -1424,7 +1527,7 @@ export function capWaterfallScene(g: SceneCtx): void {
       ctx.globalAlpha = rp;
       const risks = ['collateral worth less', 'intangibles that melt', 'unitranche\u2019s hidden priorities', 'impaired is impaired'];
       risks.forEach((r, i) => {
-        chip(ctx, r, 110 + i * 420, y0 + layers.length * (bh + gapY) + 26, {
+        chip(ctx, r, 110 + i * 420, 258, {
           size: 26, padX: 24, padY: 12,
           bg: rgba(PALETTE.downSoft, 0.5),
           fg: PALETTE.inkSoft,
@@ -1537,33 +1640,53 @@ export function covLiteShiftScene(g: SceneCtx): void {
   const caption = String(s.caption ?? '');
   headline(g, 'Covenant-lite is spreading', 110, 190);
 
-  const bw = 240, bhMax = 420;
-  const x0 = W / 2 - (bars.length * (bw + 180) - 180) / 2;
+  // MARKET VISUAL REVIEW D4 (TWO GEOMETRIES, ONE COMPARISON): the 2023
+  // bar at 10% drew 42px tall x 240 wide with r12 corners and a cap
+  // light — it read as a FLAT PILL beside 2025's standing block; the
+  // viewer could not compare magnitudes. Same family for both years:
+  // narrower columns (210), a wider gap, the corner radius proportional
+  // to the bar's own height, and the cap light only on bars tall enough
+  // to carry it. Two standing columns on one shared baseline.
+  const bw = 112, bhMax = 420;
+  const x0 = W / 2 - (bars.length * (bw + 420) - 420) / 2;
   const yBase = H * 0.70;
   bars.forEach((b, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 300 - i * 380, 0), 700), 150, 18);
     if (e <= 0.01) return;
     const bh = bhMax * (b.pct / 100) * e;
-    const x = x0 + i * (bw + 180);
-    // the bar — a glass column with a glowing cap
+    const x = x0 + i * (bw + 260);
+    // the bar — a glass column whose radius is PROPORTIONAL to its own
+    // height: a short bar stays a column, never a pill (D4). The width
+  // itself is column-narrow (112px): even the 10% bar reads as a standing
+  // column beside the 48% tower — two bars of ONE family on ONE baseline.
+    const br = Math.max(4, Math.min(10, bh * 0.28));
     ctx.save();
     ctx.fillStyle = rgba(PALETTE.shadow, 0.45);
-    roundRect(ctx, x - 6, yBase - bh + 10, bw + 12, bh, 14);
+    roundRect(ctx, x - 6, yBase - bh + 10, bw + 12, bh, br + 2);
     ctx.fill();
     const grad = ctx.createLinearGradient(0, yBase - bh, 0, yBase);
     grad.addColorStop(0, mixHex(TONE(b.tone).main, '#FFFFFF', 0.25));
     grad.addColorStop(1, TONE(b.tone).soft);
     ctx.fillStyle = grad;
-    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    roundRect(ctx, x, yBase - bh, bw, bh, br);
     ctx.fill();
     ctx.strokeStyle = rgba(TONE(b.tone).main, 0.7);
     ctx.lineWidth = 2.5;
-    roundRect(ctx, x, yBase - bh, bw, bh, 12);
+    roundRect(ctx, x, yBase - bh, bw, bh, br);
     ctx.stroke();
-    // the cap light
-    ctx.fillStyle = rgba('#FFFFFF', 0.25);
-    roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
-    ctx.fill();
+    // the cap light — only when the column can carry it
+    if (bh > 90) {
+      ctx.fillStyle = rgba('#FFFFFF', 0.25);
+      roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
+      ctx.fill();
+    }
+    // the shared-baseline tick under each column (the comparison anchor)
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.5);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x, yBase + 2);
+    ctx.lineTo(x, yBase + 14);
+    ctx.stroke();
     // the value + label
     setFont(ctx, 64, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
@@ -1629,7 +1752,10 @@ export function leverageMathScene(g: SceneCtx): void {
       if (cp > 0) {
         ctx.save();
         ctx.globalAlpha = cp;
-        setFont(ctx, 27, 600, FONT_UI);
+        // MARKET VISUAL REVIEW D2: 27px → 31px — the strikethrough line is
+        // real content (the phantom-earnings correction) and must read at
+        // the 320 twin.
+        setFont(ctx, 31, 700, FONT_UI);
         ctx.textAlign = 'center';
         ctx.fillStyle = PALETTE.downVivid;
         ctx.fillText('30 of the 100 were assumed future savings', W / 2, H * 0.645);
@@ -1781,7 +1907,10 @@ export function fraudDocsScene(g: SceneCtx): void {
   const n = chain.length;
   const gap = 360;
   const x0 = W * 0.28 - ((n - 1) * gap) / 2;
-  const y = H * 0.66;
+  // MARKET VISUAL REVIEW D1 (THE TILE LABELS THE PILL CUT): the chain sat
+  // at 0.66H with its labels at y+104 = 817 — under the caption pill. The
+  // chain lifts to 0.60H and the labels move INSIDE the paper (D5).
+  const y = H * 0.60;
   chain.forEach((label, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
@@ -1789,26 +1918,43 @@ export function fraudDocsScene(g: SceneCtx): void {
     ctx.save();
     ctx.translate(cx, y);
     ctx.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
-    card(ctx, -120, -74, 240, 148, { r: 14 });
+    // MARKET VISUAL REVIEW D5 (DARK-ON-DARK EXHIBITS): the tiles drew as
+    // navy card() slabs on the navy room — the film's lowest-contrast
+    // masses; "the documents that are supposed to feel like exhibits
+    // vanish". Each document now draws as a LIGHT PAPER exhibit: the
+    // ivory stock, the warm contour, deep-ink text lines — real evidence
+    // the ALLEGED register can accuse. The label sits INSIDE the paper.
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.4);
+    roundRect(ctx, -114, -66, 240, 148, 12);
+    ctx.fill();
+    ctx.fillStyle = '#F5F2E9';
+    roundRect(ctx, -120, -74, 240, 148, 12);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(31, 41, 66, 0.75)';
+    ctx.lineWidth = 3;
+    roundRect(ctx, -120, -74, 240, 148, 12);
+    ctx.stroke();
     // the document's folded corner
-    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.4);
+    ctx.strokeStyle = 'rgba(31, 41, 66, 0.5)';
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.moveTo(70, -74);
     ctx.lineTo(70, -46);
     ctx.lineTo(98, -46);
     ctx.stroke();
-    // the suspect ticks
-    for (const dy of [-14, 12, 38]) {
+    // the suspect ticks — deep ink, the document's own text
+    ctx.strokeStyle = 'rgba(31, 41, 66, 0.55)';
+    ctx.lineWidth = 4;
+    for (const dy of [-34, -8, 18]) {
       ctx.beginPath();
       ctx.moveTo(-70, dy);
       ctx.lineTo(30, dy);
       ctx.stroke();
     }
-    setFont(ctx, 24, 600, FONT_UI);
+    setFont(ctx, 25, 700, FONT_UI);
     ctx.textAlign = 'center';
-    ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(label, 0, 104);
+    ctx.fillStyle = '#141B2E';
+    ctx.fillText(label.toUpperCase(), 0, 56);
     ctx.restore();
     if (i < n - 1) {
       const lp = clamp01((t - 700 - i * 260) / 400);
@@ -1858,7 +2004,7 @@ export function fraudDocsScene(g: SceneCtx): void {
     if (fp <= 0) return;
     ctx.save();
     ctx.globalAlpha = fp;
-    chip(ctx, f, 110, H * 0.86 + 0, {
+    chip(ctx, f, 110, 252, {
       size: 24, padX: 20, padY: 10,
       bg: rgba(PALETTE.downSoft, 0.55),
       fg: PALETTE.inkSoft,
@@ -1884,7 +2030,11 @@ export function maturityWallScene(g: SceneCtx): void {
   const bhMax = 360;
   const maxPct = Math.max(1, ...bars.map((b) => b.pct));
   const x0 = W / 2 - (bars.length * (bw + 120) - 120) / 2;
-  const yBase = H * 0.72;
+  // MARKET VISUAL REVIEW D1 (THE YEAR AXIS UNDER THE PILL): the baseline
+  // at 0.72H put the year labels at y 824 — inside the caption band. The
+  // wall stands on 0.635H: the labels bottom at ~732, clear of the 742
+  // two-row pill top; the bars still tower through the mid band.
+  const yBase = H * 0.635;
   bars.forEach((b, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 300 - i * 220, 0), 640), 160, 19);
     if (e <= 0.01) return;
@@ -1911,11 +2061,15 @@ export function maturityWallScene(g: SceneCtx): void {
     setFont(ctx, 28, 600, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(b.label, x + bw / 2, yBase + 46);
+    ctx.fillText(b.label, x + bw / 2, yBase + 42);
     ctx.restore();
   });
+  // the axis row is REGISTERED so the guard owns it against the pill
+  registerRect('maturity-axis', x0 - 20, yBase + 16, bars.length * (bw + 120), 36, 'content');
 
-  // the 37% callout
+  // the 37% callout — MARKET VISUAL REVIEW D3: the bigLabel drew at a
+  // fixed width and clipped the frame edge ("matures 2026-202…"). It now
+  // fits to the right margin, wrapping to two lines when needed.
   const bp = clamp01((t - 1200) / 600);
   if (bp > 0 && big) {
     ctx.save();
@@ -1925,18 +2079,34 @@ export function maturityWallScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.fillText(big, W * 0.84, H * 0.40);
     setFont(ctx, 26, 400, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(bigLabel, W * 0.84, H * 0.45);
+    ctx.fillStyle = PALETTE.inkSoft;
+    const labelMax = W - (W * 0.84) - 40;
+    wrapText(ctx, bigLabel, Math.max(220, labelMax), 26, 400).slice(0, 2).forEach((ln, li) => {
+      ctx.fillText(ln, W * 0.84, H * 0.45 + li * 32);
+    });
     ctx.restore();
   }
+  // MARKET VISUAL REVIEW D2 (THE 14PX-GREY SOURCE LINE): the caption drew
+  // at 26px inkFaint in the caption band — dead micro-text the codec
+  // spends bits on. It lifts into a readable glass chip under the
+  // headline (the sourcing is brand honesty, it must READ).
   const cp = clamp01((t - 800) / 500);
   if (cp > 0 && caption) {
     ctx.save();
     ctx.globalAlpha = cp;
-    setFont(ctx, 26, 400, FONT_UI);
+    setFont(ctx, 25, 600, FONT_UI);
+    const ctw = Math.min(ctx.measureText(caption).width, 1240);
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
+    roundRect(ctx, 94, 232, ctw + 56, 44, 22);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
+    ctx.lineWidth = 2;
+    roundRect(ctx, 94, 232, ctw + 56, 44, 22);
+    ctx.stroke();
+    ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(caption, 110, H * 0.86);
+    ctx.fillText(caption, 122, 260);
+    registerRect('maturity-source', 94, 232, ctw + 56, 44, 'content');
     ctx.restore();
   }
 }
@@ -1962,8 +2132,8 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.textAlign = 'left';
   ctx.fillStyle = roomInk().ink;
   ctx.fillText('LOAN VALUATION', lx + 44, ly + 64);
-  setFont(ctx, 24, 400, FONT_UI);
-  ctx.fillStyle = PALETTE.inkFaint;
+  setFont(ctx, 27, 400, FONT_UI);
+  ctx.fillStyle = PALETTE.inkSoft;
   ctx.fillText('periodic marks · judgment · lag', lx + 44, ly + 102);
   // the stepped curve
   const cp = clamp01((t - 500) / 800);
@@ -2044,8 +2214,8 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.textAlign = 'left';
   ctx.fillStyle = roomInk().ink;
   ctx.fillText('REDEMPTION QUEUE', rx + 44, ry + 64);
-  setFont(ctx, 24, 400, FONT_UI);
-  ctx.fillStyle = PALETTE.inkFaint;
+  setFont(ctx, 27, 400, FONT_UI);
+  ctx.fillStyle = PALETTE.inkSoft;
   ctx.fillText('quarterly windows · caps · waiting', rx + 44, ry + 102);
   // the waiting dots + the gate bar
   const dp = clamp01((t - 700) / 700);
