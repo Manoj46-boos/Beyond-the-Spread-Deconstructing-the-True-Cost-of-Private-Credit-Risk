@@ -597,44 +597,12 @@ export function scenePlate(
       ctx.stroke();
       ctx.restore();
     } else if (tone === 'gold') {
-      // THE ARCHIVE SHELF — top-left: dark spines with gold title bands
-      const sy1 = H * 0.075, sy2 = H * 0.145, sx0 = W * 0.055, sx1 = W * 0.17;
-      ctx.save();
-      ctx.strokeStyle = rgba('#FFFFFF', 0.14);
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(sx0, sy1); ctx.lineTo(sx1, sy1);
-      ctx.moveTo(sx0, sy2); ctx.lineTo(sx1, sy2);
-      ctx.stroke();
-      const heights = [34, 26, 30, 22, 28];
-      const widths = [10, 8, 11, 8, 9];
-      heights.forEach((bh, i) => {
-        const bx = sx0 + 14 + i * (sx1 - sx0 - 40) / 5;
-        ctx.fillStyle = rgba('#FFFFFF', 0.10);
-        ctx.fillRect(bx, sy1 - bh, widths[i], bh);
-        ctx.fillStyle = rgba(PALETTE.gold, 0.45);
-        ctx.fillRect(bx + 1, sy1 - bh + 5, widths[i] - 2, 4);
-      });
-      ctx.strokeStyle = rgba('#FFFFFF', 0.13);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(sx0 + 4, sy1); ctx.lineTo(sx0 + 4, sy1 + 8);
-      ctx.moveTo(sx1 - 4, sy1); ctx.lineTo(sx1 - 4, sy1 + 8);
-      ctx.stroke();
-      ctx.restore();
+      // MARKET VISUAL REVIEW B4: the ARCHIVE SHELF is RETIRED — the spine
+      // bars + shelf hairlines read as "a gold scribble at the top-left"
+      // (the panel's words: an artifact, not a set). The room's warm glow
+      // stays (it is light, not furniture); the B3 set rotation carries
+      // the gold rooms' identity now.
       glowBlob(ctx, W * 0.105, H * 0.11, W * 0.09, PALETTE.gold, 0.22);
-      ctx.save();
-      ctx.strokeStyle = rgba('#FFFFFF', 0.05);
-      ctx.lineWidth = 3;
-      for (let i = 0; i < 14; i++) {
-        const px2 = ((i * 173) % W);
-        const py2 = H * 0.70 + ((i * 97) % Math.round(H * 0.24));
-        ctx.beginPath();
-        ctx.moveTo(px2 - 26, py2);
-        ctx.lineTo(px2 + 26, py2);
-        ctx.stroke();
-      }
-      ctx.restore();
     } else {
       glowBlob(ctx, W * 0.885, H * 0.155, W * 0.11, PALETTE.gold, 0.16);
     }
@@ -974,47 +942,11 @@ export function drawChapterRoom(
     ctx.stroke();
   }
   void ivory; void family;
-  // ── the horizon prop — console + one silhouette, left floor ──
-  {
-    const py = H * 0.655, px0 = W * 0.055, pw = W * 0.075;
-    ctx.strokeStyle = rgba('#FFFFFF', 0.16);
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(px0, py);
-    ctx.lineTo(px0 + pw, py);
-    ctx.stroke();
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.moveTo(px0 + pw * 0.14, py);
-    ctx.lineTo(px0 + pw * 0.14, py + H * 0.045);
-    ctx.moveTo(px0 + pw * 0.86, py);
-    ctx.lineTo(px0 + pw * 0.86, py + H * 0.045);
-    ctx.stroke();
-    ctx.fillStyle = rgba('#FFFFFF', 0.12);
-    if (family === 'machines') {
-      ctx.beginPath();
-      ctx.roundRect(px0 + pw * 0.28, py - H * 0.052, pw * 0.30, H * 0.052, 4);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.roundRect(px0 + pw * 0.56, py - H * 0.070, pw * 0.16, H * 0.022, 3);
-      ctx.fill();
-    } else if (family === 'data') {
-      ctx.beginPath();
-      ctx.roundRect(px0 + pw * 0.26, py - H * 0.050, pw * 0.34, H * 0.024, 3);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.roundRect(px0 + pw * 0.26, py - H * 0.024, pw * 0.34, H * 0.024, 3);
-      ctx.fill();
-    } else {
-      ctx.beginPath();
-      ctx.roundRect(px0 + pw * 0.24, py - H * 0.044, pw * 0.36, H * 0.044, 4);
-      ctx.fill();
-      ctx.strokeStyle = ivory;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(px0 + pw * 0.42, py - H * 0.022, H * 0.013, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-  }
+  // MARKET VISUAL REVIEW B4: the horizon prop — the console table with the
+  // box-and-dial silhouette — is RETIRED. The panel read it as "a faint
+  // camera icon bolted to the lower-left of most data frames that never
+  // means anything": prop decoration with no narrative job. The desk
+  // surface (above) stays — it is architecture the content stands on; the
+  // prop that merely decorated it does not.
   ctx.restore();
 }

@@ -566,10 +566,18 @@ export function chainFlowScene(g: SceneCtx): void {
   const title = String(s.title ?? '');
   const mode = (s.mode as string) ?? 'layers';
   const n = nodes.length;
-  const gap = 330;
-  const x0 = W / 2 - ((n - 1) * gap) / 2;
-  const nodeY = H * 0.56;
-  const cardW = 250, cardH = 210;
+  // MARKET VISUAL REVIEW B2 (THE COMPOSITION CONVERGENCE): the nodes drew
+  // as the SAME horizontal card row every other beat uses — beside
+  // chipsRow the film showed "the same frame" twice inside ten seconds.
+  // The money now moves DOWN through the layers: a descending cascade,
+  // each node one step lower and further right, the connectors diagonal.
+  // The flow-of-funds read is literal, and the composition no longer
+  // converges on the card-row template. (Card bottoms stop at 765 — clear
+  // of the 776 two-row caption-pill envelope.)
+  const stepX = 310, stepY = 68;
+  const x0 = W / 2 - ((n - 1) * stepX) / 2;
+  const y0 = H * 0.415;
+  const cardW = 250, cardH = 226;
 
   if (title) {
     // the title card register — big serif center
@@ -586,10 +594,21 @@ export function chainFlowScene(g: SceneCtx): void {
     declareOnScreenHeadline(title);
   }
 
-  // connectors with traveling coins
+  // the layer notes — drawn INSIDE each card as its subline (the old
+  // floating row below the cards plaited the caption zone on the cascade)
+  const notes = [
+    'stress can enter here',
+    'documents decide who is protected',
+    'structure gates the exit',
+    'liquidity is not the yield',
+  ];
+
+  // connectors — diagonal, with traveling coins
   for (let i = 0; i < n - 1; i++) {
-    const ax = x0 + i * gap + cardW / 2 + 14;
-    const bx = x0 + (i + 1) * gap - cardW / 2 - 14;
+    const ax = x0 + i * stepX + cardW / 2 + 12;
+    const ay = y0 + i * stepY + 22;
+    const bx = x0 + (i + 1) * stepX - cardW / 2 - 12;
+    const by = y0 + (i + 1) * stepY + 22;
     const ap = clamp01((t - 500 - i * 240) / 500);
     if (ap <= 0) continue;
     ctx.save();
@@ -600,71 +619,69 @@ export function chainFlowScene(g: SceneCtx): void {
     ctx.setLineDash([4, 16]);
     ctx.lineDashOffset = -t / 22;
     ctx.beginPath();
-    ctx.moveTo(ax, nodeY);
-    ctx.lineTo(ax + (bx - ax) * ap, nodeY);
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(ax + (bx - ax) * ap, ay + (by - ay) * ap);
     ctx.stroke();
     ctx.setLineDash([]);
-    // the arrowhead
-    ctx.beginPath();
-    ctx.moveTo(ax + (bx - ax) * ap - 14, nodeY - 9);
-    ctx.lineTo(ax + (bx - ax) * ap, nodeY);
-    ctx.lineTo(ax + (bx - ax) * ap - 14, nodeY + 9);
-    ctx.stroke();
+    // the arrowhead — aimed along the descent
+    {
+      const ang = Math.atan2(by - ay, bx - ax);
+      const hx = ax + (bx - ax) * ap, hy = ay + (by - ay) * ap;
+      ctx.beginPath();
+      ctx.moveTo(hx - Math.cos(ang - 0.5) * 15, hy - Math.sin(ang - 0.5) * 15);
+      ctx.lineTo(hx, hy);
+      ctx.lineTo(hx - Math.cos(ang + 0.5) * 15, hy - Math.sin(ang + 0.5) * 15);
+      ctx.stroke();
+    }
     // the traveling coin
     const coinP = ((t / 2200) + i * 0.28) % 1;
-    if (coinP < ap) floatCoins(ctx, ax + (bx - ax) * coinP, nodeY - 34, t, 1, 0);
+    if (coinP < ap) floatCoins(ctx, ax + (bx - ax) * coinP, ay + (by - ay) * coinP - 34, t, 1, 0);
     ctx.restore();
   }
 
-  // the node cards
+  // the node cards — the descending cascade. Screen-coord draw (the card
+  // helper registers its raw x/y — a translate wrapper would register
+  // off-screen rects); the entrance is the house rise-in.
   nodes.forEach((label, i) => {
     const np = stagger(t, i, 220, 520, 140);
     if (np <= 0) return;
-    const cx = x0 + i * gap;
     const e = springTo(0, 1, Math.min(Math.max(t - 140 - i * 220, 0), 520), 190, 20);
     const isHi = highlight === i;
-    ctx.save();
-    ctx.translate(cx, nodeY);
-    ctx.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
-    ctx.globalAlpha = np;
+    const cx = x0 + i * stepX;
+    const cy = y0 + i * stepY + (1 - e) * 22;
     // the glow on the highlighted layer
-    if (isHi) glowBlob(ctx, 0, 0, 260, PALETTE.gold, 0.24);
-    card(ctx, -cardW / 2, -cardH / 2, cardW, cardH, {
+    if (isHi) glowBlob(ctx, cx, cy, 260, PALETTE.gold, 0.24);
+    card(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, {
       r: 20,
+      alpha: np,
       glow: isHi ? rgba(PALETTE.gold, 0.35) : undefined,
     });
+    // the layer number chip — the cascade's step count
+    ctx.save();
+    ctx.globalAlpha = np;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.16);
+    roundRect(ctx, cx - cardW / 2 + 14, cy - cardH / 2 + 14, 52, 30, 8);
+    ctx.fill();
+    setFont(ctx, 19, 700, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.gold;
+    ctx.fillText('0' + (i + 1), cx - cardW / 2 + 40, cy - cardH / 2 + 35);
     // the glyph
     const glyph = NODE_GLYPH[label];
-    if (glyph) glyph(ctx, 0, -18, 52, isHi ? PALETTE.goldDisplay : PALETTE.inkSoft);
+    if (glyph) glyph(ctx, cx, cy - 30, 52, isHi ? PALETTE.goldDisplay : PALETTE.inkSoft);
     setFont(ctx, 28, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = roomInk().ink;
-    ctx.fillText(label.toUpperCase(), 0, 76);
+    ctx.fillText(label.toUpperCase(), cx, cy + 58);
+    if (mode === 'final') {
+      setFont(ctx, 20, 600, FONT_UI);
+      wrapText(ctx, notes[i] ?? '', cardW - 44, 20, 600).slice(0, 2).forEach((ln, li) => {
+        ctx.fillStyle = highlight === i || highlight < 0 ? PALETTE.goldInk : PALETTE.inkFaint;
+        ctx.fillText(ln, cx, cy + 90 + li * 26);
+      });
+    }
     ctx.restore();
   });
-
-  // the layer notes on the final/conclusion beats
-  if (mode === 'final') {
-    const notes = [
-      'stress can enter here',
-      'documents decide who is protected',
-      'structure gates the exit',
-      'liquidity is not the yield',
-    ];
-    const hi = highlight >= 0 ? highlight : -1;
-    nodes.forEach((_, i) => {
-      const np = window4(t, 400 + i * 160, 560 + i * 160, 1e9, 1e9);
-      if (np <= 0) return;
-      ctx.save();
-      ctx.globalAlpha = np * (highlight < 0 || highlight === i ? 1 : 0.35);
-      setFont(ctx, 26, 600, FONT_UI);
-      ctx.textAlign = 'center';
-      ctx.fillStyle = highlight === i ? PALETTE.goldInk : PALETTE.inkFaint;
-      ctx.fillText(notes[i], x0 + i * gap, nodeY + cardH / 2 + 56);
-      ctx.restore();
-    });
-    void hi;
-  }
 }
 
 // ── STAT CARDS — the duo/trio reveal ─────────────────────────────────────────
@@ -676,19 +693,55 @@ export function statCardsScene(g: SceneCtx): void {
   const kicker = String(s.kicker ?? '');
   const caption = String(s.caption ?? '');
   const n = cards.length;
+  // MARKET VISUAL REVIEW B2 (OFF THE FLOATING ROW): the cards hovered in
+  // the void at one uniform height — the exact template read. They now
+  // STAND on a shared base rail, bottom-aligned, with the LEAD card
+  // taller (editorial asymmetry: the first number owns the frame) and a
+  // one-light shadow under each card. The trio reads as monuments on a
+  // plinth, not stickers on glass.
   const cw = Math.min(520, (W - 380) / Math.max(1, n) - 60);
-  const ch = 340;
+  const railY = H * 0.60;
   const x0 = W / 2 - ((n - 1) * (cw + 70)) / 2;
-  const y0 = H * 0.47;
 
   if (kicker) headline(g, kicker, 110, 190, 1400);
+
+  // the base rail — the plinth the cards stand on
+  {
+    const rp = clamp01((t - 150) / 600);
+    if (rp > 0) {
+      ctx.save();
+      ctx.globalAlpha = rp * 0.9;
+      const rx0 = x0 - 46, rx1 = x0 + n * (cw + 70) - 70 + 46;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.42);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(rx0, railY + 6);
+      ctx.lineTo(rx0 + (rx1 - rx0) * easeOutCubic(rp), railY + 6);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
 
   cards.forEach((c, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 260, 0), 560), 180, 20);
     if (e <= 0.01) return;
+    const ch = i === 0 ? 380 : 312; // the lead card owns the frame
+    const x = x0 + i * (cw + 70);
+    const y = railY - ch + (1 - e) * 40;
+    // the one-light shadow under the standing card
+    const sp = clamp01(e);
+    if (sp > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.35 * sp;
+      ctx.fillStyle = PALETTE.shadow;
+      ctx.beginPath();
+      ctx.ellipse(x + cw / 2, railY + 4, (cw / 2) * sp, 13 * sp, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
     statCard(ctx, {
-      x: x0 + i * (cw + 70),
-      y: y0 - ch / 2 + (1 - e) * 40,
+      x,
+      y,
       w: cw,
       h: ch,
       big: c.big,
@@ -708,7 +761,7 @@ export function statCardsScene(g: SceneCtx): void {
       ctx.textAlign = 'center';
       setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText(caption, W / 2, y0 + ch / 2 + 84);
+      ctx.fillText(caption, W / 2, railY + 84);
       ctx.restore();
     }
   }
@@ -775,25 +828,78 @@ export function chipsRowScene(g: SceneCtx): void {
     }
     ctx.restore();
   });
+  // MARKET VISUAL REVIEW B2 — THE TAPE: the chips now sit ON a drawn
+  // ticker rail (baseline + ticks + the rail's end tab), not on a bare
+  // void band — the universe reads as a quoted tape, and the frame's mid
+  // band stops matching chainFlow's floating card row.
+  {
+    const railY = y + 58;
+    const rp = clamp01((t - 300) / 700);
+    if (rp > 0) {
+      ctx.save();
+      ctx.globalAlpha = rp * 0.8;
+      const railX1 = Math.min(x + 8, W - 110);
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.4);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(110, railY);
+      ctx.lineTo(110 + (railX1 - 110) * easeOutCubic(rp), railY);
+      ctx.stroke();
+      // the ticks — the tape's graduation marks
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.28);
+      const ticks = Math.floor((railX1 - 110) / 96);
+      for (let i = 0; i <= ticks; i++) {
+        const tx = 110 + i * 96;
+        if (tx > railX1) break;
+        ctx.beginPath();
+        ctx.moveTo(tx, railY + 2);
+        ctx.lineTo(tx, railY + 14);
+        ctx.stroke();
+      }
+      // the end tab — the rail's own label
+      setFont(ctx, 20, 700, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText('THE UNIVERSE', 110, railY + 44);
+      ctx.restore();
+    }
+  }
 
-  // the focus plate — this video's lane
+  // the focus plate — this video's lane, restaged as a SIDE PANEL with
+  // the gold spine bar and the corner tab (B2: the plate stops reading as
+  // "another centered glass card")
   if (focus) {
     const fp = clamp01((t - 700) / 560);
     if (fp > 0) {
-      const fw = 980, fh = 190;
-      const fx = W / 2 - fw / 2, fy = H * 0.60;
+      // MARKET REVIEW B2: the plate lifts clear of the caption envelope
+      // (bottom 731 vs the two-row pill top ~742).
+      const fw = 980, fh = 172;
+      const fx = W / 2 - fw / 2, fy = H * 0.515;
       ctx.save();
       ctx.globalAlpha = fp;
+      ctx.translate((1 - easeOutCubic(fp)) * 90, 0);
       glowBlob(ctx, W / 2, fy + fh / 2, 420, PALETTE.gold, 0.20);
       card(ctx, fx, fy, fw, fh, { r: 22, glow: rgba(PALETTE.gold, 0.30) });
+      // the gold spine — the panel's binding edge
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, fx, fy, 7, fh, 3.5);
+      ctx.fill();
+      // the corner tab — the plate's job, named
+      ctx.fillStyle = rgba(PALETTE.gold, 0.9);
+      roundRect(ctx, fx + 28, fy - 16, 190, 34, 9);
+      ctx.fill();
+      setFont(ctx, 19, 700, FONT_UI);
+      ctx.fillStyle = '#141B2E';
+      ctx.textAlign = 'center';
+      ctx.fillText('THIS VIDEO', fx + 123, fy + 6);
       setFont(ctx, 58, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.textAlign = 'center';
-      ctx.fillText(focus, W / 2, fy + 84);
+      ctx.fillText(focus, W / 2, fy + 92);
       if (focusSub) {
         setFont(ctx, 28, 400, FONT_UI);
         ctx.fillStyle = PALETTE.inkSoft;
-        ctx.fillText(focusSub, W / 2, fy + 136);
+        ctx.fillText(focusSub, W / 2, fy + 140);
       }
       ctx.restore();
       declareOnScreenHeadline(focus);
@@ -2047,52 +2153,100 @@ export function returnColumnsScene(g: SceneCtx): void {
   const cols = (s.cols as Array<{ big: string; label: string; tag: string; tone: string }>) ?? [];
   headline(g, String(s.title ?? ''), 110, 190);
 
+  // MARKET VISUAL REVIEW B2 (NAME-TRUE COMPOSITION): the "columns" drew
+  // as the same floating card row as statCards. They now ARE columns —
+  // glass pillars RISING from a drawn baseline (plinth + ticks), values
+  // carried in the pillar heads, the caveat tags seated on the plinth.
+  // A colonnade, not a card row.
   const n = cols.length;
-  const cw = Math.min(500, (W - 300) / n - 50);
-  const ch = 430;
+  const pw = Math.min(300, (W - 320) / n - 70);
+  const ph = 330;
+  const baseY = H * 0.66;
+  const span = n * (pw + 90) - 90;
+  const bx0 = W / 2 - span / 2;
+  // the baseline + plinth ticks
+  {
+    const bp = clamp01((t - 200) / 600);
+    if (bp > 0) {
+      ctx.save();
+      ctx.globalAlpha = bp;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.5);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx0 - 50, baseY);
+      ctx.lineTo(bx0 - 50 + (span + 100) * easeOutCubic(bp), baseY);
+      ctx.stroke();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.3);
+      for (let i = 0; i <= n; i++) {
+        const tx = bx0 - 50 + i * (pw + 90);
+        ctx.beginPath();
+        ctx.moveTo(tx, baseY + 2);
+        ctx.lineTo(tx, baseY + 16);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
   cols.forEach((c, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 250 - i * 320, 0), 560), 180, 20);
     if (e <= 0.01) return;
-    const cx = W / 2 + (i - (n - 1) / 2) * (cw + 60);
+    const cx = bx0 + pw / 2 + i * (pw + 90);
+    const grow = easeOutCubic(clamp01(e));
+    const colH = ph * grow;
+    const topY = baseY - colH;
     ctx.save();
-    ctx.translate(cx, H * 0.52);
-    ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
-    if (i === 0) glowBlob(ctx, 0, 0, 300, PALETTE.gold, 0.16);
-    card(ctx, -cw / 2, -ch / 2, cw, ch, {
-      r: 22,
-      glow: i === 0 ? rgba(PALETTE.gold, 0.28) : undefined,
-    });
-    // the index badge
+    if (i === 0) glowBlob(ctx, cx, baseY - colH / 2, 300, PALETTE.gold, 0.16);
+    // the pillar — glass shaft with the one-light vertical gradient
+    const grad = ctx.createLinearGradient(0, topY, 0, baseY);
+    grad.addColorStop(0, mixHex(TONE(c.tone).main, '#FFFFFF', 0.12));
+    grad.addColorStop(1, TONE(c.tone).soft);
+    ctx.fillStyle = grad;
+    roundRect(ctx, cx - pw / 2, topY, pw, colH, 14);
+    ctx.fill();
+    ctx.strokeStyle = rgba(TONE(c.tone).main, 0.65);
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, cx - pw / 2, topY, pw, colH, 14);
+    ctx.stroke();
+    // the shaft's fluting — two hairlines the light catches
+    ctx.strokeStyle = rgba('#FFFFFF', 0.20);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx - pw / 2 + 16, topY + 12);
+    ctx.lineTo(cx - pw / 2 + 16, baseY - 12);
+    ctx.moveTo(cx + pw / 2 - 16, topY + 12);
+    ctx.lineTo(cx + pw / 2 - 16, baseY - 12);
+    ctx.stroke();
+    // the capital — the index badge at the pillar's head
     ctx.fillStyle = rgba(TONE(c.tone).main, 0.18);
     ctx.beginPath();
-    ctx.arc(0, -ch / 2 + 58, 26, 0, Math.PI * 2);
+    ctx.arc(cx, topY + 54, 26, 0, Math.PI * 2);
     ctx.fill();
     setFont(ctx, 26, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = TONE(c.tone).main;
-    ctx.fillText(String(i + 1), 0, -ch / 2 + 50);
-    // the big value
-    setFont(ctx, i === 2 ? 96 : 62, 700, FONT_DISPLAY);
-    ctx.fillStyle = TONE(c.tone).main;
+    ctx.fillText(String(i + 1), cx, topY + 46);
+    // the big value — carried in the pillar head
+    setFont(ctx, i === 2 ? 62 : 58, 700, FONT_DISPLAY);
     const bigLines = c.big.length > 10 ? c.big.split(' vs ') : [c.big];
-    bigLines.forEach((bl, bi) => {
-      ctx.fillText(bl, 0, -ch / 2 + 140 + bi * 66);
+    bigLines.slice(0, 2).forEach((bl, bi) => {
+      ctx.fillText(bl, cx, topY + 148 + bi * 62);
     });
-    // the label
-    setFont(ctx, 24, 400, FONT_UI);
+    // the label — inside the shaft, under the value
+    setFont(ctx, 23, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    wrapText(ctx, c.label, cw - 100, 24, 400).slice(0, 3).forEach((ln, li) => {
-      ctx.fillText(ln, 0, -ch / 2 + 268 + li * 32);
+    wrapText(ctx, c.label, pw - 56, 23, 400).slice(0, 3).forEach((ln, li) => {
+      ctx.fillText(ln, cx, topY + 236 + li * 30);
     });
-    // the caveat tag
+    // the caveat tag — seated on the plinth
     ctx.strokeStyle = rgba(TONE(c.tone).main, 0.65);
     ctx.lineWidth = 2.5;
     setFont(ctx, 22, 700, FONT_UI);
     const tagW = ctx.measureText(c.tag.toUpperCase()).width + 44;
-    roundRect(ctx, -tagW / 2, ch / 2 - 78, tagW, 44, 22);
+    roundRect(ctx, cx - tagW / 2, baseY + 34, tagW, 44, 22);
     ctx.stroke();
     ctx.fillStyle = TONE(c.tone).main;
-    ctx.fillText(c.tag.toUpperCase(), 0, ch / 2 - 48);
+    ctx.fillText(c.tag.toUpperCase(), cx, baseY + 64);
     ctx.restore();
   });
 }

@@ -767,6 +767,7 @@ export function drawFrame(
       sceneKey: (beat.beat.scene as { sceneKey?: string }).sceneKey ?? sceneType,
       sceneType,
       family: familyOf(sceneType),
+      chapterIdx: beat.chapter,
       t,
     });
   }
@@ -962,19 +963,14 @@ export function drawFrame(
       drawParticles(ctx, 1920, 1080, t, kind, beat.chapter * 13 + 7);
     }
   }
-  // 100-JUDGE PANEL / Phase 4 item 3 — THE COMPLEMENTARY CHAPTER ACCENT
-  // (report §6 Phase 4, p.18): each chapter's FIRST group carries the
-  // chapter's own accent object (gold K / coral gauge / teal racks) in the
-  // room's corner at background alpha — the room change lands as a
-  // narrative event alongside the deepened 15-20% washes. Background
-  // plane (never guard-registered), pure function of (t, camState, tone).
-  {
-    const firstBeatOfChapter = tl.beats.find((b) => b.chapter === beat.chapter);
-    if (firstBeatOfChapter && beat.beatIndex === firstBeatOfChapter.beatIndex
-        && !(beat.beat.scene as { opening?: boolean }).opening) {
-      chapterAccent(ctx, 1920, 1080, t, chapterTone);
-    }
-  }
+  // MARKET VISUAL REVIEW B4 (FURNITURE THAT READS AS ARTIFACTS): the
+  // chapter accent — the tilted framed glyph at the left wall — is
+  // RETIRED. The 100-judge panel read it as "a tilted dark chart icon
+  // floating top-left … render debris or a broken asset": an unexplained
+  // mark pulls the viewer out of the narration for the second it takes to
+  // ask "what is that?". The B3 set rotation (stage.ts) now carries the
+  // room identity instead — architecture that reads as architecture.
+  // (chapterAccent() itself stays in effects.ts for the studio toolkit.)
   // B19 (Visual Quality Audit — THE TEXTURE STACK NEVER COMMITS): the
   // foreground bokeh pass is CUT. The near lens plane was the audit's
   // named defect twice ("soap bubbles over data" — the panel verdict the

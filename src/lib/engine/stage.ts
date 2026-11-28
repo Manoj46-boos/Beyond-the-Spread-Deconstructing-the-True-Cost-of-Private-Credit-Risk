@@ -15,7 +15,7 @@
  * Scrub-safe: pure functions of (W, H) and a family-seeded hash.
  */
 
-import { rgba, PALETTE, mixHex } from './theme';
+import { rgba, PALETTE, mixHex, roundRect } from './theme';
 import { hash01 } from './easing';
 import { frameContext, type FrameFamily } from './composition';
 
@@ -87,29 +87,135 @@ export function drawStageWorld(
     ctx.stroke();
   }
 
-  // ── 2. THE ARCHITECTURE BAND ── lit glass mullions in the upper field
+  // ── 2. THE ARCHITECTURE BAND ── MARKET REVIEW B3 (THE SET ROTATION):
+  // one stage read 27 minutes as "a slide deck with a mascot" — the same
+  // four mullion bands at 0:53, 15:45 and 25:00. The tower's wall now
+  // ROTATES through four sets keyed by the chapter index — the boardroom's
+  // glass mullions, the trading floor's pane grid, the vault door, and the
+  // night-city skyline — so "we moved" lands without moving the camera.
+  // Value discipline holds: every variant stays STRUCTURE (alpha ≤ 0.2),
+  // drawn inside the architecture band, a pure function of chapterIdx —
+  // scrub-safe by construction.
   const bandTop = H * 0.10;
   const bandBottom = horizonY - H * 0.03;
-  for (let i = 0; i < st.mullions; i++) {
-    const u = hash01(i * 13.7 + 3);
-    const wBand = W * (0.05 + hash01(i * 5.1 + 29) * 0.035);
-    const x = W * (0.10 + u * 0.80) - wBand / 2;
-    const a = st.mullionAlpha * (0.75 + hash01(i * 3.3) * 0.5);
-    const breathe = Math.sin(t / 7000 + i * 2.1) * 0.02;
-    g = ctx.createLinearGradient(0, bandTop, 0, bandBottom);
-    g.addColorStop(0, rgba(ink, 0));
-    g.addColorStop(0.35, rgba(ink, Math.max(0, a + breathe)));
-    g.addColorStop(0.85, rgba(ink, a * 0.5));
-    g.addColorStop(1, rgba(ink, 0));
-    ctx.fillStyle = g;
-    ctx.fillRect(x, bandTop, wBand, bandBottom - bandTop);
-    // the mullion's lit edge — one hairline the key light catches
-    ctx.strokeStyle = rgba(warm, Math.max(0, a * 0.5));
-    ctx.lineWidth = 2;
+  const setVariant = (frameContext().chapterIdx ?? 0) % 4;
+  if (setVariant === 1) {
+    // THE TRADING FLOOR — a pane-grid wall: 3 × 6 window panes, one lit
+    const cols = 6, rows = 3;
+    const gx0 = W * 0.13, gx1 = W * 0.87;
+    const gy0 = H * 0.15, gy1 = H * 0.50;
+    const pw = (gx1 - gx0) / cols, ph = (gy1 - gy0) / rows;
+    const litPane = 2 * cols + 4; // hash-stable: the lit pane on row 2, col 4
+    for (let r = 0; r < rows; r++) {
+      for (let c = 0; c < cols; c++) {
+        const px = gx0 + c * pw, py = gy0 + r * ph;
+        const u = hash01(r * 17.3 + c * 7.7 + 5);
+        const a = 0.055 + u * 0.05;
+        ctx.fillStyle = c * rows + r === litPane
+          ? rgba(warm, 0.16)
+          : rgba(ink, a);
+        roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
+        ctx.fill();
+        ctx.strokeStyle = rgba(ink, 0.10);
+        ctx.lineWidth = 2;
+        roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
+        ctx.stroke();
+      }
+    }
+  } else if (setVariant === 2) {
+    // THE VAULT — the door arc on the right wall + two mullions left
+    for (let i = 0; i < 2; i++) {
+      const u = hash01(i * 13.7 + 3);
+      const wBand = W * (0.05 + hash01(i * 5.1 + 29) * 0.035);
+      const x = W * (0.10 + u * 0.28) - wBand / 2;
+      const a = st.mullionAlpha * (0.75 + hash01(i * 3.3) * 0.5);
+      g = ctx.createLinearGradient(0, bandTop, 0, bandBottom);
+      g.addColorStop(0, rgba(ink, 0));
+      g.addColorStop(0.35, rgba(ink, a));
+      g.addColorStop(0.85, rgba(ink, a * 0.5));
+      g.addColorStop(1, rgba(ink, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x, bandTop, wBand, bandBottom - bandTop);
+    }
+    const dcx = W * 0.845, dR = W * 0.115;
+    ctx.strokeStyle = rgba(warm, 0.16);
+    ctx.lineWidth = 7;
     ctx.beginPath();
-    ctx.moveTo(x, bandTop + H * 0.02);
-    ctx.lineTo(x, bandBottom - H * 0.04);
+    ctx.arc(dcx, horizonY, dR, Math.PI * 1.02, Math.PI * 1.98);
     ctx.stroke();
+    ctx.strokeStyle = rgba(warm, 0.10);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(dcx, horizonY, dR * 0.86, Math.PI * 1.02, Math.PI * 1.98);
+    ctx.stroke();
+    // the dial — the vault's wheel, spokes + hub
+    const dcy = horizonY - dR * 0.52;
+    ctx.strokeStyle = rgba(warm, 0.14);
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.arc(dcx, dcy, dR * 0.26, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 3;
+    for (let s = 0; s < 4; s++) {
+      const ang = (s / 4) * Math.PI * 2 + 0.4;
+      ctx.beginPath();
+      ctx.moveTo(dcx + Math.cos(ang) * dR * 0.06, dcy + Math.sin(ang) * dR * 0.06);
+      ctx.lineTo(dcx + Math.cos(ang) * dR * 0.26, dcy + Math.sin(ang) * dR * 0.26);
+      ctx.stroke();
+    }
+    ctx.fillStyle = rgba(warm, 0.18);
+    ctx.beginPath();
+    ctx.arc(dcx, dcy, dR * 0.06, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (setVariant === 3) {
+    // NIGHT CITY — the skyline stands on the horizon, windows lit
+    const nB = 8;
+    for (let b = 0; b < nB; b++) {
+      const u = hash01(b * 11.3 + 41);
+      const bw = W * (0.055 + hash01(b * 5.9 + 13) * 0.045);
+      const bh = H * (0.16 + u * 0.22);
+      const bx = W * (0.06 + (b / (nB - 1)) * 0.84) - bw / 2;
+      ctx.fillStyle = rgba(ink, 0.10 + hash01(b * 3.1) * 0.05);
+      ctx.fillRect(bx, horizonY - bh, bw, bh + H * 0.01);
+      // the lit windows — two per building, the city awake
+      ctx.fillStyle = rgba(warm, 0.13);
+      for (let wd = 0; wd < 2; wd++) {
+        const wu = hash01(b * 23.7 + wd * 9.1);
+        const wx = bx + bw * (0.18 + wu * 0.55);
+        const wy = horizonY - bh + bh * (0.2 + hash01(b * 7.7 + wd) * 0.55);
+        ctx.fillRect(wx, wy, 6, 9);
+      }
+    }
+    // the dusk crest — the horizon catch warms toward coral
+    g = ctx.createLinearGradient(0, horizonY - H * 0.016, 0, horizonY + H * 0.004);
+    g.addColorStop(0, rgba(PALETTE.gold, 0));
+    g.addColorStop(0.6, rgba('#E8996A', 0.14));
+    g.addColorStop(1, rgba(PALETTE.gold, 0));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, horizonY - H * 0.016, W, H * 0.02);
+  } else {
+    // THE BOARDROOM — the shipped mullion field (chapter set 0)
+    for (let i = 0; i < st.mullions; i++) {
+      const u = hash01(i * 13.7 + 3);
+      const wBand = W * (0.05 + hash01(i * 5.1 + 29) * 0.035);
+      const x = W * (0.10 + u * 0.80) - wBand / 2;
+      const a = st.mullionAlpha * (0.75 + hash01(i * 3.3) * 0.5);
+      const breathe = Math.sin(t / 7000 + i * 2.1) * 0.02;
+      g = ctx.createLinearGradient(0, bandTop, 0, bandBottom);
+      g.addColorStop(0, rgba(ink, 0));
+      g.addColorStop(0.35, rgba(ink, Math.max(0, a + breathe)));
+      g.addColorStop(0.85, rgba(ink, a * 0.5));
+      g.addColorStop(1, rgba(ink, 0));
+      ctx.fillStyle = g;
+      ctx.fillRect(x, bandTop, wBand, bandBottom - bandTop);
+      // the mullion's lit edge — one hairline the key light catches
+      ctx.strokeStyle = rgba(warm, Math.max(0, a * 0.5));
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(x, bandTop + H * 0.02);
+      ctx.lineTo(x, bandBottom - H * 0.04);
+      ctx.stroke();
+    }
   }
 
   // ── 3. THE DESK EDGE ── the frame's foot

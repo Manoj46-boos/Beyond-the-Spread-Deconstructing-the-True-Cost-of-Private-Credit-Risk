@@ -2291,6 +2291,24 @@ export function drawStickmanV2(
       ctx.moveTo(knotX, knotY + 5);
       ctx.quadraticCurveTo((knotX + tipX) / 2, (knotY + tipY) / 2, tipX, tipY - 2);
       ctx.stroke();
+      // MARKET VISUAL REVIEW B1 — THE POCKET SQUARE: the third brand
+      // anchor (gold band + wire glasses + square). A peaked gold square
+      // in the jacket's FAR breast pocket (the near side is where the
+      // hanging arm hides it) — one more nameable accent on the
+      // silhouette at feed scale.
+      {
+        const psX = rX(0.28, wW * 0.06), psY = rY(0.70, 0);
+        ctx.fillStyle = FIG.tie;
+        ctx.beginPath();
+        ctx.moveTo(psX - 7.5, psY + 5);
+        ctx.lineTo(psX, psY - 6.5);
+        ctx.lineTo(psX + 7.5, psY + 5);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = FIG.tieDeep;
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+      }
     }
     // shoulder caps — small rounded delts at the shoulder line (ivory suit:
     // the deltoid sits on the jacket's shoulder). U9: the caps ride the
@@ -3233,6 +3251,47 @@ export function drawStickmanV2(
     ctx.quadraticCurveTo(6, -40, 24, -30);
     ctx.stroke();
     ctx.restore();
+  }
+  // MARKET VISUAL REVIEW B1 — THE SIGNATURE SILHOUETTE: "round glasses +
+  // a tie is what every template ships." The host now wears the CITY
+  // BOWLER — the private-credit banker's own hat: a hard felt crown, the
+  // gold spread-band, the stiff curled brim. Hat + band + wire glasses =
+  // the three-second nameable silhouette (the Becker test: identify the
+  // character from the outline alone). Head-local units — the hat rides
+  // the yaw/nod/boil transform stack. Host-only: the prof keeps his
+  // beard, the worker his flat cap — the cast stays silhouette-separated.
+  if (!worker && !prof) {
+    // the crown — hard felt riding the skull's upper arc
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
+    ctx.clip();
+    ctx.fillStyle = FIG.hair;
+    ctx.beginPath();
+    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // the crown's sheen — the key light's arc on the upper right
+    ctx.strokeStyle = rgba('#FFFFFF', 0.20);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(0, -33, 26, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
+    ctx.stroke();
+    // the gold band — the spread ribbon at the dome's foot
+    ctx.fillStyle = FIG.tie;
+    ctx.fillRect(-23, -30, 46, 6);
+    ctx.fillStyle = rgba('#FFFFFF', 0.18);
+    ctx.fillRect(-23, -30, 46, 2);
+    ctx.restore();
+    // the brim — the stiff curled rim, just past the skull's width
+    ctx.fillStyle = FIG.hair;
+    ctx.beginPath();
+    ctx.ellipse(0, -20, 33, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#FFFFFF', 0.16);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.ellipse(0, -20, 33, 6, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
   // Phase 1): "the worker gets a cap." A flat cap on the crown: the dome

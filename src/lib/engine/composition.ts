@@ -95,11 +95,13 @@ export interface FrameContext {
   sceneKey: string;
   sceneType: string;
   family: FrameFamily;
+  /** MARKET REVIEW B3: the chapter index drives the stage set rotation. */
+  chapterIdx?: number;
   t: number;
 }
 
 let FRAME_CTX: FrameContext = {
-  W: 1920, H: 1080, sceneKey: '?', sceneType: '?', family: 'data', t: 0,
+  W: 1920, H: 1080, sceneKey: '?', sceneType: '?', family: 'data', chapterIdx: 0, t: 0,
 };
 
 export function setFrameContext(ctx: FrameContext): void {
