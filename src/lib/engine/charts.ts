@@ -1786,16 +1786,21 @@ export function sceneTitle(
   // DATA LAB, the film's dark ink on the STUDIO.
     ctx.fillStyle = roomInk().ink;
   ctx.textAlign = 'left';
-  registerRect(`sceneTitle:${text.slice(0, 16)}`, x, y - 50, Math.min(ctx.measureText(text).width, maxW), 76);
+  // U6: the title registers only once ≥60% visible — during the fade-in
+  // through a chapter dive it would graze the fixed top furniture
+  const titleReg = (typeof p === 'number' ? p : 1) > 0.6;
+  // U6: the box hugs the glyphs (cap top ~y-44, underline y+23) — the
+  // padded box camera-lifted into the watermark band on wide shots
+  if (titleReg) registerRect(`sceneTitle:${text.slice(0, 16)}`, x, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
   // v10 (PANEL-11): the title is reading text — the dotGrid badge plating it
   // was a shipped defect the rect-only guard could not see.
-  registerText(`sceneTitle:${text.slice(0, 16)}`, x, y - 50, Math.min(ctx.measureText(text).width, maxW), 76);
+  if (titleReg) registerText(`sceneTitle:${text.slice(0, 16)}`, x, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
   // B7 (market review — THE SERIF TITLE NEVER RENDERED): the 54px Fraunces
   // setFace above was immediately overridden by this fitText pass with
   // FONT_UI — every scene title shipped Inter, the design system's serif
   // promise died in the fit pass. The fit now carries the DISPLAY face:
   // the title the design system promises is the title that renders.
-  fitText(ctx, text, x, y, maxW, 54, 700, FONT_DISPLAY, roomInk().ink);
+  fitText(ctx, text, x, y, maxW, 54, 700, FONT_DISPLAY, roomInk().ink, titleReg);
   const tw = Math.min(ctx.measureText(text).width, maxW);
   // P2-3 (100-judge audit, Table 4 — "the underline = the film's tic"):
   // the same full-width gold underline under EVERY scene title was flagged

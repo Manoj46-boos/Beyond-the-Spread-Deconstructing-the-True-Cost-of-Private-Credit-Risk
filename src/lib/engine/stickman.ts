@@ -438,7 +438,11 @@ export class Stickman {
         // PHASE 2 VISUAL AUDIT (Fix 3 — OVERSHOOT IN THE 20-25% HERO BAND):
         // damping 11 → 10.5 (ζ = 0.4287 → 22.5% overshoot, the middle of
         // the report's band); stiffness 150 (settle unchanged).
-        const fUp = Math.max(0, springTo(0, 1, sT, 150, 10.5) - anti);
+        // MARKET VISUAL REVIEW U3 (THE 220MS BLEND FLOOR): the sentence
+        // spring crossed 50% of the blend in ~100ms — fast poses read as
+        // snaps in a 12fps burst. The spring softens (150→100, damping
+        // 10.5→9) so the arm's transit spans ~300ms: arcs, never jumps.
+        const fUp = Math.max(0, springTo(0, 1, sT, 100, 9) - anti);
         // AUDIT-ROUND-2 (fix 14): elbow cascade 70 → 90ms behind the
         // shoulder — a wave that visibly travels DOWN the limb at phone
         // scale (70ms downsampled to a snap at 320px).
@@ -661,7 +665,7 @@ export class Stickman {
       const target = POSES[pool[idxOf(opts.sentenceId)]] ?? POSES.idle;
       const prevT = POSES[pool[idxOf(opts.prevSentenceId ?? opts.sentenceId)]] ?? POSES.idle;
       const stT = opts.sentenceT ?? 1e9;
-      pose = blendPose(prevT, target, clamp01(springTo(0, 1, Math.max(0, stT), 150, 12)));
+      pose = blendPose(prevT, target, clamp01(springTo(0, 1, Math.max(0, stT), 100, 10)));
     } else {
       pose = POSES[gesture] ?? POSES.idle;
     }
@@ -858,7 +862,10 @@ export class Stickman {
       ...base(),
       rootY,
       lean: sL.lean,
-      headTilt: sL.chin,
+      // MARKET VISUAL REVIEW U4 (THE HEAD ARRIVES LATE): a 2° tilt
+      // against the stride, phase-delayed 0.12 cycles — classic weight,
+      // the head lags the bob and the eye reads momentum.
+      headTilt: sL.chin - Math.sin((ph - 0.12) * Math.PI * 2) * 2 * S,
       lLU, lLL, rLU, rLL,
       lAU: lAUw,
       // C1: the folds are computed above (the bidirectional pump)

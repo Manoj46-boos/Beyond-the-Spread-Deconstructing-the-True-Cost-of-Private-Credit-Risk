@@ -16,7 +16,7 @@ import {
   clamp01, easeOutCubic, easeInOutSine, easeOutBack, springTo, hash01, hashStr, stagger,
   window4, landPulse, fmtCountUp,
 } from './easing';
-import { Stickman, walkIn, accentPulse, nodPulse } from './stickman';
+import { Stickman, walkIn, accentPulse, nodPulse, blendPose } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
@@ -64,6 +64,31 @@ function noteChip(g: SceneCtx, text: string, y = 972, tone: string | null = null
 /** Count-up easing for numeric reveals. */
 function countUp(target: number, p: number, decimals = 0, prefix = '', suffix = ''): string {
   return fmtCountUp(target, clamp01(p / 0.5), { decimals, prefix, suffix });
+}
+
+// MARKET VISUAL REVIEW U7 (THE HERO SWEEP): the film's hero masses (the
+// letter, the chart board) carry a slow gold sheen that sweeps them every
+// ~5.2s — the eye always has a landing spot on the frame's most valuable
+// object, the "at least one continuous animation alive" motion floor.
+function sheenSweep(
+  ctx: CanvasRenderingContext2D,
+  x: number, y: number, w: number, h: number, t: number, period = 5200,
+): void {
+  const p = (t % period) / period;
+  if (p > 0.25) return; // the sweep runs in the first quarter of its period
+  const u = p / 0.25;
+  const sx = x - w * 0.5 + w * 2.0 * u;
+  const g = ctx.createLinearGradient(sx - 70, y, sx + 70, y + h);
+  g.addColorStop(0, 'rgba(233, 196, 106, 0)');
+  g.addColorStop(0.5, 'rgba(233, 196, 106, 0.11)');
+  g.addColorStop(1, 'rgba(233, 196, 106, 0)');
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, x, y, w, h, 14);
+  ctx.clip();
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h);
+  ctx.restore();
 }
 
 // ── THE HOST — the marble banker on his stage ────────────────────────────────
@@ -202,29 +227,53 @@ export function hostScene(g: SceneCtx): void {
     const vals = [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88]; // rise, GATE dip, recover
     const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
     const pyTop = consoleY + 58, pyBase = baseY - 8;
+    // MARKET VISUAL REVIEW U7 (THE HAND-DRAWN CHART): the sparkline no
+    // longer prints whole — it DRAWS ON over 900ms, a gold pen tip riding
+    // the reveal edge: the host visibly sketches his own gate-dip curve
+    // (the report's hand-annotated-chart beat, from the existing draw
+    // path). After the draw completes the endpoint dot holds the edge.
+    // the draw-on clock starts as the board lands (WALK_MS=1000 entrance
+    // + the 620ms board fade): the pen sketches while the board is still
+    // materialising — visible from the first frame the object exists.
+    const drawP = clamp01((t - 1200) / 900);
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 4.5;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     ctx.beginPath();
-    let epX = 0, epY = 0;
+    let epX = px0, epY = pyBase - (pyBase - pyTop) * vals[0];
+    const segF = drawP * (vals.length - 1);
+    const segI = Math.min(vals.length - 2, Math.floor(segF));
+    const segU = segF - segI;
     vals.forEach((v, i) => {
       const px = px0 + ((px1 - px0) * i) / (vals.length - 1);
       const py = pyBase - (pyBase - pyTop) * v; // MARKET REVIEW A1: v=high draws HIGH (the rise), the dip at the gate
-      if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      if (i === 0) ctx.moveTo(px, py);
+      else if (i <= segI) ctx.lineTo(px, py);
       epX = px; epY = py;
     });
+    if (drawP > 0 && segI < vals.length - 1) {
+      const vA = vals[segI], vB = vals[segI + 1];
+      const pxA = px0 + ((px1 - px0) * segI) / (vals.length - 1);
+      const pxB = px0 + ((px1 - px0) * (segI + 1)) / (vals.length - 1);
+      epX = pxA + (pxB - pxA) * segU;
+      epY = pyBase - (pyBase - pyTop) * (vA + (vB - vA) * segU);
+      ctx.lineTo(epX, epY);
+    }
     ctx.stroke();
-    // the endpoint dot — the chart's live edge
-    ctx.fillStyle = PALETTE.gold;
-    ctx.beginPath();
-    ctx.arc(epX, epY, 6, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = '#FFFFFF';
-    ctx.beginPath();
-    ctx.arc(epX, epY, 2.6, 0, Math.PI * 2);
-    ctx.fill();
+    // the pen tip — the chart's live, drawing edge
+    if (drawP > 0) {
+      ctx.fillStyle = PALETTE.gold;
+      ctx.beginPath();
+      ctx.arc(epX, epY, 6.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.beginPath();
+      ctx.arc(epX, epY, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.restore();
+    sheenSweep(ctx, consoleX + pax, consoleY + pay, consoleW, consoleH, t + 2200);
     registerRect('host-object', consoleX + pax, consoleY + pay, consoleW, consoleH, 'content');
   }
   drawStickmanV2(ctx, x, groundY, rig, t, {
@@ -341,15 +390,82 @@ export function letterRevealScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
   const mode = (s.mode as string) ?? 'gate';
 
+  // MARKET VISUAL REVIEW U8 (REBUILD THE FIRST 30 SECONDS AROUND THE FACE):
+  // the film opened on a static letter — "the character's face is the only
+  // element that can carry an emotional hook, and it is currently hidden
+  // behind a static letter for the film's first impression". The gate beat
+  // now OPENS on the reaction close-up: the host's face at 2.6 scale, the
+  // shock key (sclera eyes, full recoil) gasping at the letter's two
+  // numbers, easing into the think key at ~800ms — a face with emotion
+  // inside the first two seconds. At 1500ms the face releases and the
+  // letter CRASHES in underneath it; the host's hand then physically
+  // LIFTS the card's corner at 2050ms (the reveal is touched, not shown).
+  // The distribution beat (second letter) keeps the fast pop — the face
+  // has already registered.
+  if (mode === 'gate') {
+    const faceA = t < 1450 ? 1 : clamp01(1 - (t - 1450) / 300);
+    if (faceA > 0.02) {
+      const gasp = Stickman.poseAt(Math.max(0, t), { gesture: 'shock', speaking: false, seed: 21 });
+      const think = Stickman.poseAt(Math.max(0, t), { gesture: 'think', speaking: false, seed: 21 });
+      const k = clamp01(springTo(0, 1, Math.max(0, t - 620), 150, 10.5));
+      const facePose = blendPose(gasp, think, k);
+      ctx.save();
+      ctx.globalAlpha = faceA;
+      // a TRUE face close-up: the head owns the upper-center band
+      // (ground off-frame; head center ~0.37H), and the letter then
+      // materializes AT the face's spot — a match-cut
+      drawStickmanV2(ctx, W * 0.30, H * 1.185, 4.4, t, {
+        pose: facePose,
+        alpha: faceA,
+        look: -0.45,
+        scarf: true,
+        // U8: the close-up is a CAMERA MOVE, not a scene subject — its
+        // off-frame ground would register phantom full-body bands into
+        // the frame. No hostBody/subject registration; the underlying
+        // scene's content stays the guard's map.
+        hostBody: false,
+        parallax: false,
+        subject: false,
+      }, 21);
+      ctx.restore();
+    }
+  }
+
   // the letter — a paper card on the dark desk
-  const lw = 600, lh = 600;
-  const lx = W * 0.30 - lw / 2, ly = H * 0.455 - lh / 2;
-  const pop = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
+  const lw = 600, lh = 510;
+  // U6/U8: the letter bottoms at ~730 — clear of the 742 two-row pill
+  // top — and the card REGISTERS so the guard owns it (it drew un-
+  // registered before: the pill could plate its bottom edge unseen).
+  const lx = W * 0.30 - lw / 2, ly = H * 0.44 - lh / 2;
+  // U8: the gate-mode letter crashes AFTER the face registers (1500ms);
+  // distribution keeps the fast 120ms pop.
+  const popAt = mode === 'gate' ? 1500 : 120;
+  const pop = springTo(0, 1, Math.min(Math.max(t - popAt, 0), 620), mode === 'gate' ? 190 : 170, 21);
+  // U8 + U7 (THE LETTERS STACK INTO THE GATE): at 2050ms the host's hand
+  // enters from the desk edge, grips the card's bottom-right corner and
+  // physically LIFTS it -1.3° (spring overshoot, held) — the reveal is
+  // handled like an exhibit, not projected.
+  const liftK = mode === 'gate'
+    ? springTo(0, 1, Math.min(Math.max(t - 2050, 0), 560), 150, 13)
+    : 0;
+  // registered only while the card is actually drawn — the guard must
+  // not pair an invisible card against the opening close-up's head bands
+  if (pop > 0.01) registerRect('letter-card', lx, ly, lw, lh, 'content');
+  // U8: the gate-mode card is INVISIBLE until its crash (1500ms) — the
+  // pop used to scale an always-drawn card, which kept the letter printed
+  // over the opening face. Distribution keeps the fast fade.
+  const cardA = mode === 'gate' ? clamp01((t - popAt) / 240) : 1;
+  if (cardA > 0.01) {
+  ctx.save();
+  ctx.translate(lx + lw - 46, ly + lh + 6);
+  ctx.rotate(-0.022 * liftK);
+  ctx.translate(-(lx + lw - 46), -(ly + lh + 6));
   ctx.save();
   ctx.translate(W * 0.30, H * 0.485);
   ctx.scale(0.9 + 0.1 * pop, 0.9 + 0.1 * pop);
   ctx.rotate(-0.012);
   ctx.translate(-W * 0.30, -H * 0.485);
+  if (cardA < 1) ctx.globalAlpha = cardA;
   // paper — warm ivory, one-light shadow
   ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
   roundRect(ctx, lx - 8, ly + 14, lw, lh, 14);
@@ -364,6 +480,7 @@ export function letterRevealScene(g: SceneCtx): void {
   ctx.lineWidth = 2;
   roundRect(ctx, lx, ly, lw, lh, 14);
   ctx.stroke();
+  sheenSweep(ctx, lx, ly, lw, lh, t + 2600);
   // the letterhead
   setFont(ctx, 30, 700, FONT_UI);
   ctx.fillStyle = '#3A3D33';
@@ -385,8 +502,36 @@ export function letterRevealScene(g: SceneCtx): void {
       : [['June 2026', ''], ['~10% of shares', 'redemption requests received'], ['5.0% repurchase', 'the fund agreed to return']];
   let ry = ly + 208;
   rows.forEach(([big, sub], i) => {
-    const rowP = stagger(t, i, 320, 560, 260);
-    ctx.globalAlpha = rowP;
+    // U7 (THE LETTERS STACK INTO THE GATE): each disclosure row is a
+    // paper STRIP that drops onto the pile with a landing spring — the
+    // earlier rows compress 4px under each later landing, so the letter
+    // visibly BUILDS instead of fading in. Rows ride the gate-mode clock
+    // (1750ms, after the letter crash); distribution keeps the stagger.
+    const rowP = mode === 'gate'
+      ? springTo(0, 1, Math.min(Math.max(t - 1750 - i * 260, 0), 640), 170, 15)
+      : stagger(t, i, 320, 560, 260);
+    const pileSink = mode === 'gate' ? (rows.length - 1 - i) * 0 : 0;
+    const dropY = (1 - rowP) * -64;
+    const landed = mode === 'gate'
+      ? rows.slice(i + 1).reduce((acc, _r, j) => acc + springTo(0, 1, Math.min(Math.max(t - 1750 - (i + 1 + j) * 260, 0), 400), 170, 15), 0)
+      : 0;
+    ctx.globalAlpha = clamp01(rowP * 1.4);
+    ctx.save();
+    ctx.translate(0, dropY + landed * 4 - pileSink);
+    // the strip — a warm paper bar behind the row
+    if (mode === 'gate') {
+      ctx.fillStyle = 'rgba(255, 255, 251, 0.94)';
+      roundRect(ctx, lx + 28, ry - 40, lw - 76, sub ? 84 : 58, 10);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(185, 174, 142, 0.75)';
+      ctx.lineWidth = 1.5;
+      roundRect(ctx, lx + 28, ry - 40, lw - 76, sub ? 84 : 58, 10);
+      ctx.stroke();
+      // the gold tab — the strip's filing edge, the stack reads at a glance
+      ctx.fillStyle = rgba(PALETTE.gold, 0.9);
+      roundRect(ctx, lx + 28, ry - 40, 7, sub ? 84 : 58, 3);
+      ctx.fill();
+    }
     setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.fillStyle = i === rows.length - 1 ? '#8F6E12' : '#23251E';
     ctx.fillText(big, lx + 48, ry);
@@ -395,9 +540,41 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.fillStyle = '#6E6E5E';
       ctx.fillText(sub, lx + 48, ry + 30);
     }
+    ctx.restore();
     ry += sub ? 104 : 66;
   });
   ctx.restore();
+  }
+  // U8 — the lifting hand: a drawn forearm enters from the bottom edge,
+  // the mitten gripping the card's bottom-right corner (drawn AFTER the
+  // card so the thumb wraps the edge; visible only while it holds).
+  if (mode === 'gate' && liftK > 0.03) {
+    const gx = lx + lw - 46, gy = ly + lh + 6;
+    ctx.save();
+    ctx.globalAlpha = Math.min(1, liftK * 1.5);
+    const stroke = '#2E3854'; // the deep-navy ink edge (U2 contour family)
+    ctx.strokeStyle = '#F1EADC';
+    ctx.lineWidth = 34;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    ctx.moveTo(gx + 250, gy + 240);
+    ctx.quadraticCurveTo(gx + 130, gy + 150, gx + 16, gy + 22);
+    ctx.stroke();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(gx + 250, gy + 240);
+    ctx.quadraticCurveTo(gx + 130, gy + 150, gx + 16, gy + 22);
+    ctx.stroke();
+    ctx.fillStyle = '#F1EADC';
+    ctx.beginPath();
+    ctx.ellipse(gx + 4, gy + 4, 30, 24, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // U20 (Market Visual Review §4.4.2 — REBUILD THE FIRST 60 SECONDS) +
   // MARKET VISUAL REVIEW A2 (100-judge panel — THE COLD OPEN COLLISION):
@@ -412,9 +589,9 @@ export function letterRevealScene(g: SceneCtx): void {
   //     palm pressing the numeral's right edge (bend -1 cross-body brace,
   //     205px < 223px reach) — the hand ON the number, presenting it.
   {
-    const hp = clamp01((t - 900) / 480);
+    const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
     if (hp > 0) {
-      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
+      const pose = Stickman.poseAt(Math.max(0, t - (mode === 'gate' ? 2350 : 900)), { gesture: 'count1', speaking: false, seed: 21 });
       const bx = W * 0.72, by = H * 0.42;
       setFont(ctx, 200, 700, FONT_DISPLAY);
       const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
@@ -430,7 +607,11 @@ export function letterRevealScene(g: SceneCtx): void {
         parallax: false,
         subject: true,
         figureTag: 'host',
-        contact: { x: bx + halfBig + 8, y: by + 16, hand: 'palm', bend: -1 },
+        // U8 (THE BRACE FROM BELOW): the hand lands under the numeral's
+        // baseline, palm UP — the figure supports the number instead of
+        // pressing through it ("bracing the numeral from below — not
+        // through it").
+        contact: { x: bx + halfBig * 0.35, y: by + 30, hand: 'fist', bend: 1 },
       }, 21);
       declareHostContact('gate-numeral');
     }
@@ -438,7 +619,9 @@ export function letterRevealScene(g: SceneCtx): void {
   // the numbers — the big counter on the right
   const big = String(s.big ?? '');
   const bx = W * 0.72, by = H * 0.42;
-  const bp = clamp01((t - 420) / 700);
+  // U8: the numeral lands WITH the brace (after the letter crash); gate
+  // mode retimes 420 → 2450, distribution keeps the fast clock.
+  const bp = clamp01((t - (mode === 'gate' ? 2450 : 420)) / 700);
   ctx.save();
   ctx.globalAlpha = bp;
   const bSize = Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150;
@@ -461,7 +644,7 @@ export function letterRevealScene(g: SceneCtx): void {
   // the stamp — the gate closing
   const stamp = s.stamp as { text: string; label: string; tone: string } | undefined;
   if (stamp && mode === 'gate') {
-    const sp = clamp01((t - 1200) / 420);
+    const sp = clamp01((t - (mode === 'gate' ? 3050 : 1200)) / 420);
     if (sp > 0) {
       const sk = 1 + (1 - easeOutBack(sp)) * 0.6;
       ctx.save();
@@ -1026,10 +1209,12 @@ export function upstreamFlowScene(g: SceneCtx): void {
     { label: 'THE INVESTOR', sub: 'distributions + NAV' },
   ];
   const n = stages.length;
-  const gap = 420;
+  // U6: the row narrows so the fourth card clears the frame edge under
+  // the chapter camera (the old 420 gap pushed THE INVESTOR off-frame)
+  const gap = 360;
   const x0 = W / 2 - ((n - 1) * gap) / 2;
   const y = H * 0.52;
-  const bw = 300, bh = 170;
+  const bw = 290, bh = 170;
 
   stages.forEach((st, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 160 - i * 220, 0), 520), 185, 20);
@@ -1040,7 +1225,10 @@ export function upstreamFlowScene(g: SceneCtx): void {
     ctx.translate(cx, y);
     ctx.scale(0.92 + 0.08 * e, 0.92 + 0.08 * e);
     if (isHi) glowBlob(ctx, 0, 0, 250, PALETTE.gold, 0.22);
-    card(ctx, -bw / 2, -bh / 2, bw, bh, { r: 20, glow: isHi ? rgba(PALETTE.gold, 0.3) : undefined });
+    card(ctx, -bw / 2, -bh / 2, bw, bh, { r: 20, glow: isHi ? rgba(PALETTE.gold, 0.3) : undefined, register: false });
+    // U6: register in SCREEN coords — the local rect put all four stage
+    // cards at (-150,-85), invisible to the guard (four phantom twins)
+    registerRect(`flow-card-${i}`, cx - bw / 2, y - bh / 2, bw, bh, 'content');
     setFont(ctx, 30, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = isHi ? PALETTE.goldDisplay : roomInk().ink;
@@ -1393,7 +1581,9 @@ export function defaultMixScene(g: SceneCtx): void {
     const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
     const y = H * 0.34 + i * 124;
-    const breathe = 1 + Math.sin(t / 2700 + i * 1.4) * 0.03;
+    // U7: the breath at the report's ±4-6% register — visible at the
+    // feed twin, not a shimmer
+    const breathe = 1 + Math.sin(t / 2700 + i * 1.4) * 0.05;
     ctx.save();
     ctx.globalAlpha = e;
     setFont(ctx, 28, 600, FONT_UI);
@@ -2429,9 +2619,12 @@ export function checklistScene(g: SceneCtx): void {
   const items = (s.items as string[]) ?? [];
   headline(g, String(s.title ?? ''), 110, 190);
 
-  // the checklist card
-  const cw = 1240, ch = Math.max(300, 128 + items.length * 96);
-  const cx = W / 2 - cw / 2, cy = H * 0.545 - ch / 2 + 20;
+  // the checklist card — U6: the pitch tightens (96 → 78) and the card's
+  // bottom is HELD above the caption band (design ≤ 780): under the
+  // beat's push-in camera the old 608px card mapped 110px into the
+  // one-row pill (the guard's captionClearance pair, depth 92).
+  const cw = 1240, ch = Math.max(300, 136 + items.length * 78);
+  const cx = W / 2 - cw / 2, cy = Math.min(H * 0.545 - ch / 2 + 20, 780 - ch);
   const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
   ctx.save();
   ctx.translate(cx + cw / 2, cy + ch / 2);
@@ -2453,7 +2646,7 @@ export function checklistScene(g: SceneCtx): void {
   items.forEach((item, i) => {
     const ip = stagger(t, i, 260, 480, 400);
     if (ip <= 0) return;
-    const iy = cy + 152 + i * 96;
+    const iy = cy + 136 + i * 78;
     ctx.save();
     ctx.globalAlpha = ip;
     // the gold numeral

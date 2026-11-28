@@ -101,7 +101,10 @@ const FIG = {
   // family that made the figure's edges read as unfinished sketch lines.
   // The contour joins the film's WARM shadow family (a warm stone tone over
   // the ivory masses, deep navy for the lapels below): one ink world.
-  contour: '#A9A191',       // the soft WARM edge on ivory masses
+  // MARKET VISUAL REVIEW U2 (OWN THE OUTLINE): the warm stone edge
+    // lifted to the film's deep-navy ink family so the figure reads as
+    // DRAWN, not rendered — the line is ink, the mass is ivory.
+    contour: '#2E3854',       // the deep-navy ink edge on ivory masses
   featureInk: '#141B2E',    // the deep-navy face ink (eyes, brows, mouth)
   hair: '#232C46',          // the swept navy hair / the worker's cap
   glasses: '#E9C46A',       // the gold wire — the signature
@@ -1833,11 +1836,15 @@ export function drawStickmanV2(
   // walkStrike/walkPush pulses read as squash-and-stretch at the phone
   // gate instead of dissolving.
   const walkAmp = Math.min(1.4, Math.max(1, 1 + Math.max(0, 1.4 - scale) * 0.75));
-  if (squash > 0.001) ctx.scale(1 + 0.15 * squash * walkAmp, 1 - 0.18 * squash * walkAmp);
+  // U4 (THE 10% FEED FLOOR): the height factor 0.18 → 0.30 so the
+  // sampled plant compression lands ~11% at hero rigs and ~10% even at
+  // the 0.75 feed rig (with the walkAmp conditioning) — the report's
+  // floor is met at the twin, verified by the burst harness.
+  if (squash > 0.001) ctx.scale(1 + 0.22 * squash * walkAmp, 1 - 0.30 * squash * walkAmp);
   // B12: the follow-through half — negative squash = the stretch
   // overshoot (the body rebounds past neutral then settles). Same
   // volume-preserving pair about the ground origin.
-  else if (squash < -0.001) ctx.scale(1 - 0.09 * -squash * walkAmp, 1 + 0.11 * -squash * walkAmp);
+  else if (squash < -0.001) ctx.scale(1 - 0.11 * -squash * walkAmp, 1 + 0.13 * -squash * walkAmp);
   // PANEL ACCEPTANCE (audit FIX 6 — STRETCH ON LAUNCH): the missing half of
   // the pair. Volume-preserving elongation about the same ground origin:
   // height +6%, width −5% at full stretch — two frames of reach on every
@@ -2145,7 +2152,9 @@ export function drawStickmanV2(
         ctx.arc(
           foot.ex + dir * (5 + 16 * p) * (0.5 + h * 0.5),
           foot.ey - 4 - 10 * p * h,
-          4 * (1 - p * 0.45),
+          // U4: motes hold ≥3px through their life so the ground
+          // participates in the plant at the feed twin
+          Math.max(3, 5 * (1 - p * 0.45)),
           0, Math.PI * 2
         );
         ctx.fill();
@@ -3730,14 +3739,33 @@ export function drawStickmanV2(
     ctx.moveTo(-14 + gR + eyeDX, -8.5);
     ctx.quadraticCurveTo(eyeDX, -13, 14 - gR + eyeDX, -8.5);
     ctx.stroke();
-    // the temples — short ink stubs to the head's edge
+    // the temples — short ink stubs to the head's edge, each ending in
+    // the U2 TEMPLE FLICK: a tiny upward curl that catches the eye and
+    // finishes the wire like a drawn signature
     ctx.lineWidth = rimW * 1.2;
     ctx.beginPath();
     ctx.moveTo(-14 - gR + eyeDX, -7);
     ctx.lineTo(-36 + eyeDX * 0.4, -11);
+    ctx.quadraticCurveTo(-40 + eyeDX * 0.4, -11.5, -39 + eyeDX * 0.4, -15);
     ctx.moveTo(14 + gR + eyeDX, -7);
     ctx.lineTo(36 + eyeDX * 0.4, -11);
+    ctx.quadraticCurveTo(40 + eyeDX * 0.4, -11.5, 39 + eyeDX * 0.4, -15);
     ctx.stroke();
+    // U2 — THE GLINT ON ACCENT WORDS: the lens arcs flash a white streak
+    // when the voice strikes (the accent pulse rides in on r.smear). A
+    // short bright arc sweeps the right lens and fades with the strike —
+    // the logo LITERALLY glints on the emphasis.
+    const glint = clamp01(((r.smear ?? 0) - 0.18) / 0.55);
+    if (glint > 0.02) {
+      ctx.strokeStyle = rgba('#FFFFFF', 0.85 * glint);
+      ctx.lineWidth = Math.max(1.6, rimW * 1.9);
+      ctx.beginPath();
+      ctx.arc(14 + eyeDX, -6, gR * 0.62, -Math.PI * (0.86 - 0.10 * glint), -Math.PI * (0.62 - 0.10 * glint));
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(14 + eyeDX, -6, gR * 0.30, -Math.PI * (0.80 - 0.14 * glint), -Math.PI * (0.58 - 0.14 * glint));
+      ctx.stroke();
+    }
   }
   // (the old 3-shape brow switch retired — PHASE-1 VISUAL AUDIT: the ONE
   // DOMINANT BROW CHANNEL above is the single brow system on every head

@@ -349,7 +349,13 @@ export function collectViolations(): CollisionViolation[] {
       // and figures still flag against everything at rest.
       const transitioning = Math.abs(cam.dy) > 30 || cam.scale > 1.08;
       const isFigure = r0.cls === 'host' || r0.id.startsWith('stickman@');
-      if (transitioning && isFigure && (ob.kind === 'pill' || ob.kind === undefined)) continue;
+      // MARKET VISUAL REVIEW U6 (THE EXEMPTION IS TOO PERMISSIVE FOR THE
+      // PILL ITSELF): figures still pause the rule against unnamed
+      // obstacles during certified transitions, but the LIVE CAPTION PILL
+      // no longer exempts — no body, at any camera state, may print over
+      // a caption the viewer is reading. (The old scope let a transition
+      // sweep park a figure inside the pill band for its whole window.)
+      if (transitioning && isFigure && ob.kind === undefined) continue;
       // The crown band (hostBodyApex) can only geometrically overlap the
       // top furniture under a camera lift — at rest it sits ~14px BELOW
       // the rail band (design 71.6 vs 58). Any overlap IS a transition

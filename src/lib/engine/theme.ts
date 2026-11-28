@@ -193,10 +193,13 @@ export function card(
   y: number,
   w: number,
   h: number,
-  opts: { r?: number; alpha?: number; border?: boolean; glow?: string; tint?: string; settle?: { t: number; landT: number } } = {}
+  opts: { r?: number; alpha?: number; border?: boolean; glow?: string; tint?: string; register?: boolean; settle?: { t: number; landT: number } } = {}
 ): void {
-  const { r = 26, alpha = 1, border = true, glow, tint } = opts;
-  registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
+  const { r = 26, alpha = 1, border = true, glow, tint, register = true } = opts;
+  // U6: register=false for cards drawn under a transform — the scene
+  // registers the SCREEN rect itself (a local rect is invisible to the
+  // guard and lets four phantom twins through)
+  if (register) registerRect(`card@${Math.round(x)},${Math.round(y)}`, x, y, w, h);
   ctx.save();
   ctx.globalAlpha = alpha;
   if (opts.settle) {
@@ -263,7 +266,10 @@ export function fitText(
   size: number,
   weight: 300 | 400 | 600 | 700 = 400,
   family = FONT_UI,
-  fill = PALETTE.ink
+  fill = PALETTE.ink,
+  // U6: the registration gate — a title fading in through a chapter-dive
+  // transition must not pair against fixed furniture while barely visible
+  registerIf = true,
 ): number {
   let s = size;
   setFont(ctx, s, weight, family);
@@ -276,7 +282,7 @@ export function fitText(
   }
   ctx.fillStyle = fill;
   ctx.fillText(text, x, y);
-  registerRect(`fitText:${text.slice(0, 18)}`, x, y - s, ctx.measureText(text).width, s * 1.2);
+  if (registerIf) registerRect(`fitText:${text.slice(0, 18)}`, x, y - s * 0.8, ctx.measureText(text).width, s * 1.05);
   return s;
 }
 
