@@ -349,6 +349,9 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
   // draw-on animation plays on top of committed ink instead of emptiness.
   const rawReveal = Math.max(0.06, clamp01((opts.revealFrac ?? 1) * p));
   const reveal = settleReveal(rawReveal);
+  // F-13: the debug arrays grew unbounded on a 49k-frame render (~1.3 GB).
+  // Cap them — the newest call's entries are the ones the QA tools assert.
+  if (chartDebug.reveal.length > 256) chartDebug.reveal.length = 0;
   chartDebug.reveal.push({ raw: rawReveal, settled: reveal });
 
   // area under first series
@@ -975,6 +978,7 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       // the verification hook — the DRAWN rect and its residual stroke
       // overlap (the search tested lyT; the crown clamp may have moved the
       // row, so the probe measures the shipped position)
+      if (chartDebug.pills.length > 512) chartDebug.pills.length = 0; // F-13 cap
       chartDebug.pills.push({
         label: a.label,
         rect: [lx2 - tw / 2 - 16, lyCrown - pillTop, tw + 32, pillH],
@@ -992,9 +996,20 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
       ctx.strokeStyle = rgba(tone, 0.55);
       roundRect(ctx, lx2 - tw / 2 - 16, lyCrown - pillTop, tw + 32, pillH, pillH / 2);
       ctx.stroke();
-      ctx.fillStyle = tone;
-      // V4: the label centers in the scaled plate (baseline = center + 22)
-      ctx.fillText(a.label, lx2, lyCrown - pillTop + pillH / 2 + 22);
+      // F-06: bright tones (#F0C568-class) on the white pill measured ~1.6:1 —
+      // darken bright label ink so the annotation reads ≥ 4.5:1 on white.
+      const toneLum = (() => {
+        const p = tone.replace('#', '');
+        const r = parseInt(p.slice(0, 2), 16) / 255, g = parseInt(p.slice(2, 4), 16) / 255, b = parseInt(p.slice(4, 6), 16) / 255;
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      })();
+      ctx.fillStyle = toneLum > 0.52 ? mixHex(tone, '#1A1A1A', 0.62) : tone;
+      // F-06b: baseline leak — y-ticks set textBaseline 'middle' (charts.ts:251)
+      // while this label assumed alphabetic (+22), dropping glyphs ~22px off
+      // the pill. Center explicitly, then restore.
+      ctx.textBaseline = 'middle';
+      ctx.fillText(a.label, lx2, lyCrown - pillTop + pillH / 2);
+      ctx.textBaseline = 'alphabetic';
       ctx.restore();
       // the data point — drawn LAST so no clamp can ever plate it (§7-D5);
       // it rides `app` only (rule b: the dot stays after the plate fades)
@@ -1210,13 +1225,18 @@ export function barRow(
   // watercolor at the feed — bars commit to a FLAT full-alpha vivid fill
   // (the report's "flat vivid fills at full alpha, no gradient") with the
   // crisp ink edge on every row, not just the muted ones.
+  // F-15: a ~0 value drew a 30px stub — the bar lied by 30px. Near-zero
+  // values now draw no bar at all (the track alone reads as "zero").
+  const bwEff = bw <= Math.max(2, maxV * 0.01) ? 0 : Math.max(30, bw);
   ctx.fillStyle = cFill;
-  roundRect(ctx, x, by, Math.max(30, bw), 30, 15);
-  ctx.fill();
-  ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
-  ctx.lineWidth = 1.5;
-  roundRect(ctx, x, by, Math.max(30, bw), 30, 15);
-  ctx.stroke();
+  if (bwEff > 0) {
+    roundRect(ctx, x, by, bwEff, 30, 15);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.ink, 0.5);
+    ctx.lineWidth = 1.5;
+    roundRect(ctx, x, by, bwEff, 30, 15);
+    ctx.stroke();
+  }
   // P4 — the ring fires from the bar CAP the instant the growth completes:
   // the record bar arriving is an EVENT the camera acknowledges (furniture
   // register — 60px radius, tone color; the guard layout is untouched).
@@ -1228,7 +1248,18 @@ export function barRow(
   setFont(ctx, 34, 700);
   ctx.fillStyle = isGold ? PALETTE.goldDeep : muted ? PALETTE.ink : c;
   ctx.textAlign = 'left';
-  ctx.fillText(`+${value}${suffix}`, x + Math.max(30, bw) + 18, by + 25);
+  // F-15b: at ~full bars the value numeral used to overrun the track/card.
+  // Long bars draw the numeral INSIDE the cap (right-aligned); short bars
+  // keep it right of the cap.
+  setFont(ctx, 26, 700);
+  ctx.fillStyle = roomInk().ink;
+  if (bwEff > w * 0.86) {
+    ctx.textAlign = 'right';
+    ctx.fillText(`+${value}${suffix}`, x + bwEff - 14, by + 25);
+    ctx.textAlign = 'left';
+  } else {
+    ctx.fillText(`+${value}${suffix}`, x + bwEff + 18, by + 25);
+  }
   // optional tag chip
   if (opts.tag) {
     const ap = clamp01((p - 0.5) / 0.4);
@@ -1244,7 +1275,7 @@ export function barRow(
       // track has room; otherwise it right-aligns UNDER the bar cap, in
       // the row band below the fill — never on the fill, never past the
       // track end, registered either way.
-      const capX = x + Math.max(30, bw);
+      const capX = x + bwEff;
       const chipW = tw + 30;
       const fitsRight = capX + 126 + chipW <= x + w;
       let chipX: number;
@@ -1261,7 +1292,8 @@ export function barRow(
       ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, chipX, chipY, chipW, 34, 17);
       ctx.fill();
-      ctx.fillStyle = PALETTE.goldDeep;
+      // F-06: goldDeep on goldWash measured ~1.7:1 — darkened token reads ≥ 4.5:1.
+      ctx.fillStyle = '#7A5A12';
       ctx.fillText(opts.tag, chipX + 15, chipY + 24);
       ctx.globalAlpha = 1;
     }
@@ -1361,7 +1393,9 @@ export function gauge(
   // caught the mismatch. Lockstep: displayed = value*wob, and the NEEDLE
   // angle = lerp(a0, a1, displayed/100). One instrument, one reading.
   const wob = springTo(0, 1, clamp01(p / 0.8) * 900, 60, 7.5);
-  const displayed = Math.max(0, Math.min(118, value * wob));
+  // F-14: the readout could print 104–118% while the needle pinned at 100
+  // (frac clamps at 1). One instrument, one reading — clamp BOTH to [0,100].
+  const displayed = Math.max(0, Math.min(100, value * wob));
   const frac = clamp01(displayed / 100) * easeOutCubic(clamp01(p / 0.8));
   const needleA = lerp(a0, a1, frac);
   // arc track
@@ -1658,7 +1692,11 @@ export function statCard(
   // numeral rides INK (the chapter card's own title treatment; gold keeps
   // goldInk for its AA-safe gold semantics); 'desk'/'card' keep the vivid
   // ramp on their lighter grounds.
-  ctx.fillStyle = plane === 'room' ? PALETTE.ink : tone === 'gold' ? PALETTE.goldDeep : cVivid;
+  ctx.fillStyle = plane === 'room' ? PALETTE.ink : tone === 'gold'
+    // F-06: goldDeep (#9A742B) on the dark glass card ≈ 2.3:1 — the card
+    // plane uses goldDisplay (#F0C568 ≈ 7:1 on navy); light planes keep goldDeep.
+    ? (plane === 'card' ? PALETTE.goldDisplay : PALETTE.goldDeep)
+    : cVivid;
   ctx.fillText(bigText, x + 34, y + bigBase);
   // label
   setFont(ctx, labelSize, 600);

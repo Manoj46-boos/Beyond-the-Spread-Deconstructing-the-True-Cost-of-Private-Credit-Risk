@@ -817,7 +817,9 @@ export function floatCoins(
 // ── The impact grammar ───────────────────────────────────────────────────────
 export function microShake(t: number, t0: number, amp?: number): { dx: number; dy: number } {
   const age = t - t0;
-  if (age < 0 || age > 60) return { dx: 0, dy: 0 };
+  // F-16: the gate was 60ms against an 80ms decay — every shake STOPPED at
+  // 71% amplitude (a pop-out per landing). The gate now covers the decay.
+  if (age < 0 || age > 80) return { dx: 0, dy: 0 };
   const decay = Math.sin((age / 80) * Math.PI);
   const f = Math.floor(t / 33.33);
   const a = amp ?? AMP.microShakePx;

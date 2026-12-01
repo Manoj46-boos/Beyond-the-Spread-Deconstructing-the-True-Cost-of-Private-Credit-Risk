@@ -137,6 +137,60 @@ export const M = {
 /** Everything below this Y belongs to the caption pill + progress bar. */
 export const CAPTION_ZONE_TOP = 800;
 
+/**
+ * MARKET-VISUAL F-17: clamp any bottom-anchored callout/chip baseline above the
+ * karaoke caption band. Callouts that would dip into the zone slide up to sit
+ * clear of it (the caption pill never shares pixels with scene text).
+ */
+export function captionSafeY(y: number, h = 34): number {
+  return y + h > CAPTION_ZONE_TOP ? CAPTION_ZONE_TOP - h - 8 : y;
+}
+
+/**
+ * MARKET-VISUAL F-11: shrink-then-fit multi-line block. Replaces the silent
+ * lines.slice(0, N) truncations — oversized copy shrinks to the floor first,
+ * and only then clips with an ellipsis, so no fact ever vanishes quietly.
+ */
+export function fitLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxW: number,
+  maxLines: number,
+  size: number,
+  weight: 300 | 400 | 600 | 700,
+  family: string,
+  leading: number,
+): string[] {
+  let s = size;
+  while (s >= 18) {
+    setFont(ctx, s, weight, family);
+    const ls = wrapTextLocal(ctx, text, maxW);
+    if (ls.length <= maxLines) return ls;
+    s -= 2;
+  }
+  setFont(ctx, 18, weight, family);
+  const ls = wrapTextLocal(ctx, text, maxW);
+  if (ls.length <= maxLines) return ls;
+  const out = ls.slice(0, maxLines);
+  const last = out[maxLines - 1];
+  out[maxLines - 1] = last.length > 4 ? last.slice(0, last.length - 1) + '…' : last + '…';
+  return out;
+}
+
+/** word-wrap by measured width (local so theme.ts has no circular imports) */
+function wrapTextLocal(ctx: CanvasRenderingContext2D, text: string, maxW: number): string[] {
+  const words = String(text).split(/\s+/).filter(Boolean);
+  const lines: string[] = [];
+  let cur = '';
+  for (const w of words) {
+    const cand = cur ? cur + ' ' + w : w;
+    if (ctx.measureText(cand).width <= maxW || !cur) cur = cand;
+    else { lines.push(cur); cur = w; }
+  }
+  if (cur) lines.push(cur);
+  return lines;
+}
+
 /** rgba() helper: pass a #rrggbb color and alpha. */
 export function rgba(hex: string, a: number): string {
   const h = hex.replace('#', '');

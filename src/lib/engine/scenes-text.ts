@@ -4,7 +4,7 @@
  */
 
 import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad } from './easing';
-import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP } from './theme';
+import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, captionSafeY, fitLines } from './theme';
 import { bokehField, lightRays, softBloom, sparkles, drawK3D, kMotifs, floatCoins, impactRing, microShake, camState } from './effects';
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
 import { reactionAt } from './scene-context';
@@ -132,9 +132,9 @@ export function bigTextScene(g: SceneCtx): void {
       setFont(ctx, 34, 700);
       ctx.textAlign = 'left';
       ctx.fillStyle = PALETTE.goldDeep;
-      ctx.fillText(String(goldN), fx - 14, fy + fh + 46);
+      ctx.fillText(String(goldN), fx - 14, captionSafeY(fy + fh + 46, 34));
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(payoff.label, fx + 6, fy + fh + 46);
+      ctx.fillText(payoff.label, fx + 6, captionSafeY(fy + fh + 46, 34));
     }
     ctx.restore();
   }
@@ -300,7 +300,7 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 2200 } }, 31);
+      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 2200 } }, 31);
   }
 }
 
@@ -343,7 +343,9 @@ export function stampCardScene(g: SceneCtx): void {
       ctx.strokeStyle = rgba(PALETTE.up, 0.6);
       roundRect(ctx, W / 2 - tw / 2 - 30, H * 0.18 - 30, tw + 60, 60, 30);
       ctx.stroke();
-      ctx.fillStyle = PALETTE.inkSoft;
+      // F-05: inkSoft (#C7CDDD) on the 85%-white pill measured ~1.6:1 — the
+      // kicker read as an empty pill. Ink-deep navy ≈ 9:1.
+      ctx.fillStyle = '#253356';
       ctx.textAlign = 'center';
       ctx.fillText(kx, W / 2, H * 0.18 + 10);
       ctx.restore();
@@ -366,8 +368,18 @@ export function stampCardScene(g: SceneCtx): void {
     const scale = 1 + (1 - easeOutBack(ap)) * 0.55;
     ctx.scale(scale, scale);
     const txt = (s.stamp as string) || 'RECORD HIGHS';
-    setFont(ctx, 110, 700, FONT_DISPLAY);
-    const tw = ctx.measureText(txt).width;
+    // MARKET-VISUAL iterate: the stamp word crowded its own plate/frame at
+    // the arrival scale (letter ink reached the knockout edge). Cap the ink
+    // width at 1045 base px — at the 1.55 slam peak the widest frame stays
+    // inside the frame budget (1165 × 1.55 ≈ 1806 < 1920).
+    let fs = 110;
+    setFont(ctx, fs, 700, FONT_DISPLAY);
+    let tw = ctx.measureText(txt).width;
+    while (fs > 64 && tw > 1045) {
+      fs -= 4;
+      setFont(ctx, fs, 700, FONT_DISPLAY);
+      tw = ctx.measureText(txt).width;
+    }
     // v8 (vision panel): the stamp frame strokes crossed THROUGH the
     // letterforms and muddied the R-E-C. A white knockout plate behind the
     // type keeps the brushed-frame energy while the word stays crisp.
@@ -822,7 +834,8 @@ export function takeawaysScene(g: SceneCtx): void {
         }
         setFont(ctx, ts, 600);
         ctx.fillStyle = PALETTE.inkSoft;
-        lines.slice(0, 2).forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, y + 152 + j * 34));
+        // F-11: shrink-then-fit (was a silent 2-line slice)
+        fitLines(ctx, tl0, W * 0.18 - 44, 2, ts, 600, FONT_UI, 34).forEach((ln, j) => ctx.fillText(ln, x + W * 0.09, y + 152 + j * 34));
       }
       ctx.restore();
     }
@@ -850,7 +863,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // onto that edge — the contact verb holds, the title reads.
     // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
     // crossed the frame edge by 23px under the guard camera at this rig.
-    drawStickmanV2(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: clamp01(t / 600), look: -0.5, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
+    drawStickmanV2(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: clamp01(t / 600), look: -0.5, gazeY: -0.35, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1185,7 +1198,8 @@ export function commentPromptScene(g: SceneCtx): void {
   setFont(ctx, 34, 600);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = s.sub as string;
-  wrapText(ctx, sub, W * 0.54, 34, 600).slice(0, 2).forEach((ln, i) => {
+  // F-11: shrink-then-fit (was a silent 2-line slice)
+  fitLines(ctx, sub, W * 0.54, 2, 34, 600, FONT_UI, 44).forEach((ln, i) => {
     ctx.fillText(ln, W / 2, H * 0.42 + i * 44);
   });
   ctx.restore();
@@ -1302,11 +1316,11 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.fillStyle = toneCol;
     roundRect(ctx, hcx - hcw / 2 + 14, hcy - hch / 2 + 12, 34, 5, 2.5);
     ctx.fill();
-    // the comment text — wrapped into the card
+    // the comment text — wrapped into the card (F-11: shrink-then-fit)
     setFont(ctx, 22, 600);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    wrapText(ctx, held, hcw - 28, 22, 600).slice(0, 3).forEach((ln, i) => {
+    fitLines(ctx, held, hcw - 28, 3, 22, 600, FONT_UI, 26).forEach((ln, i) => {
       ctx.fillText(ln, hcx - hcw / 2 + 14, hcy - hch / 2 + 40 + i * 26);
     });
     ctx.restore();
@@ -1449,7 +1463,9 @@ export function endScreenScene(g: SceneCtx): void {
   ctx.fillText('NEXT WEEK', nx + 24, ny + 330);
   setFont(ctx, 34, 600);
   ctx.fillStyle = PALETTE.ink;
-  wrapText(ctx, nextVideoTitle, 600, 29, 600).forEach((ln, i) => {
+  // F-10: the title had no line cap — a 3rd line landed below the card on
+  // bare room. Shrink-then-fit inside the card interior (max 2 lines).
+  fitLines(ctx, nextVideoTitle, 600, 2, 29, 600, FONT_UI, 38).forEach((ln, i) => {
     ctx.fillText(ln, nx + 24, ny + 366 + i * 38);
   });
   ctx.restore();
@@ -1496,7 +1512,7 @@ export function endScreenScene(g: SceneCtx): void {
   // joins the SAME plane (parallax 0.45) so grip and card travel together
   // under the camera (reach check: shoulder (849, 463) → (806, 500) =
   // 58px, inside the 145px envelope).
-  drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
+    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially
@@ -1655,13 +1671,22 @@ export function endScreenScene(g: SceneCtx): void {
   if (tp > 0) {
     ctx.save();
     ctx.globalAlpha = tp;
-    ctx.textAlign = 'center';
-    setFont(ctx, 48, 700);
+    // F-10: the centered 48px lockup ran to ~x792 and the SUBSCRIBE box
+    // (left edge 748) plated its tail. Left-align at the card edge and
+    // shrink to the space left of the subscribe box (748 − 115 − 40).
+    ctx.textAlign = 'left';
+    const name = channelName.toUpperCase();
+    let ls = 48;
+    setFont(ctx, ls, 700);
+    while (ctx.measureText(name).width > 593 && ls > 26) {
+      ls -= 2;
+      setFont(ctx, ls, 700);
+    }
     ctx.fillStyle = PALETTE.ink;
-    ctx.fillText(channelName.toUpperCase(), W * 0.28, H * 0.155);
+    ctx.fillText(name, nx, H * 0.155);
     setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('data-driven breakdowns, every week', W * 0.28, H * 0.155 + 46);
+    ctx.fillText('data-driven breakdowns, every week', nx, H * 0.155 + 46);
     ctx.restore();
   }
 

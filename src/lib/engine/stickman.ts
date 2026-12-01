@@ -811,14 +811,19 @@ export class Stickman {
     const S = speed;
     const lLU = sL.lu, lLL = sL.ll, rLU = sR.lu, rLL = sR.ll;
     const liftL = sL.lift * S, liftR = sR.lift * S;
-    // GROUND-ANCHORED pelvis (unchanged math): rootY = the stance leg's
-    // vertical reach; the swing lift keeps the airborne leg out of
-    // contention. The keyed `root` rides ON TOP (the DOWN sink past the
-    // anatomical floor, the PASS stretch above it).
-    const U = 54, L = 50; // the v2 rig (5.1 heads)
+    // GROUND-ANCHORED pelvis — U-04: the anchor used U=54/L=50 while the
+    // drawn v2 rig draws U_LEG=50/L_LEG=46, and the keyed `root` rode ON
+    // TOP of the anchor — the planted foot SANK ~12-18 rig units at
+    // CONTACT/DOWN and floated ~12 at PASS (~30-45px at hero rigs; the
+    // hovering-skater tell). The anchor now uses the DRAWN rig's lengths
+    // and is PURE: rootY = (U+L) − max stance reach, so the planted shoe
+    // meets the contact line at every key. The vertical bob survives,
+    // driven by the stance knee's own flex (contact 90.5 → pass 95.2
+    // reach = a ~5-unit bob ≈ 13px at the hero rig).
+    const U = 50, L = 46; // must match stickman-v2.ts U_LEG / L_LEG
     const reachL = Math.cos(lLU * D2R) * U + Math.cos(lLL * D2R) * L - liftL;
     const reachR = Math.cos(rLU * D2R) * U + Math.cos(rLL * D2R) * L - liftR;
-    const rootY = (U + L) - Math.max(reachL, reachR) + sL.root * S;
+    const rootY = (U + L) - Math.max(reachL, reachR);
     // CONTRALATERAL arms — the same-side arm OPPOSES the same-side leg
     // (the analytic cycle coupled them ipsilaterally: an anatomy bug).
     // P1 (Verdict report — ARMS ANSWER THE LEGS): swing amplitude rises to
@@ -939,7 +944,7 @@ export class Stickman {
     // leaves the ground. At the crossing the stance leg is flexed (knee
     // absorption) so BOTH feet are clear of the ground line: the pelvis
     // rises by the crossing pulse. Pure function of the pose's own phase.
-    const U = 54, L = 50; // PLAYBOOK P1: matches the v2 rig (5.1 heads)
+    const U = 50, L = 46; // U-04: must match stickman-v2.ts U_LEG / L_LEG (the drawn rig)
     const reachL = Math.cos(lLU * D2R) * U + Math.cos(lLL * D2R) * L - liftL;
     const reachR = Math.cos(rLU * D2R) * U + Math.cos(rLL * D2R) * L - liftR;
     // the flight pulse: |sin| near 1 marks the pass crossings (the run's
@@ -1528,6 +1533,18 @@ export function launchPulse(t: number, wordTimes: number[]): number {
  * Scrub-safe: every term is a closed function of dt; at dt<0 or dt>380
  * it returns the untouched pose.
  */
+/**
+ * U-02 (real take blink): v2 reads blinkT as CLOSURE (1 = shut). The old
+ * `blinkT: dt < 200 ? 0 : undefined` passed 0 — eyes OPEN, so the documented
+ * "blink through the overshoot" never drew. A raised-cosine blink peaking at
+ * the impact (~120ms) with full closure, opening across the settle.
+ */
+export function takeBlink(dt: number): number | undefined {
+  if (dt < 0 || dt > 320) return undefined;
+  const p = dt < 160 ? dt / 160 : 1 - (dt - 160) / 160;
+  return 0.5 * (1 - Math.cos(Math.PI * Math.max(0, Math.min(1, p))));
+}
+
 export function take(pose: Pose, t: number, t0: number): Pose {
   const dt = t - t0;
   if (dt < 0 || dt > 380) return pose;
@@ -1550,8 +1567,8 @@ export function take(pose: Pose, t: number, t0: number): Pose {
     headTilt: (pose.headTilt ?? 0) - 4 * bounce,
     lean: (pose.lean ?? 0) + 2.4 * bounce,
     rootY: (pose.rootY ?? 0) + 1.5 * bounce,
-    // the blink: closed through the overshoot, opening across the settle
-    blinkT: dt < 200 ? 0 : undefined,
+    // U-02: the blink now actually closes — closure 1.0 at dt≈120–160ms
+    blinkT: takeBlink(dt),
   };
 }
 
@@ -1598,7 +1615,8 @@ export function heroTake(pose: Pose, t: number, t0: number): Pose {
     headTilt: (pose.headTilt ?? 0) - 6 * bounce,
     lean: (pose.lean ?? 0) + 4.5 * bounce,
     rootY: (pose.rootY ?? 0) + 2.5 * bounce,
-    blinkT: dt < 200 ? 0 : undefined,
+    // U-02: hero take gets the same real blink
+    blinkT: takeBlink(dt),
   };
 }
 

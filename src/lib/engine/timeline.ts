@@ -6,6 +6,7 @@
 import { BeatSpec, ChapterSpec, SCRIPT } from './script-data';
 import { CaptionLine } from './textfx';
 import { BeatRetention, beatRetention } from './analytics';
+import { splitSentences } from './easing'; // F-12: same splitter the TTS pipeline uses
 
 export interface SentenceSeg {
   lineId: string;
@@ -123,8 +124,11 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       // align with sentIdxs (both come from the same upstream split that
       // produced the TTS cache keys `${ci}-${bi}-${si}`) and now drive the
       // punctuation-aware gaps.
-      const chunks = beat.vo
-        .split(/\n/)
+      // F-12: the chunks were split on \n while the pipeline splits SENTENCES
+      // — the punctuation-aware gap always landed on the whole beat's last
+      // mark. Split identically to the pipeline so the designed narrator
+      // breathing lands after the sentence it belongs to.
+      const chunks = splitSentences(beat.vo)
         .map((sx) => sx.trim())
         .filter(Boolean);
       // sentence segmentation happens upstream (client sends per-sentence ids);
@@ -155,12 +159,18 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       const pause = beat.pauseAfter ?? 350;
       const isEndScreen = beat.scene.type === 'endScreen';
       const beatDur = BEAT_LEAD_IN + speakDur + pause + (isEndScreen ? END_SCREEN_HOLD : 0);
+      // U-07a (chapter-gap kill): the chapter's FIRST beat owns the card
+      // window — its startMs is backdated under the card, so its entrance
+      // (usually 400–600 ms) is already live when the card dissolves. VO,
+      // captions and the chapter's total time are unchanged; the 900 ms no
+      // longer renders as an empty room at every boundary.
+      const startAt = bi === 0 && ci > 0 ? now - CHAPTER_CARD_DUR : now;
       beats.push({
         chapter: ci,
         chapterTitle: chapter.title,
         beatIndex: bi,
         beat,
-        startMs: now,
+        startMs: startAt,
         endMs: now + beatDur,
         sentences,
         speakStartMs: BEAT_LEAD_IN,

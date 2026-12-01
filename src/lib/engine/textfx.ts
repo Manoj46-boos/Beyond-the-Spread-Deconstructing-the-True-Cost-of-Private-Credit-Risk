@@ -263,23 +263,23 @@ export function drawCaptions(
       protectedRects.push({ x: r.x, y: r.y, w: r.w, h: r.h });
     }
   }
-  const overlapArea = (a: { x: number; y: number; w: number; h: number }, ox: number): number => {
+  const overlapArea = (a: { x: number; y: number; w: number; h: number }, ox: number, oy = 0): number => {
     const ax0 = pillX0 + ox, ax1 = ax0 + pillW;
-    const ay0 = pillY, ay1 = pillY + totalH;
+    const ay0 = pillY + oy, ay1 = ay0 + totalH;
     const bx0 = a.x, bx1 = a.x + a.w, by0 = a.y, by1 = a.y + a.h;
     const ix = Math.min(ax1, bx1) - Math.max(ax0, bx0);
     const iy = Math.min(ay1, by1) - Math.max(ay0, by0);
     return ix > 0 && iy > 0 ? ix * iy : 0;
   };
   const pillArea = pillW * totalH;
-  const blocked = (ox: number): boolean => {
+  const blocked = (ox: number, oy = 0): boolean => {
     // U15 criterion: a position is blocked when it plates a protected rect
     // MORE THAN 35% OF THAT RECT'S OWN AREA (a source tag or an axis label
     // is small — 13% of the pill can be 100% of the tag), or when the total
     // plating exceeds 22% of the pill's area (the big-rect guard).
     let sum = 0;
     for (const a of protectedRects) {
-      const ov = overlapArea(a, ox);
+      const ov = overlapArea(a, ox, oy);
       if (ov <= 0) continue;
       sum += ov;
       const aArea = Math.max(1, a.w * a.h);
@@ -288,6 +288,7 @@ export function drawCaptions(
     return sum > 0.22 * pillArea;
   };
   let shift = 0;
+  let vShift = 0;
   if (blocked(0)) {
     const steps = [40, 80, 120, 160, 200, 240, 280, 320, 380, 440, 520, 600];
     outer:
@@ -298,11 +299,22 @@ export function drawCaptions(
         if (!blocked(ox)) { shift = ox; break outer; }
       }
     }
+    // U-10 (vertical escape): full-width obstacles (wider than the pill's
+    // ±600px horizontal reach) defeat the horizontal yield — the pill used
+    // to burn straight through them (valueLiquidity stats beat). Try short
+    // vertical slides first (down toward the progress rail, then up), and
+    // only keep 0 as the last resort.
+    if (shift === 0) {
+      for (const oy of [24, 44, 64, -24, -44]) {
+        if (pillY + totalH + oy > 1040 || pillY + oy < 700) continue;
+        if (!blocked(0, oy)) { vShift = oy; break; }
+      }
+    }
   }
-  registerPill(pillX0 + shift, pillY, pillW, totalH);
+  registerPill(pillX0 + shift, pillY + vShift, pillW, totalH);
   ctx.save();
   const px = pillX0 + shift;
-  const py = pillY;
+  const py = pillY + vShift;
   ctx.globalAlpha = fade;
   ctx.translate(0, enterDy);
   // PHASE-0 (panel report §7-D4 — ONE LIGHT): the pill's whisper shadow
@@ -393,7 +405,10 @@ export function drawChapterCard(
   tone: 'up' | 'down' | 'gold' | 'neutral' = 'up' // P1-2: the incoming chapter's room
 ): void {
   const p = clamp01(t / Math.min(dur, 500));
-  const out = clamp01((t - (dur - 380)) / 380);
+  // U-07b: the card used to fade out 380 ms early, exposing ~0.4 s of the
+  // (entranceless) next scene — the empty-room beat of every chapter gap.
+  // It now hands over late and fast, while the next beat's entrance is live.
+  const out = clamp01((t - (dur - 200)) / 200);
   const a = Math.min(1, p * 1.4) * (1 - easeInOutSine(out));
   ctx.save();
   ctx.globalAlpha = a;
@@ -778,7 +793,9 @@ export function drawChapterLabel(
   ctx.strokeStyle = rgba('#FFFFFF', 0.22);
   roundRect(ctx, x, 44, tw + 44, 44, 22);
   ctx.stroke();
-  ctx.fillStyle = PALETTE.inkSoft;
+  // F-05: inkSoft (#C7CDDD) on the 90%-white pill measured ~1.6:1 — the
+  // chapter label read as a blank pill at viewing distance. Ink-deep navy ≈9:1.
+  ctx.fillStyle = '#253356';
   ctx.textAlign = 'left';
   ctx.fillText(label, x + 22, 73);
   ctx.restore();

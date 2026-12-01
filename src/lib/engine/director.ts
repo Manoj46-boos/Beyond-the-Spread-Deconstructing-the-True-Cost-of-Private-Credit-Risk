@@ -12,7 +12,7 @@ import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registeredAreaFraction } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -22,6 +22,8 @@ import { resetFigureRegistry } from './scale-law';
 // occupancy registry reset beside the scale-law reset.
 import { setFrameContext, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
+import { Stickman, POSES } from './stickman';
+import { drawStickmanV2 } from './stickman-v2';
 import {
   hostScene, letterRevealScene, chainFlowScene, statCardsScene, chipsRowScene,
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
@@ -632,7 +634,14 @@ function cameraV2(
   // whole-camera hard cap holds at 1.12 (the hero-move ceiling). This
   // is the structural fix — layouts no longer depend on per-scene
   // hand-tuning to stay inside the frame.
-  if (camScale > 1.12) camScale = 1.12;
+  // whole-camera hard cap holds at 1.12 (the hero-move ceiling). This
+  // is the structural fix — layouts no longer depend on per-scene
+  // hand-tuning to stay inside the frame.
+  // U-09 (un-stall the camera): the 1.12 cap parked every push at ~55% of
+  // its authored travel (targets reach 1.22–1.29) — statements froze for
+  // their last 5–8 seconds. The cap rises to the authored 1.29; the exit
+  // window below still trades scale for motion so nothing crops.
+  if (camScale > 1.29) camScale = 1.29;
   if (groupDur > 1400) {
     const exitP0 = clamp01((gt - (groupDur - 420)) / 420);
     if (exitP0 > 0 && camScale > 1.06) {
@@ -963,6 +972,38 @@ export function drawFrame(
       drawParticles(ctx, 1920, 1080, t, kind, beat.chapter * 13 + 7);
     }
   }
+  // U-06 (THE PRESENCE UPGRADE — the host enters the data scenes): beats that
+  // declare `hostSlot: 'left' | 'right'` in their scene props get a compact
+  // silent presenter at that side slot — fading in over ~0.7 s from beatT
+  // 300ms, standing on the room floor (groundY 756, rig 1.35), pointing INTO
+  // the scene's hero mass with the contact point gesture. This is the
+  // character-to-data relationship premium stick-man films are judged on;
+  // the host was absent from 15 of 20 data scenes. Data-driven via script
+  // props, so scenes keep full layout control.
+  {
+    const slot = (beat.beat.scene as { hostSlot?: string }).hostSlot;
+    if (slot === 'left' || slot === 'right') {
+      const aH = clamp01((gt - 300) / 700) * 0.96;
+      // iterate (panel): the pointing hand overprinted the first card title in
+      // upstreamFlow — scenes can pull the slot in with hostX, and the left
+      // slot's default tightens 235→190 / rig 1.35→1.28 so the reach clears
+      // every shipped card edge.
+      const hx = (beat.beat.scene as { hostX?: number }).hostX ?? (slot === 'left' ? 190 : 1687);
+      const rig = (beat.beat.scene as { hostRig?: number }).hostRig ?? 1.28;
+      // iterate: poseAt(speaking:false) settles to idle — the point gesture
+      // must be explicit for the presenter read. A gentle bob rides the
+      // draw's own breath sway; the arm holds the contact point pose.
+      const poseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
+      drawStickmanV2(ctx, hx, 756, rig, gt, {
+        pose: poseH,
+        alpha: aH,
+        look: slot === 'left' ? 0.45 : -0.45,
+        gazeY: 0.05,
+        shadow: 0.85,
+      }, 90);
+      registerRect('host-overlay', hx - 70, 756 - 270, 140, 270, 'content');
+    }
+  }
   // MARKET VISUAL REVIEW B4 (FURNITURE THAT READS AS ARTIFACTS): the
   // chapter accent — the tilted framed glyph at the left wall — is
   // RETIRED. The 100-judge panel read it as "a tilted dark chart icon
@@ -1096,7 +1137,10 @@ export function drawFrame(
             return nextBeat ? nextBeat.chapter !== beat.chapter : true;
           })()
         : true;
-    const exitStyle = ((gIdx % 3) + 3) % 3;
+    // U-08: align the overlay exit grammar with the camera's (groupIdx % 4)
+    // — the overlay rotated on %3, so ~1 group in 6 held motionless "for a
+    // wipe that never came", then hard-cut.
+    const exitStyle = ((gIdx % 4) + 4) % 4;
     let white = 0;
     if (groupDur > 1400) {
       const exitP = clamp01((gt - (groupDur - 420)) / 420);

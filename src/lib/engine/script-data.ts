@@ -243,18 +243,18 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Now follow the payment upstream. A business sells a product or service. It pays employees, suppliers, rent and operating costs. It funds necessary investment and working capital. What remains helps service debt.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream' }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
       },
       {
         vo: 'That is the ultimate source of sustainable cash interest: the borrower\u2019s ability to generate cash.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '' }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
       },
       {
         vo: 'If the loan pays in cash, the fund receives that cash. The fund then pays its own financing costs, management fees and other expenses. What remains can support distributions and changes in the investor\u2019s net asset value.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '' }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
       },
       {
         vo: 'This is why distribution yield and total return are not interchangeable.',
@@ -280,18 +280,18 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'And a floating-rate loan does not remove interest-rate risk from the system. It transfers much of the immediate rate-reset exposure from the lender to the borrower.',
         pauseAfter: 600,
-        scene: P('seesaw', 'c3-seesaw', { mode: 'intro', title: 'Floating rate: the risk moves' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'intro', title: 'Floating rate: the risk moves', hostSlot: 'left' }),
       },
       {
         vo: 'When the reference rate rises, the lender\u2019s contractual coupon can rise. The borrower\u2019s cash interest bill rises too.',
         pauseAfter: 600,
-        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '', hostSlot: 'left' }),
       },
       {
         vo: 'So the feature that can protect the investor\u2019s income can also weaken the company producing that income.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '', hostSlot: 'left' }),
       },
       {
         vo: 'That is the first break point: the coupon becomes too expensive for the business.',
@@ -446,7 +446,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3 }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right' }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -467,7 +467,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1 }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right' }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",

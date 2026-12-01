@@ -1404,6 +1404,9 @@ export function drawStickmanV2(
     alpha?: number;
     flip?: boolean;
     look?: number;
+    /** U-01 vertical gaze: -1 (look up) .. +1 (look down) — the host's eyes
+     *  follow the data it grips/points at instead of staring ahead. */
+    gazeY?: number;
     shadow?: number;
     scarf?: boolean;
     nod?: number;
@@ -1817,6 +1820,12 @@ export function drawStickmanV2(
   ctx.save();
   ctx.globalAlpha = alpha;
   ctx.translate(cx, groundY);
+  // U-05: the ground shadow draws BEFORE the squash/stretch scale — the old
+  // order put it inside the figure transform, so the shadow breathed with
+  // every plant and the floor read as rubber. A static shadow under a
+  // squashing body is the correct contact read. The rig scale rides the
+  // explicit third arg (the transform no longer carries it).
+  if ((r.shadow ?? 1) > 0 && drawFar) groundShadowV2(ctx, 0, 0, scale, r.shadowSkew ?? 0, r.shadowRot ?? 0);
   // AUDIT-3 / §2.4: the squash rides the figure transform ABOUT the
   // ground-contact origin (translate happens before scale, so the feet
   // stay planted while the body compresses).
@@ -1879,7 +1888,10 @@ export function drawStickmanV2(
   const holdK = idleIdx % 3 === 2 ? 0.8 : 1;      // every 3rd cycle runs quieter
   const weight = stanceDir * AMP.weightShift * idleK * holdK;
   const counter = stanceDir * idleK * holdK;
-  ctx.translate(weight, 0);
+  // U-03 (contrapposto): the old `ctx.translate(weight, 0)` moved the WHOLE
+  // figure — planted feet skated ±47px at hero rigs. The weight shift now
+  // rides the UPPER BODY ONLY (fed into the neck anchor below): the legs
+  // and their ground contact stay pinned, the torso/head/arms sway over them.
   ctx.rotate(Math.sin(t / 6200 + seed * 0.9) * 0.003);
   // the pose-level contrapposto offsets (applied on a COPY — callers'
   // pose objects are never mutated)
@@ -1930,13 +1942,13 @@ export function drawStickmanV2(
   const hipLY = pelvisY + hipRise, hipRY = pelvisY - hipRise;
   const leanR2 = pose.lean * D2R + hipT * 0.5;
   const leanR = leanR2;
-  const neckX = Math.sin(leanR2) * TORSO;
+  // U-03: the idle weight shift moves the torso, head and arms (everything
+  // grown from the neck anchor) — NOT the pelvis or the planted feet.
+  const neckX = Math.sin(leanR2) * TORSO + weight;
   const neckY = (hipLY + hipRY) / 2 - Math.cos(leanR2) * TORSO;
 
-  // ground (v2 layered shadow; P3-2 skew + P3-3 one-light offset inside)
-  // AUDIT-ROUND-2 (fix 19): the shadow belongs to the FAR pass — it grounds
-  // the figure behind anything the caller interposes between the phases.
-  if ((r.shadow ?? 1) > 0 && drawFar) groundShadowV2(ctx, 0, 0, 1, r.shadowSkew ?? 0, r.shadowRot ?? 0);
+  // (U-05: the ground shadow moved above the squash transform — see the
+  // drawFar block right after the ground translate.)
 
   // MIDNIGHT VAULT: the ONE figure ink is the luminous IVORY body. Depth
   // comes from the width step + overlap + the knuckle joints (the far
@@ -3409,6 +3421,12 @@ export function drawStickmanV2(
   const lookBase = clamp01((r.look ?? 0) * 0.5 + 0.5) * 2 - 1;
   const look = clamp(lookBase + Math.sin(t / 7400 + seed * 1.4) * 0.15, -1, 1);
   const eyeDX = look * 7;
+  // U-01 (vertical gaze): the options carry gazeY (-1 up .. +1 down) — the
+  // host looks DOWN at the card/board it grips and UP at the numeral it
+  // braces. Brows counter-gaze slightly so the face reads alive, not flat.
+  const gazeY = clamp(r.gazeY ?? 0, -1, 1);
+  const eyeDY = gazeY * 5.5;
+  const browDy = -gazeY * 1.6;
   // AUDIT-2 / 0.2 (report §10.1, C3) — the RAISED-COSINE BLINK. The old
   // blink was `((t + seed*700) % 4200) < 120 ? 0.12 : 1` — a single-frame
   // pop the panel read instantly ("a step"). Now: close over ~2 frames
@@ -3424,7 +3442,9 @@ export function drawStickmanV2(
   // blink closure rides ON TOP of the idle clock (closed through the
   // overshoot, opening across the settle — see stickman.ts take()).
   closed = Math.max(closed, pose.blinkT ?? 0);
-  const blink = 1 - closed * 0.88;
+  // U-02: the take blink reaches FULL closure (0.88 left a 12% slit — the
+  // "blink" read as a squint on the take frame).
+  const blink = 1 - closed * 0.98;
   // AUDIT-2 / 1.2 (report §10.2, C2) — the EXPRESSION RIG, three
   // components, all pure functions of the existing pose weights:
   //   surprise  (browRaise > 0.55) → sclera eyes, DILATED pupils, arched
@@ -3554,6 +3574,10 @@ export function drawStickmanV2(
   // two big rims never fuse into the goggle mask the earlier audits convicted.
   const lensR = Math.max(9.0, featureFloor(6.5), Math.min(scleraR * 1.18, scleraR + 2.5));
   const ivoryPupR = Math.max(3.9, featureFloor(4.9), scleraR * 0.64); // A8: ink-dominant pupil — the whites stop dominating the eye
+  // U-01: the whole eye group (eyes, lids, brows, glasses, glints) rides the
+  // vertical gaze — one transform instead of 45 edited offsets.
+  ctx.save();
+  ctx.translate(0, eyeDY);
   if (becker) {
     ctx.fillStyle = faceInk;
     ctx.beginPath();
@@ -3827,6 +3851,7 @@ export function drawStickmanV2(
     const mouthTalk = (r.talk ?? 0) > 0.18
       ? (r.talk ?? 0)
       : (surprise > 0.55 ? Math.max(0.86, surprise) : (r.talk ?? 0));
+    ctx.restore(); // U-01: end the gaze group before the mouth
     drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FIG.featureInk, scale > 1.5, vm);
   }
   // cheek warmth — very subtle (P1-1 'becker': skipped — no interior clutter)

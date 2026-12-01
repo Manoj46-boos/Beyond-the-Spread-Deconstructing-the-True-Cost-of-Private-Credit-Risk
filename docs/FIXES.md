@@ -56,3 +56,30 @@ by name. `FIX-xx` numbers below reference the same names.
   wash, walk-out).
 - All pairs in the repo's evidence run were rendered from the same deterministic
   estimated-word timeline (27.4 min), so BEFORE/AFTER differ only by the fixes.
+
+## Market Visual Upgrade — full pass (December 2026)
+
+Implements every Part 2 defect fix and Part 3 upgrade from the premium visual
+audit. 28 rubric items (F-01..F-17 flaws, U-01..U-11 upgrades), each verified
+with a BEFORE/AFTER render pair before commit. Highlights:
+
+- Layout integrity: statCards/covLite/valueLiquidity centering, waterfall
+  label/sub measure-and-drop, captionSafeY() guard for all bottom callouts,
+  fitLines() shrink-then-fit replacing six silent slice() truncations.
+- Contrast: chapter-label and stampCard kicker pills (#253356 on white),
+  gold tokens darkened on white pills and glass cards, board label goldDisplay.
+- Character: vertical gaze (gazeY), real take blink (full closure), hip-scoped
+  idle weight shift (feet pinned), walk anchor matched to the drawn rig
+  (50/46 + pure ground anchor), static ground shadow outside the squash.
+- Presence: hostSlot/hostX/hostRig scene props put a silent presenter into
+  upstreamFlow, seesaw and capWaterfall (contact point pose).
+- Retention: chapter card window owned by the chapter's first beat (no more
+  empty-room gaps), exit grammar %4 aligned with the camera, camera cap raised
+  to the authored 1.29, caption pill vertical escape for full-width obstacles.
+- Data honesty: gauge readout clamps to 100, barRow zero-values draw no stub,
+  bar value text fits inside long bars, chartDebug arrays capped.
+
+Timeline: 1,658,574 ms (27.6 min) — +15.9 s vs the previous cut, the designed
+punctuation-aware narrator breathing (F-12) landing per sentence. QA helpers:
+tools/probe-z.mjs (frame probe), tools/synth-z.mjs + tools/synth-blink-z.mjs
+(synthetic evidence), tools/validate-z.mjs (full-timeline validation render).
