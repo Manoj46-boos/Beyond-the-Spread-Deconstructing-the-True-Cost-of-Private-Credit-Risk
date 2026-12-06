@@ -73,6 +73,29 @@ export function bigTextScene(g: SceneCtx): void {
     if (shake.dx !== 0 || shake.dy !== 0) ctx.translate(shake.dx, shake.dy);
   }
   const lines = (s.lines as string[]) || [];
+  // PART-3 R2 (F-08 — THE PUNCHLINE UNDER THE HOST): line 2 had NO fit check
+  // and the host drew at a fixed 1360 — on long punchlines the tail
+  // disappeared behind his head ("STILL WANTING ACCES"). Line 2 now
+  // auto-fits like line 1 (floor 44px), and the host's x is MEASURED from
+  // the rendered line-2 width: he stands 130px clear of the punchline's
+  // tail, never on it. Pure functions of the text.
+  let line2Size = 62;
+  let hostX2 = 1360;
+  if (lines.length > 1) {
+    // The host GRIPS the underline's end-cap (W/2+340) — his reach at rig
+    // 1.17 is ~131px, so the host may travel only to 1430; the constraint
+    // lands on LINE 2: shrink the punchline until its tail clears the
+    // host's envelope (right edge ≤ host body left − 130). Both stay pure.
+    ctx.save();
+    setFont(ctx, line2Size, 600, FONT_DISPLAY);
+    while (ctx.measureText(lines[1]).width > 600 && line2Size > 44) {
+      line2Size -= 2;
+      setFont(ctx, line2Size, 600, FONT_DISPLAY);
+    }
+    const w2 = ctx.measureText(lines[1]).width;
+    hostX2 = Math.max(1360, Math.min(1430, W / 2 + w2 / 2 + 130));
+    ctx.restore();
+  }
   // PHASE-0 VISUAL AUDIT (Fix 1 — CAPTION NO LONGER REPEATS THE STATEMENT):
   // the karaoke pill used to print the same words the serif block had just
   // slammed ("Out of five hundred." under "OUT OF FIVE HUNDRED.") — the
@@ -168,7 +191,7 @@ export function bigTextScene(g: SceneCtx): void {
       // read as "two lines near-equal in scale" — a couplet, not a headline.
       // The hierarchy is now unambiguous: line 1 at 118px (auto-fit to 1660),
       // line 2 at 62px/600 — a 1.9× editorial ratio, statement + kicker.
-      const size = i === 0 ? 118 : 62;
+      const size = i === 0 ? 118 : i === 1 ? line2Size : 62;
       // PHASE-0 round 3 (bigText's residual 27% band measured at y 0-48 of
       // 180 — the zone ABOVE line 1's cap): line 1's baseline moves to
       // 0.30H (cap top ~0.21H); line 2 to 0.49H; underline 0.62H; host
@@ -184,7 +207,9 @@ export function bigTextScene(g: SceneCtx): void {
           setFont(ctx, s2, 700, FONT_DISPLAY);
         }
       } else {
-        setFont(ctx, size, 600, FONT_DISPLAY);
+        // PART-3 R2 (F-08): line 2 keeps its measured auto-fit (the shrink
+        // loop above already found the size; re-apply it here per line)
+        setFont(ctx, line2Size, 600, FONT_DISPLAY);
       }
       // AUDIT-ROUND-3 (Fix 4 — STATEMENT MATERIALITY): the bigText frames
       // scored VFX 3/10 on the external audit ("literally nothing
@@ -319,12 +344,14 @@ export function bigTextScene(g: SceneCtx): void {
     const squash = sinceLand >= 0 && sinceLand < 300
       ? Math.sin((sinceLand / 300) * Math.PI)
       : 0;
-    // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
-    // Phase 1): "the count host gets rolled sleeves" — the counting
-    // gesture is work; the sleeves roll. Driven inside drawStickmanV2
-    // from the pose's own rHand count glyph (cuff at the forearm, on
-    // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
+      // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
+      // Phase 1): "the count host gets rolled sleeves" — the counting
+      // gesture is work; the sleeves roll. Driven inside drawStickmanV2
+      // from the pose's own rHand count glyph (cuff at the forearm, on
+      // the body's ivory) so every count host inherits it.
+      // PART-3 R2 (F-08): the host x is MEASURED — he stands clear of the
+      // line-2 tail under every punchline length.
+      drawStickmanV2(ctx, hostX2, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: hostX2 - 60, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
   }
 }
 
@@ -1340,18 +1367,19 @@ export function commentPromptScene(g: SceneCtx): void {
   // scene x > ~1753 off the frame edge, so the card ends at 1750 with the
   // fist gripping its left edge against the dark room, clear of the head
   // band and the sub column.
-  const hcx = W * 0.805 + 134, hcy = H * 0.635 - 185;
-  const hcw = 140, hch = 96;
+  const hcx = W * 0.805 + 100, hcy = H * 0.635 - 185;
+  // PART-3 R2 (F-06 — THE TRUNCATED COMMENT): the held card grew 140×96 →
+  // 190×118 and the text shrinks-then-fits across 4 rows — the longest
+  // shipped comment ("liquidity — we got burned in 2024") now reads IN
+  // FULL, never as "burned i…". And the card draws BEFORE the figure so
+  // the grip hand sits ON the card's edge (the card used to print over
+  // the fist — a held prop with no visible hold).
+  const hcw = 190, hch = 118;
   const hop = clamp01((t - 500) / 500);
   // MARKET REVIEW A3 (THE PLANE LAW): the held card rides the figure's own
   // parallax plane (camState × 0.4) — card and grip travel together under
   // the camera, the same contract the end screen's 0.45 plane obeys.
   const pax = camState.dx * 0.4, pay = camState.dy * 0.4;
-  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
-  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, {
-    pose, alpha: clamp01(t / 700), look: -0.5, parallax: true,
-    contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
-  }, 36);
   if (hop > 0) {
     ctx.save();
     ctx.translate(pax, pay);
@@ -1372,16 +1400,21 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.fillStyle = toneCol;
     roundRect(ctx, hcx - hcw / 2 + 14, hcy - hch / 2 + 12, 34, 5, 2.5);
     ctx.fill();
-    // the comment text — wrapped into the card (F-11: shrink-then-fit)
-    setFont(ctx, 22, 600);
+    // the comment text — shrink-then-fit across 4 rows (F-06: no ellipsis)
+    setFont(ctx, 20, 600);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    fitLines(ctx, held, hcw - 28, 3, 22, 600, FONT_UI, 26).forEach((ln, i) => {
-      ctx.fillText(ln, hcx - hcw / 2 + 14, hcy - hch / 2 + 40 + i * 26);
+    fitLines(ctx, held, hcw - 28, 4, 20, 600, FONT_UI, 24).forEach((ln, i) => {
+      ctx.fillText(ln, hcx - hcw / 2 + 14, hcy - hch / 2 + 36 + i * 24);
     });
     ctx.restore();
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
   }
+  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
+  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, {
+    pose, alpha: clamp01(t / 700), look: -0.5, parallax: true,
+    contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
+  }, 36);
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────

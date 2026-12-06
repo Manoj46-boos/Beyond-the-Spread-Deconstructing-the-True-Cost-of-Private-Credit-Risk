@@ -40,13 +40,73 @@ function headline(g: SceneCtx, text: string, x = 110, y = 190, maxW = 1500): voi
   declareOnScreenHeadline(text);
 }
 
+/** PART-3 R2 (F-01): keep a design-space x ON the frame under the current
+ *  camera. Returns x adjusted so the point `x ± margin` stays inside the
+ *  screen-space safe band — the same compensation sceneTitle now applies,
+ *  shared by scene-level figures and chips (the letterReveal host was half
+ *  off the right edge under the chapter push; the distribution note chip
+ *  lost its first word). Pure function of camState. */
+function keepOnScreenX(x: number, margin: number): number {
+  const camS = camState.scale || 1;
+  const camDX = camState.dx || 0;
+  const leftScreen = 960 + camDX + (x - margin - 960) * camS;
+  const rightScreen = 960 + camDX + (x + margin - 960) * camS;
+  let adj = 0;
+  if (leftScreen < 48) adj = (48 - leftScreen) / camS;
+  else if (rightScreen > 1920 - 48) adj = (1920 - 48 - rightScreen) / camS;
+  return x + adj;
+}
+
+/**
+ * PART-3 R3 (F-03 seam payloads) — the two scene-side payload events.
+ * Every scene group carries a deterministic g.seamEvent ('host' | 'rule' |
+ * 'pulse'); data scenes call these helpers with their hero geometry so a
+ * 12s-cap re-split lands CONTENT, not a camera-only reframe:
+ *   - seamRule: an annotation rule wipes on under the hero numeral
+ *   - seamPulse: a one-beat gold ring breathes on the hero's anchor
+ * Both are pure functions of g.t, land inside 600ms, and never repeat
+ * within a group.
+ */
+function seamRule(g: SceneCtx, x: number, y: number, w: number): void {
+  if (g.seamEvent !== 'rule') return;
+  const p = clamp01(g.t / 560);
+  if (p <= 0 || p >= 1) return;
+  const ctx = g.ctx;
+  ctx.save();
+  ctx.globalAlpha = 0.75 * p;
+  ctx.strokeStyle = PALETTE.gold;
+  ctx.lineWidth = 5;
+  ctx.lineCap = 'round';
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  ctx.lineTo(x + w * easeOutCubic(p), y);
+  ctx.stroke();
+  ctx.restore();
+}
+function seamPulse(g: SceneCtx, cx: number, cy: number, r: number): void {
+  if (g.seamEvent !== 'pulse') return;
+  const p = clamp01(g.t / 560);
+  if (p <= 0 || p >= 1) return;
+  const ctx = g.ctx;
+  ctx.save();
+  ctx.globalAlpha = 0.5 * (1 - p);
+  ctx.strokeStyle = PALETTE.goldDisplay;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r * (0.7 + 0.5 * easeOutCubic(p)), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** A soft glass footnote chip, bottom-left. F-21 (V15): 26 → 28px floor. */
 function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: string | null = null): void {
   if (!text) return;
   const ctx = g.ctx;
+  // PART-3 R2 (F-01): the chip is reading text — camera-compensated x so
+  // its first word never clips off the left edge under the hero pushes.
+  const x = keepOnScreenX(110, 90);
   setFont(ctx, 28, 600, FONT_UI);
   const tw = ctx.measureText(text).width;
-  const x = 110;
   ctx.save();
   ctx.globalAlpha = 0.85 * clamp01(g.t / 380);
   ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
@@ -417,46 +477,31 @@ export function letterRevealScene(g: SceneCtx): void {
   // The distribution beat (second letter) keeps the fast pop — the face
   // has already registered.
   if (mode === 'gate') {
-    const faceA = t < 1450 ? 1 : clamp01(1 - (t - 1450) / 300);
-    if (faceA > 0.02) {
-      const gasp = Stickman.poseAt(Math.max(0, t), { gesture: 'shock', speaking: false, seed: 21 });
-      const think = Stickman.poseAt(Math.max(0, t), { gesture: 'think', speaking: false, seed: 21 });
-      const k = clamp01(springTo(0, 1, Math.max(0, t - 620), 150, 10.5));
-      const facePose = blendPose(gasp, think, k);
-      ctx.save();
-      ctx.globalAlpha = faceA;
-      // a TRUE face close-up: the head owns the upper-center band
-      // (ground off-frame; head center ~0.37H), and the letter then
-      // materializes AT the face's spot — a match-cut
-      // U-15 (F-16): a TRUE close-up — the head owns the frame. At rig 4.4
-      // the "close-up" rendered a full small figure beside the letter
-      // (~16% head height); rig 6.6 measured 26%. The panel bar is the
-      // egg alone at ≥40% of the 1080 frame (≈432px) — the head space
-      // shrinks ~0.78 inside the rig, so the rig solves to 10.2 with the
-      // ground at H*2.17 (head centre ≈0.32H, egg ≈ 437px ≈ 40.5%).
-      drawStickmanV2(ctx, W * 0.30, H * 2.17, 10.2, t, {
-        pose: facePose,
-        alpha: faceA,
-        look: -0.45,
-        scarf: true,
-        // U8: the close-up is a CAMERA MOVE, not a scene subject — its
-        // off-frame ground would register phantom full-body bands into
-        // the frame. No hostBody/subject registration; the underlying
-        // scene's content stays the guard's map.
-        hostBody: false,
-        parallax: false,
-        subject: false,
-      }, 21);
-      ctx.restore();
-    }
+    // PART-3 R5 (F-10 / U-5 — THE COLD-OPEN TWO-SHOT): the rig-10.2 "close-up"
+    // filled ≥40% of the frame with the head AND cropped the bowler's crown
+    // at y=0, with the room-rail chips stamped over it (the first two seconds
+    // of the film rendered uncanny and broken). The hook is rebuilt as a
+    // TWO-SHOT: the banker at rig 3.0 on the right third — nothing crops,
+    // the rail chips clear his head by 160px — holding the SHOCK key for the
+    // full gasp window (no early think-blend; the gasp reads as a gasp),
+    // the letter crashes in beside him at 1500ms, and at 2050ms his near
+    // arm FIST-GRIPS the letter's right edge (a real arm from a real
+    // shoulder — the disembodied lifting tube is retired). The block draws
+    // AFTER the letter below, so the grip hand wraps the paper's edge.
+    // Benchmarks: hook motion + face + number inside 2s (30s-slope guides);
+    // no crop/no overprint (frame-retention rubric F-10).
   }
 
   // the letter — a paper card on the dark desk
   const lw = 600, lh = 510;
+  // PART-3 R5: the letter's home depends on the staging — gate mode moves
+  // it to the CENTER (between the left numeral column and the right host),
+  // distribution keeps the original left placement.
+  const letterCx = mode === 'gate' ? W * 0.60 : W * 0.30;
   // U6/U8: the letter bottoms at ~730 — clear of the 742 two-row pill
   // top — and the card REGISTERS so the guard owns it (it drew un-
   // registered before: the pill could plate its bottom edge unseen).
-  const lx = W * 0.30 - lw / 2, ly = H * 0.44 - lh / 2;
+  const lx = letterCx - lw / 2, ly = H * 0.44 - lh / 2;
   // U8: the gate-mode letter crashes AFTER the face registers (1500ms);
   // distribution keeps the fast 120ms pop.
   const popAt = mode === 'gate' ? 1500 : 120;
@@ -477,14 +522,16 @@ export function letterRevealScene(g: SceneCtx): void {
   const cardA = mode === 'gate' ? clamp01((t - popAt) / 240) : 1;
   if (cardA > 0.01) {
   ctx.save();
-  ctx.translate(lx + lw - 46, ly + lh + 6);
+  // PART-3 R5: the lift pivots around the GRIPPED right edge (the fist is
+  // the hinge), not the old bottom-right corner.
+  ctx.translate(lx + lw - 30, ly + lh * 0.42);
   ctx.rotate(-0.022 * liftK);
-  ctx.translate(-(lx + lw - 46), -(ly + lh + 6));
+  ctx.translate(-(lx + lw - 30), -(ly + lh * 0.42));
   ctx.save();
-  ctx.translate(W * 0.30, H * 0.485);
+  ctx.translate(letterCx, H * 0.485);
   ctx.scale(0.9 + 0.1 * pop, 0.9 + 0.1 * pop);
   ctx.rotate(-0.012);
-  ctx.translate(-W * 0.30, -H * 0.485);
+  ctx.translate(-letterCx, -H * 0.485);
   if (cardA < 1) ctx.globalAlpha = cardA;
   // paper — warm ivory, one-light shadow
   ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
@@ -565,35 +612,36 @@ export function letterRevealScene(g: SceneCtx): void {
   });
   ctx.restore();
   }
-  // U8 — the lifting hand: a drawn forearm enters from the bottom edge,
-  // the mitten gripping the card's bottom-right corner (drawn AFTER the
-  // card so the thumb wraps the edge; visible only while it holds).
-  if (mode === 'gate' && liftK > 0.03) {
-    const gx = lx + lw - 46, gy = ly + lh + 6;
-    ctx.save();
-    ctx.globalAlpha = Math.min(1, liftK * 1.5);
-    const stroke = '#2E3854'; // the deep-navy ink edge (U2 contour family)
-    ctx.strokeStyle = '#F1EADC';
-    ctx.lineWidth = 34;
-    ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(gx + 250, gy + 240);
-    ctx.quadraticCurveTo(gx + 130, gy + 150, gx + 16, gy + 22);
-    ctx.stroke();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(gx + 250, gy + 240);
-    ctx.quadraticCurveTo(gx + 130, gy + 150, gx + 16, gy + 22);
-    ctx.stroke();
-    ctx.fillStyle = '#F1EADC';
-    ctx.beginPath();
-    ctx.ellipse(gx + 4, gy + 4, 30, 24, -0.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = stroke;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.restore();
+  // PART-3 R5 (F-10/F-11/U-5): THE TWO-SHOT HOST. The disembodied lifting
+  // forearm (a 34px tube entering from the bottom edge, crossing the
+  // caption band) is retired. The banker stands at rig 3.0 on the right
+  // third — head top ≈223px, nothing crops, the room-rail chips clear him —
+  // holds the SHOCK key through the gasp window, eases to think as the
+  // letter builds, and from 2050ms his near arm FIST-GRIPS the letter's
+  // right edge: the wrist solve wraps the paper's edge and the card lifts
+  // -1.3° around his fist. Drawn AFTER the letter so the grip reads held.
+  if (mode === 'gate') {
+    const gasp = Stickman.poseAt(Math.max(0, t), { gesture: 'shock', speaking: false, seed: 21 });
+    const think = Stickman.poseAt(Math.max(0, t), { gesture: 'think', speaking: false, seed: 21 });
+    // the shock HOLDS through the crash + strip window (the gasp is the
+    // hook), then eases to think once the letter has built (1750ms)
+    const k = clamp01(springTo(0, 1, Math.max(0, t - 1750), 150, 10.5));
+    const facePose = blendPose(gasp, think, k);
+    const hostXg = keepOnScreenX(1560, 120);
+    drawStickmanV2(ctx, hostXg, H * 0.92, 3.0, t, {
+      pose: facePose,
+      alpha: 1,
+      look: -0.55,
+      scarf: true,
+      hostBody: true,
+      parallax: false,
+      subject: true,
+      figureTag: 'host',
+      contact: liftK > 0.03
+        ? { x: lx + lw + 4, y: ly + lh * 0.42, hand: 'fist', bend: 1 }
+        : undefined,
+    }, 21);
+    declareHostContact('gate-letter-grip');
   }
 
   // U20 (Market Visual Review §4.4.2 — REBUILD THE FIRST 60 SECONDS) +
@@ -608,14 +656,23 @@ export function letterRevealScene(g: SceneCtx): void {
   //     of the sub text (capped at 460px) and the 5% stamp, with the near
   //     palm pressing the numeral's right edge (bend -1 cross-body brace,
   //     205px < 223px reach) — the hand ON the number, presenting it.
+  // U20 (Market Visual Review §4.4.2) + MARKET REVIEW A2: the numeral-presents
+  // host — DISTRIBUTION mode only (gate mode's presenter is the two-shot
+  // banker above; two figures on one beat read as cast clutter).
+  // PART-3 R2 (F-10b): his x is keepOnScreen-guarded — under the chapter
+  // push the old fixed 1705 put half his body past the right frame edge.
+  // PART-3 R2 (F-12): the brace lands at the numeral's EDGE, not on the
+  // glyph — the fist kisses the "%" from the right flank and the press
+  // shadow seals the junction, so the hero number stays readable.
   {
     const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
-    if (hp > 0) {
-      const pose = Stickman.poseAt(Math.max(0, t - (mode === 'gate' ? 2350 : 900)), { gesture: 'count1', speaking: false, seed: 21 });
+    if (hp > 0 && mode !== 'gate') {
+      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
       const bx = W * 0.72, by = H * 0.42;
       setFont(ctx, 200, 700, FONT_DISPLAY);
       const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
-      drawStickmanV2(ctx, 1705, H * 0.66, 2.0, t, {
+      const hostXd = keepOnScreenX(1705, 110);
+      drawStickmanV2(ctx, hostXd, H * 0.66, 2.0, t, {
         pose,
         alpha: hp,
         look: -0.7,
@@ -627,18 +684,15 @@ export function letterRevealScene(g: SceneCtx): void {
         parallax: false,
         subject: true,
         figureTag: 'host',
-        // U8 (THE BRACE FROM BELOW): the hand lands under the numeral's
-        // baseline, palm UP — the figure supports the number instead of
-        // pressing through it ("bracing the numeral from below — not
-        // through it").
-        contact: { x: bx + halfBig * 0.35, y: by + 30, hand: 'fist', bend: 1 },
+        contact: { x: bx + halfBig + 14, y: by + 6, hand: 'fist', bend: 1 },
       }, 21);
       declareHostContact('gate-numeral');
     }
   }
-  // the numbers — the big counter on the right
+  // the numbers — the big counter (gate: the LEFT column beside the letter;
+  // distribution: the original right column)
   const big = String(s.big ?? '');
-  const bx = W * 0.72, by = H * 0.42;
+  const bx = mode === 'gate' ? W * 0.185 : W * 0.72, by = H * 0.42;
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
   const bp = clamp01((t - (mode === 'gate' ? 2450 : 420)) / 700);
@@ -669,7 +723,7 @@ export function letterRevealScene(g: SceneCtx): void {
       const sk = 1 + (1 - easeOutBack(sp)) * 0.6;
       ctx.save();
       ctx.globalAlpha = sp;
-      ctx.translate(W * 0.72, H * 0.615);
+      ctx.translate(mode === 'gate' ? W * 0.20 : W * 0.72, H * 0.615);
       ctx.rotate(-0.10);
       ctx.scale(sk, sk);
       ctx.strokeStyle = PALETTE.gold;
@@ -975,6 +1029,10 @@ export function statCardsScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
+  // PART-3 R3 (F-03): the seam payload — at a re-split group start the lead
+  // card pulses or the plinth rule re-draws (content, not a camera bump).
+  seamPulse(g, x0 + cw / 2, railY - 360, 150);
+  seamRule(g, x0, railY + 26, n * (cw + 70) - 70);
 }
 
 // ── CHIPS ROW — the labelled universe ────────────────────────────────────────
@@ -991,8 +1049,14 @@ export function chipsRowScene(g: SceneCtx): void {
   // every chip carries a gold icon dot (the anchor that survives the 320
   // downsample) and long labels wrap into TWO-LINE pills instead of
   // dissolving into a row of wide tablets.
+  // PART-3 R2 (F-05 — THE FRAME-EDGE TRUNCATION): the rail wraps by MEASURED
+  // width — when the next pill would cross the right safe margin it drops
+  // to a second rail row instead of being cut mid-word at the frame edge
+  // ("ask who owns wha"). Same grammar the fraudDocs flags already use.
   let x = 110;
   const y = H * 0.42;
+  let row2 = false;
+  const y2 = y + 128;
   chips.forEach((c, i) => {
     const cp = stagger(t, i, 160, 460, 200);
     if (cp <= 0) return;
@@ -1013,27 +1077,34 @@ export function chipsRowScene(g: SceneCtx): void {
       const l2 = words.slice(split).join(' ');
       setFont(ctx, 30, 600, FONT_UI);
       const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 86;
+      if (!row2 && x + w > W - 130) { row2 = true; }
+      const py = row2 ? y2 : y;
       ctx.fillStyle = rgba(PALETTE.card, 0.92);
-      roundRect(ctx, x, y - 36, w, 88, 18);
+      roundRect(ctx, x, py - 36, w, 88, 18);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.9);
       ctx.lineWidth = 2;
-      roundRect(ctx, x, y - 36, w, 88, 18);
+      roundRect(ctx, x, py - 36, w, 88, 18);
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       ctx.beginPath();
-      ctx.arc(x + 30, y + 4, 8, 0, Math.PI * 2);
+      ctx.arc(x + 30, py + 4, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.textAlign = 'left';
       setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = roomInk().ink;
-      ctx.fillText(l1, x + 52, y - 2);
+      ctx.fillText(l1, x + 52, py - 2);
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(l2, x + 52, y + 34);
+      ctx.fillText(l2, x + 52, py + 34);
       x += w + 26;
     } else {
+      setFont(ctx, 34, 600, FONT_UI);
       const w = chipWidth(ctx, c, { size: 34, padX: 30, iconDot: true });
-      chip(ctx, c, x, y, { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
+      // PART-3 R2 (F-05): the wrap RESETS x to the rail's left margin — the
+      // first render kept the row-2 chip at the row-1 x (it still crossed
+      // the frame edge, the exact defect the wrap exists to kill).
+      if (!row2 && x + w > W - 130) { row2 = true; x = 110; }
+      chip(ctx, c, x, row2 ? y2 : y, { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
       x += w + 26;
     }
     ctx.restore();
@@ -1042,8 +1113,11 @@ export function chipsRowScene(g: SceneCtx): void {
   // ticker rail (baseline + ticks + the rail's end tab), not on a bare
   // void band — the universe reads as a quoted tape, and the frame's mid
   // band stops matching chainFlow's floating card row.
+  // PART-3 R2 (F-07): the end tab is the BEAT'S OWN label (s.railLabel) —
+  // the hardcoded "THE UNIVERSE" mislabeled the credit-work and
+  // springing-covenant rails; script-data now labels every rail.
   {
-    const railY = y + 58;
+    const railY = (row2 ? y2 : y) + 58;
     const rp = clamp01((t - 300) / 700);
     if (rp > 0) {
       ctx.save();
@@ -1071,7 +1145,7 @@ export function chipsRowScene(g: SceneCtx): void {
       setFont(ctx, 20, 700, FONT_UI);
       ctx.textAlign = 'left';
       ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText('THE UNIVERSE', 110, railY + 44);
+      ctx.fillText(String((s as { railLabel?: string }).railLabel ?? 'THE UNIVERSE'), 110, railY + 44);
       ctx.restore();
     }
   }
@@ -1219,6 +1293,9 @@ export function loanTicketScene(g: SceneCtx): void {
     }
   }
   headline(g, String(s.title ?? 'The loan ticket'), 110, 190);
+  // PART-3 R3 (F-03): the seam payload — the annotation rule re-draws under
+  // the coupon line at every re-split group start.
+  seamRule(g, tx + 56, ty + 214, 500);
 }
 
 // ── UPSTREAM FLOW — the payment's journey ────────────────────────────────────
@@ -1322,13 +1399,20 @@ export function seesawScene(g: SceneCtx): void {
   // landing), and the borrower's bill stack visibly COMPRESSES under the
   // load. The metaphor physically plays; the frame keeps a continuous
   // animation alive in every mode.
-  const coinN = mode === 'intro' ? 0 : mode === 'rise' ? 3 : 4;
+  // PART-3 R2 (F-18 — THE EMPTY PLANK): the intro beat staged a bare plank
+  // with floating labels — "nothing sits on it". The intro now shows the
+  // BALANCED state: two coupon coins on the lender's end, the bill stack
+  // on the borrower's end, both at rest (their landings do NOT drive the
+  // tilt in intro — the plank stays level and just teeters). The metaphor
+  // has its masses from the first frame.
+  const coinN = mode === 'intro' ? 2 : mode === 'rise' ? 3 : 4;
   let driven = 0;
   const coinDrop: number[] = [];
   for (let ci = 0; ci < coinN; ci++) {
     const p = springTo(0, 1, Math.min(Math.max(t - 600 - ci * 500, 0), 700), 160, 16);
     coinDrop.push(p);
-    driven += p;
+    // intro coins are set dressing at rest — they never drive the tilt
+    if (mode !== 'intro') driven += p;
   }
   const tiltBase = mode === 'intro' ? 0 : -0.03;
   const tilt = tiltBase - driven * 0.033;
@@ -1564,6 +1648,9 @@ export function defaultGridScene(g: SceneCtx): void {
     ctx.stroke();
     ctx.restore();
   });
+  // PART-3 R3 (F-03): the seam payload — the grid breathes a gold ring at
+  // re-split group starts (a visible content event in the model room).
+  seamPulse(g, gx + gw / 2, gy + gh / 2, 250);
   headline(g, String(s.title ?? ''), 110, 190);
 }
 
@@ -1752,19 +1839,28 @@ export function capWaterfallScene(g: SceneCtx): void {
   });
 
   // the risks — the label is not the guarantee
+  // PART-3 R2 (F-16 — THE CHIP CROWD): the four risk chips drew at a fixed
+  // 420px pitch — the 3rd and 4th pills touched. Measured widths + a real
+  // wrap (the fraudDocs flag grammar): the row packs left-aligned and the
+  // overflow drops to a second row, no two pills ever share an edge.
   if (mode === 'risks') {
     const rp = window4(t, 500, 800, 1e9, 1e9);
     if (rp > 0) {
       ctx.save();
       ctx.globalAlpha = rp;
       const risks = ['collateral worth less', 'intangibles that melt', 'unitranche\u2019s hidden priorities', 'impaired is impaired'];
-      risks.forEach((r, i) => {
-        chip(ctx, r, 110 + i * 420, 258, {
+      setFont(ctx, 26, 600, FONT_UI);
+      let fx = 110, fy = 258;
+      risks.forEach((r) => {
+        const wChip = chipWidth(ctx, r, { size: 26, padX: 24 });
+        if (fx + wChip > W - 110) { fx = 110; fy += 58; }
+        chip(ctx, r, fx, fy, {
           size: 26, padX: 24, padY: 12,
           bg: rgba(PALETTE.downSoft, 0.5),
           fg: PALETTE.inkSoft,
           border: rgba(PALETTE.down, 0.6),
         });
+        fx += wChip + 30;
       });
       ctx.restore();
     }
@@ -1836,6 +1932,43 @@ export function covenantClockScene(g: SceneCtx): void {
     ctx.restore();
   });
 
+  // PART-3 R2 (F-19 — THE SPARSE CLOCK): the build mode drew ONE lane with
+  // three dots for 27s — the film's emptiest data scene. The second lane
+  // (the comparison the next beat delivers) now ghosts in from 1400ms: a
+  // dashed track + its label at whisper alpha, no events yet. The frame
+  // pre-announces the payoff and the mid band stops reading as bare room.
+  if (mode2 !== 'compare') {
+    const gp = clamp01((t - 1400) / 600);
+    if (gp > 0) {
+      const y = laneY + laneGap;
+      ctx.save();
+      ctx.globalAlpha = gp * 0.34;
+      setFont(ctx, 28, 700, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.down;
+      ctx.fillText('PAYMENT DEFAULT ONLY', tx0, y - 74);
+      ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+      ctx.lineWidth = 6;
+      ctx.lineCap = 'round';
+      ctx.setLineDash([16, 18]);
+      ctx.beginPath();
+      ctx.moveTo(tx0, y);
+      ctx.lineTo(tx0 + (tx1 - tx0) * easeOutCubic(gp), y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      // the two event slots the comparison beat fills — ghost sockets
+      for (const fx of [0.66, 0.88]) {
+        const ex = tx0 + (tx1 - tx0) * fx;
+        ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.4);
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(ex, y, 13, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
   // the value-loss bar — the comparison's payoff
   if (mode2 === 'compare') {
     const vp = clamp01((t - 1500) / 600);
@@ -1864,6 +1997,9 @@ export function covenantClockScene(g: SceneCtx): void {
     }
   }
   headline(g, String(s.title ?? ''), 110, 190);
+  // PART-3 R3 (F-03): the seam payload — the breach event pulses at
+  // re-split group starts (the clock's visible content event).
+  seamPulse(g, tx0 + (tx1 - tx0) * 0.10, laneY, 60);
 }
 
 // ── COV-LITE SHIFT — 10% → 48% ───────────────────────────────────────────────
@@ -2139,7 +2275,11 @@ export function pikToggleScene(g: SceneCtx): void {
     const pp = clamp01((t - 900) / 500);
     if (pp > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'present', speaking: false, seed: 77 });
-      drawStickmanV2(ctx, W * 0.80, H * 0.78, 1.3, t, {
+      // PART-3 R2 (F-21): the balance host rises 1.3 → 1.6 — at 1.3 the
+      // balanced stack drew as specks and the presenter read as a bystander.
+      // At 1.6 with the screen-floored coins the PIK balance is a legible
+      // live act on the frame's right column.
+      drawStickmanV2(ctx, W * 0.80, H * 0.76, 1.6, t, {
         pose,
         alpha: pp,
         look: -0.7,
@@ -2435,6 +2575,9 @@ export function maturityWallScene(g: SceneCtx): void {
     registerRect('maturity-source', 94, 232, ctw + 56, 48, 'content');
     ctx.restore();
   }
+  // PART-3 R3 (F-03): the seam payload — the axis rule re-draws at re-split
+  // group starts (a content event in the long wall hold).
+  seamRule(g, x0, yBase + 34, bars.length * (bw + 120) - 120);
 }
 
 // ── VALUE vs ACCESS — the split screen ───────────────────────────────────────
@@ -2777,6 +2920,9 @@ export function returnColumnsScene(g: SceneCtx): void {
   // the lintel band is protected content — the caption pill always yields
   // (baseY − ph − 70 clears the tallest pillar's head by ~70px)
   registerRect('col-tags', bx0 - 60, baseY - ph - 70, span + 120, 78, 'content');
+  // PART-3 R3 (F-03): the seam payload — the plinth rule re-draws at
+  // re-split group starts (the colonnade's visible content event).
+  seamRule(g, bx0 - 50, baseY + 30, span + 100);
 }
 
 // ── THE CHECKLIST — five questions, saveable ─────────────────────────────────
@@ -2795,7 +2941,13 @@ export function checklistScene(g: SceneCtx): void {
   // alternates sides per beat (s.side 'left'|'right') so every new question
   // is a NEW framing, and the newest item's box waits UNCHECKED until the
   // next beat checks it (a checklist that fills in, not one pre-ticked).
-  const cw = 1240, ch = Math.max(300, 136 + items.length * 78);
+  // PART-3 R2 (F-20 — THE EMPTY CARD): the intro beat drew a card with ONE
+  // row (or zero) — a near-empty plate for ~7s. The card now RESERVES all
+  // five rows from the first frame: filled rows carry the questions, the
+  // remaining rows show ghost slots (faint numeral + hairline + empty
+  // checkbox) so the frame reads as a checklist being filled in, never as
+  // an empty card. Constant height also kills the per-beat card reflow.
+  const cw = 1240, ch = 136 + 5 * 78;
   const sideShift = (s.side as string) === 'right' ? 170 : (s.side as string) === 'left' ? -170 : 0;
   const cx = W / 2 - cw / 2 + sideShift, cy = Math.min(H * 0.545 - ch / 2 + 20, 780 - ch);
   const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
@@ -2852,6 +3004,29 @@ export function checklistScene(g: SceneCtx): void {
     }
     ctx.restore();
   });
+  // PART-3 R2 (F-20): the ghost rows — the reserved slots for the questions
+  // that have not landed yet (faint numeral ring, hairline, empty checkbox).
+  for (let gi = items.length; gi < 5; gi++) {
+    const iy = cy + 136 + gi * 78;
+    ctx.save();
+    ctx.globalAlpha = 0.20;
+    setFont(ctx, 44, 700, FONT_DISPLAY);
+    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillText(String(gi + 1), cx + 64, iy);
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.45);
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 9]);
+    ctx.beginPath();
+    ctx.moveTo(cx + 128, iy - 8);
+    ctx.lineTo(cx + cw - 150, iy - 8);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.45);
+    ctx.lineWidth = 3;
+    roundRect(ctx, cx + cw - 132, iy - 34, 44, 44, 10);
+    ctx.stroke();
+    ctx.restore();
+  }
   ctx.restore();
 
   if (items.length === 0) {
@@ -2866,4 +3041,7 @@ export function checklistScene(g: SceneCtx): void {
       ctx.restore();
     }
   }
+  // PART-3 R3 (F-03): the seam payload — the card breathes a gold ring at
+  // re-split group starts (a content event in the 89s checklist run).
+  seamPulse(g, cx + cw / 2, cy + ch / 2, 220);
 }

@@ -75,6 +75,11 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "One number describes cash being distributed. The other describes how much capital the fund agreed to return at a particular exit window. Neither tells you, by itself, whether the underlying borrowers will ultimately repay their loans.",
         pauseAfter: 650,
         scene: P('statCards', 'c1-two-numbers', {
+          // PART-3 R1 (F-04/U-1): the presenter enters the data rooms —
+          // every data scene group stages the slot host with a CONTACT
+          // target on the scene's hero object (point/hold), the benchmark
+          // the genre is judged on.
+          hostSlot: 'right', hostTarget: [1505, 460],
           cards: [
             { big: '9.2%', label: 'cash being distributed', tone: 'up' },
             { big: '5.0%', label: 'capital returned at one exit window', tone: 'gold' },
@@ -103,6 +108,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('chainFlow', 'c1-chain', {
           mode: 'layers',
           title: 'PRIVATE CREDIT — FOLLOW THE MONEY',
+          hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640],
           nodes: ['Borrower', 'Loan', 'Fund', 'Investor'],
           highlight: -1,
         }),
@@ -138,6 +144,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c2-survey', {
           kicker: 'Campden Wealth · RBC 2025 · North America',
+          hostSlot: 'right', hostTarget: [1505, 460],
           cards: [
             { big: '48%', label: 'primary objective: improving liquidity', tone: 'gold' },
             { big: 'HIGH', label: 'nominal rates on sub-investment-grade credit', tone: 'up' },
@@ -161,6 +168,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'calm',
         scene: P('chipsRow', 'c2-scope', {
           title: 'The universe — and this video\u2019s focus',
+          railLabel: 'THE UNIVERSE',
+          hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640],
           chips: ['asset-backed finance', 'distressed debt', 'special situations'],
           focus: 'CORPORATE DIRECT LENDING',
           focusSub: 'a non-bank lender originates · and holds the loan',
@@ -169,7 +178,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'The economic case is real.',
         pauseAfter: 500,
-        scene: P('loanTicket', 'c2-ticket', { mode: 'intro', title: 'Simplified loan structure' }),
+        scene: P('loanTicket', 'c2-ticket', { mode: 'intro', title: 'Simplified loan structure', hostSlot: 'right', hostX: 1650, hostRig: 1.4, hostHand: 'fist', hostTarget: [1505, 500] }),
       },
       {
         vo: 'A company may pay more because it wants a customized financing, a smaller lender group, confidentiality or greater certainty that the money will be available when a transaction closes. A private lender can sometimes provide those things more efficiently than a bank or a syndicated-loan process.',
@@ -185,6 +194,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 600,
         scene: P('chipsRow', 'c2-investor', {
           title: 'What the investor can buy',
+          railLabel: 'THE INVESTOR\u2019S SIDE',
+          hostSlot: 'right', hostX: 1300, hostRig: 1.4, hostTarget: [1180, 455],
           chips: ['contractual income', 'negotiated protections', 'hard-to-access borrowers'],
         }),
       },
@@ -224,13 +235,14 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('loanTicket', 'c3-ticket', {
           mode: 'build',
           title: 'Simplified loan structure',
+          hostSlot: 'right', hostX: 1650, hostRig: 1.4, hostHand: 'fist', hostTarget: [1505, 500],
           rows: ['reference rate · SOFR', 'credit spread', 'floor', 'fees / OID'],
         }),
       },
       {
         vo: "The reference rate is not the manager's investment skill. It is the short-term interest-rate environment passing through the loan.",
         pauseAfter: 600,
-        scene: P('loanTicket', 'c3-ticket', { mode: 'ref', title: 'Simplified loan structure', highlight: 0 }),
+        scene: P('loanTicket', 'c3-ticket', { mode: 'ref', title: 'Simplified loan structure', highlight: 0, hostSlot: 'right', hostX: 1650, hostRig: 1.4, hostHand: 'fist', hostTarget: [1505, 500] }),
       },
       {
         vo: 'The spread is compensation for the particular financing: credit risk, structure, complexity, limited liquidity and the balance of supply and demand for lending capital.',
@@ -300,7 +312,11 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 750,
         dropOut: true,
         scene: P('bigText', 'c3-break1', {
-          lines: ['BREAK POINT 1', 'THE COFFON TILT'].map((s) => s.replace('COFFON', 'COUPON')),
+          // PART-3 R8 (F-15): the shipped headline was a misspelled word
+          // run through a .replace() hack — it rendered as a non-word on a
+          // payoff card. Correct English that keeps the seesaw metaphor
+          // the beat acts out.
+          lines: ['BREAK POINT 1', 'WHEN THE COUPON TILTS'],
           sub: 'the coupon becomes too expensive for the business',
           tone: 'down',
         }),
@@ -329,6 +345,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('defaultGrid', 'c4-grid', {
           mode: 'build',
           title: 'ILLUSTRATION — NOT A FORECAST',
+          hostSlot: 'left', hostX: 150, hostRig: 1.3, hostTarget: [258, 430],
           count: 100, defaults: 0, recovery: 60,
           // U-11 (F-17): the build frame shows the model's zero-default
           // baseline (100 loans × 10% coupon = 10.0 units; 0 defaults →
@@ -401,6 +418,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
         pauseAfter: 650,
         scene: P('defaultMix', 'c4-mix', {
+          hostSlot: 'right', hostX: 700, hostRig: 1.5, hostTarget: [570, 545],
           total: '6.2%',
           totalLabel: 'Fitch · US private credit · TTM Oct 2026',
           bars: [
@@ -414,6 +432,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's Q3 2026 index, which tracks a different set of US senior-secured and unitranche loans, reported 2.41 percent. These numbers are not interchangeable estimates of one universal default rate. Their samples, periods and definitions differ.",
         pauseAfter: 650,
         scene: P('statCards', 'c4-indexes', {
+          hostSlot: 'right', hostTarget: [1505, 460],
           kicker: 'two indexes · two definitions',
           cards: [
             { big: '6.2%', label: 'Fitch · incl. PIK + extensions', tone: 'gold' },
@@ -469,7 +488,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right' }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1520, 470] }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -490,12 +509,13 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostBriefcase: true }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1520, 470] }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
         pauseAfter: 700,
         scene: P('statCards', 'c5-dispersion', {
+          hostSlot: 'right', hostTarget: [1505, 460],
           kicker: 'Fitch · 2024 privately monitored ratings · exit path matters',
           cards: [
             { big: '8 / 11', label: 'bankruptcy or liquidation: first-lien recoveries below 25%', tone: 'down' },
@@ -551,6 +571,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's proprietary 2025 deal data found that covenant-lite structures reached 48 percent of transactions with borrower EBITDA above fifty million dollars, versus ten percent in 2023. That is a law firm's deal sample—not a census—and the pattern is concentrated in larger borrowers.",
         pauseAfter: 650,
         scene: P('covLiteShift', 'c6-covlite', {
+          hostSlot: 'right', hostX: 1420, hostRig: 1.5, hostTarget: [1275, 560],
           bars: [
             { label: '2023', pct: 10, tone: 'up' },
             { label: '2025', pct: 48, tone: 'gold' },
@@ -563,12 +584,18 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 600,
         scene: P('chipsRow', 'c6-springing', {
           title: 'Springing ≠ quarterly',
+          railLabel: 'THE CLAUSE',
+          hostSlot: 'right', hostX: 1030, hostRig: 1.4, hostTarget: [880, 455],
           chips: ['tested only when the RCF is drawn', 'vs a quarterly leverage test on the whole business'],
         }),
       },
       {
         vo: 'Then there is the denominator. Suppose a borrower reports one hundred of adjusted EBITDA and five hundred of debt. Headline leverage is five times.',
         pauseAfter: 600,
+        // (no slot host: the fraction + result + the phantom-earnings note
+        // fill the center column and the note runs under every standing
+        // slot — a presenter would plate both. The seam event carries the
+        // content cadence here.)
         scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question' }),
       },
       {
@@ -685,6 +712,10 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 600,
         scene: P('chipsRow', 'c7-work', {
           title: 'What serious credit work includes',
+          railLabel: 'THE CREDIT FILE',
+          // (no slot host: the 4-chip rail + wrapped second row fill both
+          // side columns — a standing presenter would plate the chips. The
+          // scene's seam event + rail label carry the content cadence.)
           chips: ['reconcile financing', 'check collateral', 'map related entities', 'ask who owns what'],
         }),
       },
@@ -713,6 +744,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('maturityWall', 'c8-wall', {
           mode: 'build',
           title: 'The maturity schedule — one sample, not the market',
+          hostSlot: 'left', hostX: 280, hostRig: 1.35, hostTarget: [388, 600],
           caption: '32 public BDCs · $112.2bn principal · as of 31 March 2026',
           bars: [
             { label: '2026', pct: 13, tone: 'gold' },
@@ -734,6 +766,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('chipsRow', 'c8-outcomes', {
           title: 'What a maturity actually starts',
+          railLabel: 'THE OUTCOMES',
+          hostSlot: 'right', hostX: 1600, hostRig: 1.4, hostTarget: [1448, 640],
           chips: ['refinance normally', 'pay a higher spread', 'extend / raise equity', 'restructure'],
           focus: 'ONLY A SUBSET FAIL',
           focusTab: 'THE OUTCOME',
@@ -760,6 +794,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c8-software', {
           kicker: 'the heterogeneous read',
+          hostSlot: 'right', hostTarget: [1505, 460],
           cards: [
             { big: '0.6%', label: 'Fitch · technology-software default rate', tone: 'up' },
             { big: 'GROWTH', label: 'Blackstone software holdings · avg earnings · 2026', tone: 'gold' },
@@ -797,6 +832,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'value',
           title: 'VALUE vs ACCESS',
+          hostSlot: 'left', hostX: 150, hostRig: 1.15, hostTarget: [190, 610],
           left: { label: 'loan valuation', sub: 'periodic marks · judgment' },
           right: { label: 'redemption queue', sub: 'quarterly windows · caps' },
         }),
@@ -811,6 +847,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 600,
         scene: P('chipsRow', 'c9-fsb', {
           title: 'FSB · May 2026 — monitor, not condemn',
+          railLabel: 'THE WATCHLIST',
+          hostSlot: 'right', hostX: 1300, hostRig: 1.4, hostTarget: [1180, 455],
           chips: ['valuation discretion', 'limited data', 'bank interconnections'],
         }),
       },
@@ -877,6 +915,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('returnColumns', 'c10-columns', {
           mode: 'fund',
           title: 'Three answers — not one controlled experiment',
+          hostSlot: 'left', hostX: 660, hostRig: 1.4, hostTarget: [808, 600],
           cols: [
             { big: '8.9% vs 6.1%', label: 'BCRED Class I net · since inception vs leveraged loans', tag: 'manager-reported', tone: 'gold' },
           ],
@@ -887,6 +926,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 700,
         scene: P('returnColumns', 'c10-columns', {
           mode: 'index', title: '',
+          hostSlot: 'left', hostX: 480, hostRig: 1.4, hostTarget: [612, 600],
           cols: [
             { big: '8.9% vs 6.1%', label: 'BCRED Class I net · since inception', tag: 'manager-reported', tone: 'gold' },
             { big: '9.46%', label: 'Cliffwater direct-lending index · since 2004', tag: 'unlevered · gross of fees', tone: 'up' },
@@ -898,6 +938,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 700,
         scene: P('returnColumns', 'c10-columns', {
           mode: 'academic', title: '',
+          hostSlot: 'left', hostX: 285, hostRig: 1.4, hostTarget: [417, 600],
           cols: [
             { big: '8.9% vs 6.1%', label: 'BCRED Class I net · since inception', tag: 'manager-reported', tone: 'gold' },
             { big: '9.46%', label: 'Cliffwater index · since 2004', tag: 'unlevered · gross of fees', tone: 'up' },
@@ -915,6 +956,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 600,
         scene: P('chipsRow', 'c10-matter', {
           title: 'What stands between the coupon and your return',
+          railLabel: 'THE FEES AND FRICTION',
+          hostSlot: 'right', hostX: 1440, hostRig: 1.4, hostTarget: [1290, 455],
           chips: ['fees', 'fund leverage', 'valuation', 'selection', 'the benchmark'],
         }),
       },
@@ -963,6 +1006,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'intro',
           title: 'THE FIVE-QUESTION CHECKLIST',
+          hostSlot: 'right', hostX: 1550, hostRig: 1.4, hostHand: 'fist', hostTarget: [1416, 500],
           items: [] as string[],
         }),
       },
@@ -973,6 +1017,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'one',
           title: '',
           side: 'left',
+          hostSlot: 'right', hostX: 1550, hostRig: 1.4, hostHand: 'fist', hostTarget: [1416, 500],
           items: ['how much of the income is cash?'],
         }),
       },
@@ -983,6 +1028,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'two',
           title: '',
           side: 'right',
+          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -993,6 +1039,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'three',
           title: '',
           side: 'left',
+          hostSlot: 'right', hostX: 1550, hostRig: 1.4, hostHand: 'fist', hostTarget: [1416, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?'],
         }),
       },
@@ -1003,6 +1050,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'four',
           title: '',
           side: 'right',
+          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },
@@ -1013,6 +1061,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'five',
           title: '',
           side: 'left',
+          hostSlot: 'right', hostX: 1550, hostRig: 1.4, hostHand: 'fist', hostTarget: [1416, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?', 'what happens if I need my capital back?'],
         }),
       },
@@ -1024,7 +1073,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Private credit can be a valuable source of income and a useful financing mechanism for companies that public markets do not serve well.',
         pauseAfter: 600,
-        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
+        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640], nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
       },
       {
         vo: 'It can also transmit stress through a borrower\u2019s cash flow, weaken through its documents, surprise through its disclosures and constrain an investor through its fund structure.',

@@ -99,7 +99,14 @@ export function drawStageWorld(
   const bandTop = H * 0.10;
   const bandBottom = horizonY - H * 0.03;
   const setVariant = (frameContext().chapterIdx ?? 0) % 4;
-  if (setVariant === 1) {
+  // PART-3 R2 (F-13 — THE GHOST TILES): the trading-floor pane grid drew at
+  // 0.055-0.105 alpha with 0.10 strokes — committed enough to be read as
+  // "unloaded UI panels" behind the content (and directly behind statement
+  // type). Value discipline: the panes halve into a true whisper
+  // (≤0.05 fill, 0.06 strokes) and the variant SKIPS statement frames
+  // entirely — typography carries its own room.
+  const isStatement = frameContext().family === 'statement';
+  if (setVariant === 1 && !isStatement) {
     // THE TRADING FLOOR — a pane-grid wall: 3 × 6 window panes, one lit
     const cols = 6, rows = 3;
     const gx0 = W * 0.13, gx1 = W * 0.87;
@@ -110,13 +117,13 @@ export function drawStageWorld(
       for (let c = 0; c < cols; c++) {
         const px = gx0 + c * pw, py = gy0 + r * ph;
         const u = hash01(r * 17.3 + c * 7.7 + 5);
-        const a = 0.055 + u * 0.05;
+        const a = 0.028 + u * 0.022;
         ctx.fillStyle = c * rows + r === litPane
-          ? rgba(warm, 0.16)
+          ? rgba(warm, 0.09)
           : rgba(ink, a);
         roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
         ctx.fill();
-        ctx.strokeStyle = rgba(ink, 0.10);
+        ctx.strokeStyle = rgba(ink, 0.055);
         ctx.lineWidth = 2;
         roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
         ctx.stroke();

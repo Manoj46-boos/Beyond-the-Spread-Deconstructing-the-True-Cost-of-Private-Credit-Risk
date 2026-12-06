@@ -11,7 +11,7 @@ import { registerRect, registerFixed, registerText } from './collision';
 // EVENTS — the engine's own shake + ring + sparkle vocabulary, fired at the
 // exact instant the data arrives. Imports are stateless (pure functions of
 // t), so scrub-safety is preserved.
-import { impactRing, microShake, sparkles } from './effects';
+import { impactRing, microShake, sparkles, camState } from './effects';
 
 export interface Pt {
   x: number;
@@ -1814,6 +1814,18 @@ export function sceneTitle(
   maxW = 1500
 ): void {
   const ap = clamp01(p / 0.35);
+  // PART-3 R2 (F-01 — THE LEFT-EDGE TITLE CLIP): the serif title is READING
+  // text — like the source tag (PANEL-10), it must never be cropped by the
+  // stacked camera terms. The camera state is known (effects.camState), so
+  // the draw x compensates for the exact camera of THIS frame: the title's
+  // screen-space left edge is floored at 60px — under any push, truck or
+  // drift, the headline never loses its first letters again.
+  let xDraw = x;
+  {
+    const camS = camState.scale || 1;
+    const screenX = 960 + (camState.dx || 0) + (x - 960) * camS;
+    if (screenX < 60) xDraw = x + (60 - screenX) / camS;
+  }
   ctx.save();
   ctx.globalAlpha = ap;
   // U12 (market review §3.3): the headline serif weight rises 600 → 700 —
@@ -1829,16 +1841,16 @@ export function sceneTitle(
   const titleReg = (typeof p === 'number' ? p : 1) > 0.6;
   // U6: the box hugs the glyphs (cap top ~y-44, underline y+23) — the
   // padded box camera-lifted into the watermark band on wide shots
-  if (titleReg) registerRect(`sceneTitle:${text.slice(0, 16)}`, x, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
+  if (titleReg) registerRect(`sceneTitle:${text.slice(0, 16)}`, xDraw, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
   // v10 (PANEL-11): the title is reading text — the dotGrid badge plating it
   // was a shipped defect the rect-only guard could not see.
-  if (titleReg) registerText(`sceneTitle:${text.slice(0, 16)}`, x, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
+  if (titleReg) registerText(`sceneTitle:${text.slice(0, 16)}`, xDraw, y - 44, Math.min(ctx.measureText(text).width, maxW), 70);
   // B7 (market review — THE SERIF TITLE NEVER RENDERED): the 54px Fraunces
   // setFace above was immediately overridden by this fitText pass with
   // FONT_UI — every scene title shipped Inter, the design system's serif
   // promise died in the fit pass. The fit now carries the DISPLAY face:
   // the title the design system promises is the title that renders.
-  fitText(ctx, text, x, y, maxW, 54, 700, FONT_DISPLAY, roomInk().ink, titleReg);
+  fitText(ctx, text, xDraw, y, maxW, 54, 700, FONT_DISPLAY, roomInk().ink, titleReg);
   const tw = Math.min(ctx.measureText(text).width, maxW);
   // P2-3 (100-judge audit, Table 4 — "the underline = the film's tic"):
   // the same full-width gold underline under EVERY scene title was flagged
@@ -1851,11 +1863,11 @@ export function sceneTitle(
   ctx.fillStyle = PALETTE.gold;
   if (variant === 0) {
     const sw = tw * easeOutCubic(ap);
-    roundRect(ctx, x, y + 16, sw, 7, 3.5);
+    roundRect(ctx, xDraw, y + 16, sw, 7, 3.5);
     ctx.fill();
   } else if (variant === 1) {
     const sw = Math.min(96, tw) * easeOutCubic(ap);
-    roundRect(ctx, x, y + 16, sw, 7, 3.5);
+    roundRect(ctx, xDraw, y + 16, sw, 7, 3.5);
     ctx.fill();
   }
   // variant 2: no underline — type only

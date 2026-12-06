@@ -57,6 +57,12 @@ export interface SceneCtx {
    *  material alternates with the chapter rhythm without per-beat script
    *  changes. */
   chapterIdx: number;
+  /** PART-3 R3 (seam payload): a deterministic payload kind for THIS scene
+   *  group — 'host' | 'rule' | 'pulse'. Every 12s-cap re-split group carries
+   *  one, so a seam lands a CONTENT event (the presenter grips in / an
+   *  annotation rule draws on / the hero pulses), not a camera-only reframe.
+   *  Pure function of the group index. */
+  seamEvent: 'host' | 'rule' | 'pulse';
 }
 
 export type SceneDrawer = (g: SceneCtx) => void;

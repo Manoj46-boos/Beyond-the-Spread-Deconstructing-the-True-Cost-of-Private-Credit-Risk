@@ -2310,14 +2310,21 @@ export function drawStickmanV2(
     // P1 — THE LAPELS + THE GOLD TIE: the host's one brand accent. Two
     // lapel strokes open the jacket V; a slim champagne tie drops from the
     // collar knot with a live sway (the talk/walk clocks move the cloth).
+    // PART-3 R7 (F-09 — THE IDENTITY FLOOR): the lapels, tie knot, tie
+    // blade and pocket square are the character's SIGNATURE — at the side
+    // rigs (1.15-1.5) they drew as sub-5px whispers and the banker read as
+    // a generic figure. Every signature element is floored in SCREEN units
+    // (≥5px lapel stroke, ≥8px knot, ≥9px blade root, ≥8.5px square) via
+    // the same idFloor pattern the hands/eyes use — nameable at every rig.
     if (!prof && !worker) {
+      const idFloor = (local: number, screenMin: number) => Math.max(local, screenMin / Math.max(0.35, scale));
       const lapW = wC * 0.55;
       // U9: the lapels draw in the WARM NAVY shadow family (rgba of the
       // film's deep shadow navy) — they belonged to the cool blue-grey
       // contour family and vanished on the ivory; now they read as the
       // jacket's opening, in the one-light world the film draws in.
       ctx.strokeStyle = 'rgba(31, 41, 66, 0.92)';
-      ctx.lineWidth = 3.4;
+      ctx.lineWidth = idFloor(3.4, 5);
       ctx.lineCap = 'round';
       ctx.beginPath();
       ctx.moveTo(rX(0.95, wS * 0.42), rY(0.95, wS * 0.42));
@@ -2347,17 +2354,18 @@ export function drawStickmanV2(
         + (r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 6.5 : 0)
         + (r.smear ?? 0) * 3;
       const knotY = rY(0.995, 0) - 1.5, knotX = rX(0.995, 0);
+      const knotR = idFloor(6.2, 8);
       ctx.fillStyle = FIG.tie;
       ctx.beginPath();
-      ctx.ellipse(knotX, knotY + 2, 6.2, 4.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = FIG.tieDeep;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
-      ctx.ellipse(knotX, knotY + 2, 6.2, 4.6, 0, 0, Math.PI * 2);
+      ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
       ctx.stroke();
       const tipX = knotX + tieSway * 0.6, tipY = knotY + 26 + Math.abs(tieSway) * 0.3;
-      taper(ctx, knotX, knotY + 4, tipX, tipY, 7.4, 3.0, FIG.tie);
+      taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(7.4, 9), 3.0, FIG.tie);
       // the blade's centre crease — the silk read
       ctx.strokeStyle = rgba(FIG.tieDeep, 0.75);
       ctx.lineWidth = 1.5;
@@ -2372,11 +2380,12 @@ export function drawStickmanV2(
       // silhouette at feed scale.
       {
         const psX = rX(0.28, wW * 0.06), psY = rY(0.70, 0);
+        const psR = idFloor(7.5, 8.5);
         ctx.fillStyle = FIG.tie;
         ctx.beginPath();
-        ctx.moveTo(psX - 7.5, psY + 5);
-        ctx.lineTo(psX, psY - 6.5);
-        ctx.lineTo(psX + 7.5, psY + 5);
+        ctx.moveTo(psX - psR, psY + psR * 0.67);
+        ctx.lineTo(psX, psY - psR * 0.87);
+        ctx.lineTo(psX + psR, psY + psR * 0.67);
         ctx.closePath();
         ctx.fill();
         ctx.strokeStyle = FIG.tieDeep;
@@ -2846,10 +2855,20 @@ export function drawStickmanV2(
     // press-point shadow deepens one register (0.30 → 0.42) and widens
     // (24x10 → 30x12) so the junction reads at feed scale on both cream
     // and white surfaces.
-    ctx.fillStyle = rgba(PALETTE.shadow, 0.42);
-    ctx.beginPath();
-    ctx.ellipse(hand.ex, hand.ey, 30, 12, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
-    ctx.fill();
+    // PART-3 R2 (F-12 — THE SMUDGE ON THE DATA): the press shadow belongs
+    // to PRESSES (the point verb on a chart, the kContact lean). A GRIP —
+    // the fist holding a card edge or a letter corner — drew the same dark
+    // oval ON the held object's face (the end screen's teal card, the
+    // hero numerals), reading as a smear. Grips skip the shadow; the fist
+    // itself carries the contact.
+    const isGrip = r.contact?.hand === 'fist' || r.contact?.hand === 'count1'
+      || r.contact?.hand === 'count2' || r.contact?.hand === 'count3';
+    if (!isGrip || r.kContact) {
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.42);
+      ctx.beginPath();
+      ctx.ellipse(hand.ex, hand.ey, 30, 12, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
   // P0-2 + AUDIT-2 / 1.3 (report §10.2, C5): TWO GLYPHS — the fan at hero
   // scale, the mitten below rig scale 0.85 (BLUEPRINT: threshold 1.0 ->
@@ -2947,14 +2966,22 @@ export function drawStickmanV2(
     // clock (balance is a live act, not a decal). Gold rims + ink edges so
     // the stack reads at feed scale; the palm rides the 'open' glyph when
     // the scene does not override it.
+    // PART-3 R2 (F-21 — THE INVISIBLE STACK): at the side-host rigs the
+    // 13-unit coins drew as ~5px specks — the balance verb was unreadable.
+    // The stack is floored in SCREEN units: coin rx ≥ 13 local AND ≥ 16
+    // screen px (idFloor pattern), the stack grows to 7 coins, and the
+    // whole stack is drawn AFTER a 0.35-alpha press shadow so it sits ON
+    // the palm, not over it.
     notePropDraw('coinStack');
+    const idFloor = (local: number, screenMin: number) => Math.max(local, screenMin / Math.max(0.35, scale));
     const sway = Math.sin(t / 2400 + seed * 3.1) * 1.6;
-    for (let c = 0; c < 5; c++) {
-      const cy2 = hand.ey - 8 - c * 7.5;
+    const coinRx = idFloor(13, 16);
+    for (let c = 0; c < 7; c++) {
+      const cy2 = hand.ey - 8 - c * (coinRx * 0.58);
       const cxo = hand.ex + 14 + sway * (c / 4);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.beginPath();
-      ctx.ellipse(cxo, cy2, 13, 5.2, 0, 0, Math.PI * 2);
+      ctx.ellipse(cxo, cy2, coinRx, coinRx * 0.4, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = ink;
       ctx.lineWidth = 2;
@@ -3339,6 +3366,10 @@ export function drawStickmanV2(
   // the yaw/nod/boil transform stack. Host-only: the prof keeps his
   // beard, the worker his flat cap — the cast stays silhouette-separated.
   if (!worker && !prof) {
+    // PART-3 R7 (F-09): the bowler's band + brim are signature elements —
+    // floored in SCREEN units (≥8px band, ≥7px brim) so the hat reads at
+    // the side rigs too (hatS = the accumulated head transform scale).
+    const hatS = Math.max(0.3, scale * (r.faceScale ?? 1.1) * HEAD_SHRINK);
     // the crown — hard felt riding the skull's upper arc
     ctx.save();
     ctx.beginPath();
@@ -3355,23 +3386,25 @@ export function drawStickmanV2(
     ctx.ellipse(0, -33, 26, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
+    const bandH = Math.max(6, 8 / hatS);
     ctx.fillStyle = FIG.tie;
-    ctx.fillRect(-23, -30, 46, 6);
+    ctx.fillRect(-23, -30, 46, bandH);
     ctx.fillStyle = rgba('#FFFFFF', 0.18);
-    ctx.fillRect(-23, -30, 46, 2);
+    ctx.fillRect(-23, -30, 46, Math.max(2, bandH * 0.3));
     ctx.restore();
     // the brim — the stiff curled rim, just past the skull's width
     // U-08 (F-08): the brim lifts to −22 and thins (ry 5) — with the crest
     // retired, crown + band + brim reads as a bowler with a visible ivory
     // forehead sliver between brim and brows.
+    const brimRy = Math.max(5, 7 / hatS);
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -22, 33, brimRy, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba('#FFFFFF', 0.16);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, 5, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.ellipse(0, -22, 33, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

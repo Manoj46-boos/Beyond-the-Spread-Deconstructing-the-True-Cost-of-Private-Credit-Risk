@@ -131,29 +131,82 @@ const f1 = Math.min(tl.totalFrames - 1, Math.round(toS * FPS));
 const frames = f1 - f0 + 1;
 console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath}`);
 
-// ffmpeg image2pipe — the frames never touch disk
-const ff = spawn('ffmpeg', [
-  '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-  '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
-  '-pix_fmt', 'yuv420p', outPath,
-], { stdio: ['pipe', 'inherit', 'inherit'] });
+// ── PART-3 R9 / F-14: THE RENDER HARDENING ──────────────────────────────────
+// The image2pipe loop streams ~50k PNGs through an unchecked stdin pipe —
+// one interrupted write corrupts the stream and ffmpeg silently truncates
+// the film mid-render (reproduced: a decode error swallowed 587 of 600
+// frames). The default path now writes NUMBERED frame files to a temp dir
+// and encodes with ffmpeg's image2 demuxer:
+//   • resumable — `--resume` skips frames already on disk (a died Kaggle
+//     notebook re-runs the same cell and continues);
+//   • chunk-friendly — `--chapter N` names the dir per chapter, and the
+//     chapter MP4s concat losslessly into the full film;
+//   • same output — identical frames, same duration, same encode settings.
+// `--mode pipe` keeps the old streaming path for small test renders.
+const mode = arg('mode', 'frames');
+const resume = process.argv.includes('--resume');
+if (mode === 'pipe') {
+  const ff = spawn('ffmpeg', [
+    '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
+    '-pix_fmt', 'yuv420p', outPath,
+  ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
-let n = 0;
-const t0 = Date.now();
-for (let f = f0; f <= f1; f++) {
-  drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
-  ff.stdin.write(canvas.toBuffer('image/png'));
-  n++;
-  if (n % 500 === 0) {
-    const rate = n / ((Date.now() - t0) / 1000);
-    const etaMin = ((frames - n) / rate / 60).toFixed(1);
-    console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
+  let n = 0;
+  const t0 = Date.now();
+  for (let f = f0; f <= f1; f++) {
+    drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
+    ff.stdin.write(canvas.toBuffer('image/png'));
+    n++;
+    if (n % 500 === 0) {
+      const rate = n / ((Date.now() - t0) / 1000);
+      const etaMin = ((frames - n) / rate / 60).toFixed(1);
+      console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
+    }
   }
+  ff.stdin.end();
+  ff.on('close', (code) => {
+    const rate = n / ((Date.now() - t0) / 1000);
+    console.log(`done: ${n} frames · ${rate.toFixed(2)} fps avg · exit ${code}`);
+    console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
+    process.exit(code ?? 0);
+  });
+} else {
+  // the frames dir — one per render span, named for resume/chunk identity
+  const spanTag = chapter !== undefined
+    ? `chapter-${String(Number(chapter)).padStart(2, '0')}`
+    : `span-${f0}-${f1}`;
+  const framesDir = arg('frames-dir', path.join(REPO, '.render-frames', spanTag));
+  fs.mkdirSync(framesDir, { recursive: true });
+  let n = 0, skipped = 0;
+  const t0 = Date.now();
+  for (let f = f0; f <= f1; f++) {
+    const fp = path.join(framesDir, `f_${String(f).padStart(6, '0')}.png`);
+    if (resume && fs.existsSync(fp)) { skipped++; continue; }
+    drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
+    fs.writeFileSync(fp, canvas.toBuffer('image/png'));
+    n++;
+    if (n % 500 === 0) {
+      const rate = n / ((Date.now() - t0) / 1000);
+      const etaMin = ((frames - skipped - n) / rate / 60).toFixed(1);
+      console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
+    }
+  }
+  console.log(`frames written: ${n} · resumed/skipped: ${skipped} → ${framesDir}`);
+  const totalMs = ((Date.now() - t0) / 1000).toFixed(1);
+  console.log(`frame pass: ${totalMs}s (${(n / Math.max(0.001, (Date.now() - t0) / 1000)).toFixed(2)} fps render)`);
+  // encode — image2 demuxer over the numbered files (start_number matches
+  // the span so a mid-film chunk encodes with the right timestamps)
+  const ff = spawn('ffmpeg', [
+    '-y', '-framerate', String(FPS), '-start_number', String(f0),
+    '-i', path.join(framesDir, 'f_%06d.png'),
+    '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
+    '-pix_fmt', 'yuv420p', outPath,
+  ], { stdio: ['ignore', 'inherit', 'inherit'] });
+  ff.on('close', (code) => {
+    console.log(`done: ${n} frames encoded · exit ${code} → ${outPath}`);
+    console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
+    console.log(`full-film concat (after per-chapter renders): ffmpeg -f concat -safe 0 -i chapters.txt -c copy beyond-the-spread.mp4`);
+    process.exit(code ?? 0);
+  });
 }
-ff.stdin.end();
-ff.on('close', (code) => {
-  const rate = n / ((Date.now() - t0) / 1000);
-  console.log(`done: ${n} frames · ${rate.toFixed(2)} fps avg · exit ${code}`);
-  console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
-  process.exit(code ?? 0);
-});

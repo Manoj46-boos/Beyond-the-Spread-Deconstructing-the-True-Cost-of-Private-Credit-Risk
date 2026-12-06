@@ -102,3 +102,4 @@ tools/stitch-dolly.mjs
 
 # 100-judge panel BEFORE/AFTER deliverables (PNGs, metrics — not repo content)
 download/before-after/
+.render-frames/

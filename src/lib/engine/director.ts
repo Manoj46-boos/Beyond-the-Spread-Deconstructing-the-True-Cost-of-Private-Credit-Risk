@@ -5,7 +5,7 @@
  * grain, vignette, and the global light fades.
  */
 
-import { clamp01, easeInQuad, easeInOutSine, easeOutCubic } from './easing';
+import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
@@ -22,7 +22,7 @@ import { resetFigureRegistry } from './scale-law';
 // occupancy registry reset beside the scale-law reset.
 import { setFrameContext, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
-import { Stickman, POSES } from './stickman';
+import { Stickman, POSES, blendPose } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
 import {
   hostScene, letterRevealScene, chainFlowScene, statCardsScene, chipsRowScene,
@@ -859,6 +859,13 @@ export function drawFrame(
     groupFirstBeat && groupFirstBeat !== beat
       ? { ...groupFirstBeat.beat.scene, ...beat.beat.scene }
       : beat.beat.scene;
+  // PART-3 R3: the group's seam-payload kind — a deterministic content event
+  // ('host' = the presenter grips in, 'rule' = an annotation rule draws on,
+  // 'pulse' = the hero object pulses) that fires at EVERY group start,
+  // including the 12s-cap re-split seams (the camera-only reframe class).
+  const allGroups = groupsFor(tl);
+  const groupIdx = allGroups.indexOf(group);
+  const SEAM_EVENTS: Array<'host' | 'rule' | 'pulse'> = ['host', 'rule', 'pulse'];
   const g: SceneCtx = {
     ctx,
     W,
@@ -893,6 +900,8 @@ export function drawFrame(
     // 100-JUDGE PANEL / Phase 4 item 4.3: the beat's chapter index — the
     // value-plane rotation's key (theme.valuePlaneFor(g.chapterIdx)).
     chapterIdx: beat.chapter,
+    // PART-3 R3: this group's seam-payload kind (see the note above).
+    seamEvent: SEAM_EVENTS[((groupIdx % 3) + 3) % 3],
   };
 
   // scale context for non-1080p targets (design grid is 1920×1080)
@@ -904,8 +913,7 @@ export function drawFrame(
   // P1-2: + chapter hero moves, bigText anticipation, scene exits
   // PANEL-12 / P2-2+P2-6: + exit-grammar rotation (groupIdx) and the
   // reaction-shot push (sceneKey) — both deterministic in (gt, groupDur)
-  const allGroups = groupsFor(tl);
-  const groupIdx = allGroups.indexOf(group);
+  // (groupIdx was hoisted above the SceneCtx build for the seam payload)
   cameraV2(ctx, gt, groupDur, beat.beat.scene.type, beat.chapter, groupIdx, beat.beat.scene.sceneKey,
     groupIdx === allGroups.length - 1);
   // 1-2% scale punch that decays over 160ms right after each hard cut
@@ -1006,7 +1014,11 @@ export function drawFrame(
   {
     const slot = (beat.beat.scene as { hostSlot?: string }).hostSlot;
     if (slot === 'left' || slot === 'right') {
-      const aH = clamp01((gt - 300) / 700) * 0.96;
+      // alpha keys to the BEAT clock (bt runs continuously across the 12s
+      // re-split seams — PART-3 review note): the presenter arrives ONCE
+      // per scene run and PERSISTS through every seam, instead of fading
+      // out/in at each cap boundary (the B18 replayed-entrance class).
+      const aH = clamp01((bt - 300) / 700) * 0.96;
       // iterate (panel): the pointing hand overprinted the first card title in
       // upstreamFlow — scenes can pull the slot in with hostX, and the left
       // slot's default tightens 235→190 / rig 1.35→1.28 so the reach clears
@@ -1021,7 +1033,22 @@ export function drawFrame(
       // iterate: poseAt(speaking:false) settles to idle — the point gesture
       // must be explicit for the presenter read. A gentle bob rides the
       // draw's own breath sway; the arm holds the contact point pose.
-      const poseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
+      // PART-3 R6 (THE EVENT CLOCK): the presenter never holds one pose for
+      // more than ~4s — on a deterministic 4s cadence he re-keys to the
+      // wry attitude (a take-lite with brow + head tilt) for 900ms, then
+      // springs back to the point. Hash-keyed phase per sceneKey so scenes
+      // desync; pure function of gt (scrub-safe).
+      const phase = ((gt + hashStr(String((beat.beat.scene as { sceneKey?: string }).sceneKey ?? '')) * 4000) % 4000);
+      const takeP = phase < 900 ? clamp01(phase / 260) * (1 - clamp01((phase - 700) / 200)) : 0;
+      const baseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
+      const poseH = takeP > 0 ? blendPose(baseH, POSES.wry, takeP * 0.6) : baseH;
+      // PART-3 R1 (CONTACT IS MANDATORY): a beat may declare
+      // `hostTarget: [x, y]` (design space) + optional `hostHand`
+      // ('point' | 'fist') — the near arm IK-solves so the hand LANDS on
+      // the scene's hero object (the fingertip on the bar/pillar/row edge),
+      // instead of pointing vaguely across the frame.
+      const hostTarget = (beat.beat.scene as { hostTarget?: [number, number] }).hostTarget;
+      const hostHand = (beat.beat.scene as { hostHand?: 'point' | 'fist' }).hostHand ?? 'point';
       const hostBriefcase = (beat.beat.scene as { hostBriefcase?: boolean }).hostBriefcase === true;
       drawStickmanV2(ctx, hx, 756, rig, gt, {
         pose: poseH,
@@ -1030,6 +1057,9 @@ export function drawFrame(
         gazeY: 0.05,
         shadow: 0.85,
         briefcase: hostBriefcase || undefined,
+        ...(hostTarget
+          ? { contact: { x: hostTarget[0], y: hostTarget[1], hand: hostHand }, nod: takeP * 5 }
+          : {}),
       }, 90);
       registerRect('host-overlay', hx - 80, 756 - 320, 160, 320, 'content');
     }
@@ -1219,11 +1249,17 @@ export function drawFrame(
       ctx.restore();
     }
   }
-  // P1-2 (report): per-chapter entry style on each chapter's FIRST group
+  // P1-2 (report): per-chapter entry style on each chapter's FIRST group.
+  // PART-3 R4 (F-02): the old condition keyed the entry to the group's
+  // beatIdx — but every 12s-cap re-split group of a run carries the RUN'S
+  // first beat index, so the entry veil/wipe/iris REPLAYED at every seam
+  // (the pale slab wiping across the checklist chapter ~7 times). The entry
+  // is now keyed to ABSOLUTE chapter time: it draws exactly once, in the
+  // first 520ms of the chapter's first frame, immune to re-splitting.
   {
     const firstBeatOfChapter = tl.beats.find((b) => b.chapter === beat.chapter);
-    if (firstBeatOfChapter && group.beatIdx === tl.beats.indexOf(firstBeatOfChapter)) {
-      chapterEntry(ctx, W, H, gt, beat.chapter);
+    if (firstBeatOfChapter && t < firstBeatOfChapter.startMs + 520) {
+      chapterEntry(ctx, W, H, t - firstBeatOfChapter.startMs, beat.chapter);
     }
   }
   // P1-2: publish the exact camera so the guard asserts against what the
