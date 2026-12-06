@@ -197,7 +197,10 @@ export function bigTextScene(g: SceneCtx): void {
       // dialect of the same light).
       ctx.fillStyle = rgba(PALETTE.shadow, 0.18);
       ctx.fillText(ln, dx - 4, 0);
-      ctx.fillStyle = i === 1 ? PALETTE.goldDeep : PALETTE.inkDeep;
+      // U-02 (F-14): the punchline rides goldDisplay (#F0C568 ≈ 9:1 on the
+      // navy room) — was goldDeep (#9A742B ≈ 2.6:1), the dimmest element on
+      // the film's loudest frames.
+      ctx.fillStyle = i === 1 ? PALETTE.goldDisplay : PALETTE.inkDeep;
       ctx.fillText(ln, dx, 0);
       ctx.restore();
     });
@@ -216,13 +219,15 @@ export function bigTextScene(g: SceneCtx): void {
   // supportive underline
   // PHASE-0 round 2: the underline sits at 0.62H between line 2 (0.50H)
   // and the host (0.672H) — the three-element stack leaves no 20% gap.
-  const up2 = clamp01((t - 1500) / 700);
+  // U-09 (F-12): the underline draws at 900ms (was 1500) — the second
+  // event of the statement lands inside the market's 2.5–4s event bar.
+  const up2 = clamp01((t - 900) / 700);
   // MARKET REVIEW A4 (THE RULE BECOMES AN OBJECT): the underline was a bare
   // gold rule the host's fingertip hovered beside — the "stick balancing a
   // stick" read. The rule now ends in a gold end-cap knob the fist WRAPS,
   // and the gripped end yields 5px under his weight (the sag) once the grip
   // lands — the statement's rule is held, not decorated by.
-  const sag = 5 * clamp01((t - 2400) / 400);
+  const sag = 5 * clamp01((t - 1100) / 400);
   if (up2 > 0) {
     ctx.save();
     ctx.globalAlpha = up2;
@@ -271,11 +276,30 @@ export function bigTextScene(g: SceneCtx): void {
   // sparkle burst is GONE from the statement beat — celebration VFX
   // never sits on statement typography; the slam's own impact grammar
   // (micro-shake + ring) carries the emphasis.
+  // U-09 (F-12): the reading sweep — a slow gold light crosses each line
+  // once (3s..9s), the statement's third and fourth events after the slam
+  // and the underline/host. The market bar for a hold: a visible event
+  // every 2.5–4s; this keeps the 12s statement windows alive.
+  if (t > 3000 && t < 9000) {
+    const u = ((t - 3000) / 3000) % 2; // one pass per line
+    const ly = H * 0.30 + (u > 1 ? 190 : 0);
+    const sx = W / 2 - 700 + ((u % 1) * 1400);
+    const g2 = ctx.createLinearGradient(sx - 160, 0, sx + 160, 0);
+    g2.addColorStop(0, 'rgba(240,197,104,0)');
+    g2.addColorStop(0.5, 'rgba(240,197,104,0.16)');
+    g2.addColorStop(1, 'rgba(240,197,104,0)');
+    ctx.save();
+    ctx.fillStyle = g2;
+    ctx.fillRect(sx - 160, ly - 90, 320, 140);
+    ctx.restore();
+  }
   // PHASE-4 (report §11 Phase 4) + Table 2 receipt 8: the count host's
   // alpha keys to BEAT time (a 12s-cap re-split group no longer replays his
   // entrance mid-count) and commits to the 0.85 floor / 180ms ramp — he
   // arrives after the slam at full presence instead of condensing.
-  const hp = g.beatT < 2200 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 2200) / 180);
+  // U-09 (F-12): arrival 2200 → 900ms — the presenter lands inside the
+  // event bar instead of 2.2s after the words.
+  const hp = g.beatT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 900) / 180);
   if (hp > 0) {
     const pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
     // v3 (panel P0-3): v2 renderer — one body style across the whole film
@@ -291,7 +315,7 @@ export function bigTextScene(g: SceneCtx): void {
     // 5px under the grip, and the figure stands at 1360 (was 1400) so the
     // target sits 127px from the shoulder vs the 131px envelope: the hand
     // LANDS instead of hovering short of a bare line.
-    const sinceLand = t - 2200;
+    const sinceLand = g.beatT - 900;
     const squash = sinceLand >= 0 && sinceLand < 300
       ? Math.sin((sinceLand / 300) * Math.PI)
       : 0;
@@ -300,7 +324,7 @@ export function bigTextScene(g: SceneCtx): void {
     // gesture is work; the sleeves roll. Driven inside drawStickmanV2
     // from the pose's own rHand count glyph (cuff at the forearm, on
     // the body's ivory) so every count host inherits it.
-      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 2200 } }, 31);
+      drawStickmanV2(ctx, 1360, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: 1300, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
   }
 }
 
@@ -314,7 +338,14 @@ export function stampCardScene(g: SceneCtx): void {
   // a typography-first frame) + the stamp/sub declared so the caption pill
   // stops printing the words already on screen.
   bg(g, 221, 0.55, 0.88, 0, false);
-  declareOnScreenHeadline(((s.stamp as string) || 'RECORD HIGHS') + ' ' + ((s.sub as string) || ''));
+  // U-01 (audit F-01/F-02/F-03): the stamp renders the beat's AUTHORED words
+  // (s.words two-liner) with a per-beat kicker and a verdict tone — the
+  // frame color and the mark follow the verdict (✓ approval, strike bar
+  // caution, bare frame balance) instead of a hardcoded teal check.
+  const stampLines = (s.words as string[] | undefined) ?? [(s.stamp as string) || 'RECORD HIGHS'];
+  const verdict = (s.tone as 'up' | 'down' | 'gold') ?? 'gold';
+  const stampFrameCol = verdict === 'down' ? PALETTE.down : verdict === 'up' ? PALETTE.up : PALETTE.gold;
+  declareOnScreenHeadline(stampLines.join(' ') + ' ' + ((s.sub as string) || ''));
   // P3 hero register: the stamp SLAM shakes at HERO.shakePx (ambient
   // scenes had no shake at all here — the stamp now flinches like the
   // bigText block does).
@@ -329,18 +360,21 @@ export function stampCardScene(g: SceneCtx): void {
   // RECEIPTS" register: what is being stamped and why). The stamp holds
   // 0.44H, the sub at cy+180 (~0.61H), the host envelope 0.667H+.
   {
-    const kp = clamp01((t - 150) / 450);
+    // U-01: the kicker is the beat's OWN context line (s.kicker); no beat
+    // ships a hardcoded header anymore (F-02).
+    const kickerTxt = (s.kicker as string) || '';
+    const kp = kickerTxt ? clamp01((t - 150) / 450) : 0;
     if (kp > 0) {
       ctx.save();
       ctx.globalAlpha = kp;
-      const kx = 'THE RECEIPTS — CHECK THE RECORD';
+      const kx = kickerTxt;
       setFont(ctx, 34, 700);
       const tw = ctx.measureText(kx).width;
       ctx.fillStyle = rgba(PALETTE.white, 0.85);
       roundRect(ctx, W / 2 - tw / 2 - 30, H * 0.18 - 30, tw + 60, 60, 30);
       ctx.fill();
       ctx.lineWidth = 2.5;
-      ctx.strokeStyle = rgba(PALETTE.up, 0.6);
+      ctx.strokeStyle = rgba(stampFrameCol, 0.6);
       roundRect(ctx, W / 2 - tw / 2 - 30, H * 0.18 - 30, tw + 60, 60, 30);
       ctx.stroke();
       // F-05: inkSoft (#C7CDDD) on the 85%-white pill measured ~1.6:1 — the
@@ -367,18 +401,18 @@ export function stampCardScene(g: SceneCtx): void {
     // arrival travel, the slam read.
     const scale = 1 + (1 - easeOutBack(ap)) * 0.55;
     ctx.scale(scale, scale);
-    const txt = (s.stamp as string) || 'RECORD HIGHS';
-    // MARKET-VISUAL iterate: the stamp word crowded its own plate/frame at
-    // the arrival scale (letter ink reached the knockout edge). Cap the ink
-    // width at 1045 base px — at the 1.55 slam peak the widest frame stays
-    // inside the frame budget (1165 × 1.55 ≈ 1806 < 1920).
-    let fs = 110;
+    // U-01 (F-01): the stamp's own words — one or two lines. Ink uses the
+    // TONE main family (dark enough to read on the white knockout plate;
+    // vivid/goldDisplay are reserved for ink-on-navy, the bigText register).
+    const line1 = stampLines[0];
+    const line2 = stampLines[1];
+    let fs = line2 ? 84 : 110;
     setFont(ctx, fs, 700, FONT_DISPLAY);
-    let tw = ctx.measureText(txt).width;
-    while (fs > 64 && tw > 1045) {
+    let tw = Math.max(ctx.measureText(line1).width, line2 ? ctx.measureText(line2).width : 0);
+    while (fs > 56 && tw > 1045) {
       fs -= 4;
       setFont(ctx, fs, 700, FONT_DISPLAY);
-      tw = ctx.measureText(txt).width;
+      tw = Math.max(ctx.measureText(line1).width, line2 ? ctx.measureText(line2).width : 0);
     }
     // v8 (vision panel): the stamp frame strokes crossed THROUGH the
     // letterforms and muddied the R-E-C. A white knockout plate behind the
@@ -390,16 +424,16 @@ export function stampCardScene(g: SceneCtx): void {
     if (!ghost) {
       ctx.save();
       ctx.fillStyle = 'rgba(255,255,255,0.92)';
-      roundRect(ctx, -tw / 2 - 44, -104, tw + 88, 148, 16);
+      roundRect(ctx, -tw / 2 - 44, -104, tw + 88, line2 ? 196 : 148, 16);
       ctx.fill();
       ctx.restore();
     }
-    // stamp frame
-    ctx.strokeStyle = PALETTE.up;
+    // stamp frame — the border color is the verdict (U-01)
+    ctx.strokeStyle = stampFrameCol;
     ctx.lineWidth = 10;
-    roundRect(ctx, -tw / 2 - 60, -110, tw + 120, 170, 18);
+    roundRect(ctx, -tw / 2 - 60, -110, tw + 120, line2 ? 218 : 170, 18);
     ctx.stroke();
-    ctx.fillStyle = PALETTE.up;
+    ctx.fillStyle = TONE(verdict).main;
     // v8.1 root-cause fix: the word drew LEFT-anchored at local x=0 (the
     // frame/plate geometry assumes a centred word), so the stamp started at
     // the frame's centre line and overflowed right — the frame's edges cut
@@ -407,7 +441,12 @@ export function stampCardScene(g: SceneCtx): void {
     // reviews kept flagging; the knockout plate alone couldn't fix it
     // because the plate shares the same centred assumption.
     ctx.textAlign = 'center';
-    ctx.fillText(txt, 0, 24);
+    if (line2) {
+      ctx.fillText(line1, 0, -6);
+      ctx.fillText(line2, 0, fs * 0.95);
+    } else {
+      ctx.fillText(line1, 0, 24);
+    }
     ctx.restore();
     return tw;
   };
@@ -418,27 +457,39 @@ export function stampCardScene(g: SceneCtx): void {
   // HERO.ringScale from the stamp's centre, the same slam grammar the
   // bigText block carries.
   impactRing(ctx, cx, cy, t, 500, 240, HERO.ringScale);
-  // checkmark + sub
+  // checkmark + sub — U-01 (F-03): the mark follows the verdict. 'up' keeps
+  // the teal check; 'down' gets a red strike bar; 'gold' gets no mark (the
+  // bare frame carries the balance verdict).
   const cp = clamp01((t - 700) / 700);
   if (cp > 0) {
     ctx.save();
     ctx.globalAlpha = cp;
-    ctx.strokeStyle = PALETTE.up;
-    ctx.lineWidth = 14;
-    ctx.lineCap = 'round';
-    // v8.1 recheck: the check sat at cx+250 — inside the word's extent,
-    // its 14px strokes striking the letterforms. It now clears the stamp
-    // frame entirely (frame edge is cx + tw/2 + 60).
+    // v8.1 recheck: the mark sat at cx+250 — inside the word's extent,
+    // its strokes striking the letterforms. It clears the stamp frame
+    // entirely (frame edge is cx + tw/2 + 60).
     const cxx = cx + tw / 2 + 130;
     const cyy = cy + 40;
-    ctx.beginPath();
-    ctx.moveTo(cxx - 26, cyy);
-    ctx.lineTo(cxx - 6, cyy + 20 * easeOutCubic(cp));
-    ctx.stroke();
-    if (cp > 0.4) {
+    if (verdict === 'up') {
+      ctx.strokeStyle = PALETTE.up;
+      ctx.lineWidth = 14;
+      ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(cxx - 6, cyy + 20);
-      ctx.lineTo(cxx + 30, cyy - 26 * clamp01((cp - 0.4) / 0.6));
+      ctx.moveTo(cxx - 26, cyy);
+      ctx.lineTo(cxx - 6, cyy + 20 * easeOutCubic(cp));
+      ctx.stroke();
+      if (cp > 0.4) {
+        ctx.beginPath();
+        ctx.moveTo(cxx - 6, cyy + 20);
+        ctx.lineTo(cxx + 30, cyy - 26 * clamp01((cp - 0.4) / 0.6));
+        ctx.stroke();
+      }
+    } else if (verdict === 'down') {
+      ctx.strokeStyle = PALETTE.downVivid;
+      ctx.lineWidth = 12;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(cxx - 28, cyy - 20 * easeOutCubic(cp));
+      ctx.lineTo(cxx + 28, cyy + 18 * easeOutCubic(cp));
       ctx.stroke();
     }
     ctx.textAlign = 'center';
@@ -1211,9 +1262,14 @@ export function commentPromptScene(g: SceneCtx): void {
   // the comment field. "Real comment UI has a sender identity" was the
   // panel's read; tag-chip → comment. The trailing ellipsis text is gone
   // (read as a truncation bug).
+  // U-03 (F-04): the bubbles are THIS film's comments — the checklist's five
+  // questions and the private-credit vocabulary the video just taught. The
+  // old market-sentiment set ("gas prices got me", "sentiment side 100%")
+  // belonged to a different channel's video and broke the social proof on
+  // the exact beat whose job is comments.
   const comments = [
-    'the market side, honestly', 'a bit of both, honestly', 'sentiment side 100%',
-    'gas prices got me', 'my portfolio disagrees with my mood',
+    'cash income first, for us', 'recovery protection, always', 'liquidity — we got burned in 2024',
+    'ask for the PIK share', 'the gate clause decides it',
   ];
   // B2 (market review — BUBBLES PACK, NOT COLLIDE): the per-index slot put
   // two clamped bubbles into the same region of one row, printing one

@@ -706,17 +706,20 @@ export function drawRoomRail(
     ];
     tags.forEach(([fx, label, col]) => {
       const tx = W * fx;
-      ctx.fillStyle = rgba(PALETTE.chipBg, 0.92);
-      roundRect(ctx, tx, fy - 10, 76, 30, 8);
+      // F-24 (V18): the rail chips rendered as empty dark pills — 24px text
+      // on a 76×30 chip at 0.75-alpha borders. 30px type on 88×36 chips at
+      // 0.95 borders; the label reads at the feed twin.
+      ctx.fillStyle = rgba(PALETTE.chipBg, 0.94);
+      roundRect(ctx, tx, fy - 12, 88, 36, 9);
       ctx.fill();
-      ctx.strokeStyle = rgba(col, 0.75);
-      ctx.lineWidth = 2.5;
-      roundRect(ctx, tx, fy - 10, 76, 30, 8);
+      ctx.strokeStyle = rgba(col, 0.95);
+      ctx.lineWidth = 3;
+      roundRect(ctx, tx, fy - 12, 88, 36, 9);
       ctx.stroke();
       ctx.fillStyle = col;
-      setFont(ctx, 24, 700, FONT_UI);
+      setFont(ctx, 30, 700, FONT_UI);
       ctx.textAlign = 'center';
-      ctx.fillText(label, tx + 38, fy + 14);
+      ctx.fillText(label, tx + 44, fy + 18);
     });
     ctx.fillStyle = rgba(PALETTE.down, 0.7);
     ctx.beginPath();

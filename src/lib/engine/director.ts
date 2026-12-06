@@ -292,7 +292,12 @@ Object.assign(HERO_MOVES, {
   2: { scene: 'upstreamFlow', move: 'truck', amt: 170 },       // c3 — follow the payment upstream
   3: { scene: 'defaultGrid', move: 'pullback', amt: 0.15 },    // c4 — the whole portfolio breathes out
   4: { scene: 'capWaterfall', move: 'push', amt: 0.12 },       // c5 — into the waterfall
-  5: { scene: 'covenantClock', move: 'truck', amt: -150 },     // c6 — the two timelines pan
+  5: { scene: 'covenantClock', move: 'truck', amt: -90 },      // c6 — the two timelines pan
+                                                               // U-04 (F-05): was -150 — the truck +
+                                                               // push + drift crossed the certified
+                                                               // edge and clipped the serif title
+                                                               // ("onceptual…") for 41s of screen
+                                                               // time. -90 keeps the headline on-frame.
   6: { scene: 'fraudDocs', move: 'push', amt: 0.13 },          // c7 — into the documents
   7: { scene: 'maturityWall', move: 'truck', amt: 130 },       // c8 — the schedule pans
   8: { scene: 'valueLiquidity', move: 'pullback', amt: 0.16 }, // c9 — the split screen breathes out
@@ -542,6 +547,24 @@ function cameraV2(
   // frame). The static-plate scenes stop reading as parked pages.
   if ((sceneType === 'quoteCard' || sceneType === 'takeaways') && reactionAt(sceneKey, gt, groupDur) === 0) {
     camScale += 0.035 * easeInOutSine(clamp01(gt / Math.max(6000, groupDur * 0.8)));
+  }
+  // U-04 (F-05): THE CONTENT-EDGE FLOOR. The collision guard certified the
+  // caption/title/watermark bands but never swept the frame's left/right
+  // CONTENT edges under the stacked camera terms (drift + whip + hero truck
+  // + reframe can compound to ±120px+). Empirical evidence: the ch6
+  // covenantClock serif title drew as "onceptual — not a guaranteed
+  // sequence" for 41s — the "C" off-frame. screen_x = 960 + camX +
+  // (design_x − 960)·scale, so the worst left content (the x=110 serif
+  // title, 50px margin) stays on-frame while |camX| ≤ 960 − 900·scale.
+  // The bound is symmetric (protects right-edge content too), a pure
+  // function of the current scale, and sits BEFORE the reaction push (the
+  // reaction is a guard-exempt close-up beat that may crop by design).
+  {
+    const edge = 960 - 900 * camScale;
+    if (edge > 0) {
+      if (camX > edge) camX = edge;
+      if (camX < -edge) camX = -edge;
+    }
   }
   // PANEL-12 / P2-6 (report §14.6): THE REACTION SHOT — a held-expression
   // beat on the twist (c8-fund), the paradox resolve (c7-paradox) and the
@@ -988,20 +1011,27 @@ export function drawFrame(
       // upstreamFlow — scenes can pull the slot in with hostX, and the left
       // slot's default tightens 235→190 / rig 1.35→1.28 so the reach clears
       // every shipped card edge.
-      const hx = (beat.beat.scene as { hostX?: number }).hostX ?? (slot === 'left' ? 190 : 1687);
-      const rig = (beat.beat.scene as { hostRig?: number }).hostRig ?? 1.28;
+      // F-18 (V12): the slot hosts read as decoration — a ~130px figure at
+      // the frame edge pointing across a 200px gap. Defaults rise to rig
+      // 1.5 and the slot pulls inward (left 190→230, right 1687→1640) so
+      // the presenter reads as a PRESENTER; scenes can still pin their own
+      // hostX/hostRig. U-12: scenes can also arm the briefcase prop.
+      const hx = (beat.beat.scene as { hostX?: number }).hostX ?? (slot === 'left' ? 230 : 1640);
+      const rig = (beat.beat.scene as { hostRig?: number }).hostRig ?? 1.5;
       // iterate: poseAt(speaking:false) settles to idle — the point gesture
       // must be explicit for the presenter read. A gentle bob rides the
       // draw's own breath sway; the arm holds the contact point pose.
       const poseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
+      const hostBriefcase = (beat.beat.scene as { hostBriefcase?: boolean }).hostBriefcase === true;
       drawStickmanV2(ctx, hx, 756, rig, gt, {
         pose: poseH,
         alpha: aH,
         look: slot === 'left' ? 0.45 : -0.45,
         gazeY: 0.05,
         shadow: 0.85,
+        briefcase: hostBriefcase || undefined,
       }, 90);
-      registerRect('host-overlay', hx - 70, 756 - 270, 140, 270, 'content');
+      registerRect('host-overlay', hx - 80, 756 - 320, 160, 320, 'content');
     }
   }
   // MARKET VISUAL REVIEW B4 (FURNITURE THAT READS AS ARTIFACTS): the
@@ -1363,6 +1393,11 @@ export function drawFrame(
   // plate with the brand letterform, the strongest possible first
   // impression at the feed, and the fade-out joins the same one-light
   // language.
+  // U-14 (F-15): the comment above never matched the pixels — the veil
+  // rode PALETTE.ink (ivory #F2EFE6 ≈ 95% white) with a ~190px K: frame 0
+  // read as a blank light slide with a small logo on a midnight brand.
+  // Frame 0 is now the brand plate itself: full-bleed navy, a 300px K
+  // lockup, the serif channel title and the film's promise line.
   const fadeIn = 1 - clamp01(t / 320);
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   const veil = Math.max(fadeIn, fadeOut);
@@ -1370,9 +1405,19 @@ export function drawFrame(
     ctx.fillStyle = rgba(PALETTE.ink, veil);
     ctx.fillRect(0, 0, W, H);
     if (fadeIn > 0.02) {
+      // the brand plate — navy ground so the K and the title own frame 0
+      ctx.fillStyle = '#0B1326';
+      ctx.fillRect(0, 0, W, H);
       ctx.save();
-      ctx.globalAlpha = fadeIn * 0.92;
-      drawK3D(ctx, W / 2, H / 2 - 30, 190, 1, 0, false);
+      ctx.globalAlpha = fadeIn * 0.95;
+      drawK3D(ctx, W / 2, H / 2 - 110, 300, 1, 0, false);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#F2EFE6';
+      ctx.font = `700 84px ${FONT_DISPLAY}`;
+      ctx.fillText('BEYOND THE SPREAD', W / 2, H / 2 + 190);
+      ctx.fillStyle = '#9FA9C0';
+      ctx.font = `600 34px ${FONT_UI}`;
+      ctx.fillText('where the yield comes from — and where it breaks', W / 2, H / 2 + 250);
       ctx.restore();
     }
   }

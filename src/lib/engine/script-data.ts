@@ -92,6 +92,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('stampCard', 'c1-words', {
           stamp: 'YIELD / COLLAPSE',
+          kicker: 'THE PITCH FILE',
+          tone: 'gold',
           sub: 'two compressions of one answer — both wrong',
         }),
       },
@@ -243,18 +245,18 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Now follow the payment upstream. A business sells a product or service. It pays employees, suppliers, rent and operating costs. It funds necessary investment and working capital. What remains helps service debt.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
       },
       {
         vo: 'That is the ultimate source of sustainable cash interest: the borrower\u2019s ability to generate cash.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
       },
       {
         vo: 'If the loan pays in cash, the fund receives that cash. The fund then pays its own financing costs, management fees and other expenses. What remains can support distributions and changes in the investor\u2019s net asset value.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '', hostSlot: 'left', hostX: 112, hostRig: 1.15 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
       },
       {
         vo: 'This is why distribution yield and total return are not interchangeable.',
@@ -328,12 +330,31 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'build',
           title: 'ILLUSTRATION — NOT A FORECAST',
           count: 100, defaults: 0, recovery: 60,
+          // U-11 (F-17): the build frame shows the model's zero-default
+          // baseline (100 loans × 10% coupon = 10.0 units; 0 defaults →
+          // 0 destroyed; 10.0 pre-expense) so the counter column is
+          // populated from the first second instead of leaving the right
+          // half empty for ~10s. Derived from the model, not invented.
+          counters: [
+            { big: '10.0', label: 'interest at zero defaults', tone: 'up' },
+            { big: '0.0', label: 'principal destroyed', tone: 'down' },
+            { big: '10.0', label: 'pre-expense result', tone: 'gold' },
+          ],
         }),
       },
       {
         vo: 'Assume six borrowers default at the end of the year, pay no interest that year, and return sixty percent of principal. The other ninety-four pay interest and repay principal at par.',
         pauseAfter: 650,
-        scene: P('defaultGrid', 'c4-grid', { mode: 'defaults', title: '', count: 100, defaults: 6, recovery: 60 }),
+        scene: P('defaultGrid', 'c4-grid', { mode: 'defaults', title: '', count: 100, defaults: 6, recovery: 60,
+          // U-11 (F-17): the defaults beat's model state IS the count beat's
+          // arithmetic (6 defaults × 0.4 loss = 2.4 destroyed; 94 × 0.1 =
+          // 9.4 interest; 7.0 net) — the counters ride along so the right
+          // column never empties while the red stamps pop on the left.
+          counters: [
+            { big: '9.4', label: 'interest collected', tone: 'up' },
+            { big: '−2.4', label: 'principal destroyed', tone: 'down' },
+            { big: '7.0', label: 'pre-expense result', tone: 'gold' },
+          ] }),
       },
       {
         vo: 'The performing loans generate 9.4 units of interest. The defaults destroy 2.4 units of principal. Before fund expenses, financing costs and taxes, that leaves seven units of net income and principal change.',
@@ -366,6 +387,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c4-same', {
           stamp: 'SAME DEFAULTS',
+          kicker: 'THE 100-LOAN MODEL',
+          tone: 'down',
           sub: 'different economic outcome — recovery decides',
         }),
       },
@@ -467,7 +490,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right' }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostBriefcase: true }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
@@ -576,6 +599,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c6-balance', {
           stamp: 'NOT CASH YET',
+          kicker: 'THE PIK TRAP',
+          tone: 'down',
           sub: 'a rising balance is not a rising cash payment',
         }),
       },
@@ -650,6 +675,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c7-lesson', {
           words: ['COLLATERAL IS ONLY', 'AS REAL AS ITS PAPER'],
+          kicker: 'THE ALLEGED REGISTER',
+          tone: 'down',
           sub: 'existence · ownership · uniqueness · disclosure',
         }),
       },
@@ -709,6 +736,7 @@ export const SCRIPT: ChapterSpec[] = [
           title: 'What a maturity actually starts',
           chips: ['refinance normally', 'pay a higher spread', 'extend / raise equity', 'restructure'],
           focus: 'ONLY A SUBSET FAIL',
+          focusTab: 'THE OUTCOME',
         }),
       },
       {
@@ -717,6 +745,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c8-sequence', {
           words: ['A SEQUENCE,', 'NOT ONE WALL'],
+          kicker: 'THE MATURITY WALL',
+          tone: 'down',
           sub: 'near-term maturity × weak cash × low value × thin sponsor support',
         }),
       },
@@ -808,6 +838,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c9-both', {
           stamp: 'BOTH REAL',
+          kicker: 'THE GATE FILE',
+          tone: 'gold',
           sub: 'the gate was real · so were the liquidity resources',
         }),
       },
@@ -892,6 +924,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c10-survives', {
           words: ['WHAT SURVIVES', 'IS THE RETURN'],
+          kicker: 'THE RETURN EVIDENCE',
+          tone: 'gold',
           sub: 'after losses · fees · financing · changes in value',
         }),
       },
@@ -938,6 +972,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'one',
           title: '',
+          side: 'left',
           items: ['how much of the income is cash?'],
         }),
       },
@@ -947,6 +982,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'two',
           title: '',
+          side: 'right',
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -956,6 +992,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'three',
           title: '',
+          side: 'left',
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?'],
         }),
       },
@@ -965,6 +1002,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'four',
           title: '',
+          side: 'right',
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },
@@ -974,6 +1012,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'five',
           title: '',
+          side: 'left',
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?', 'what happens if I need my capital back?'],
         }),
       },
@@ -998,6 +1037,8 @@ export const SCRIPT: ChapterSpec[] = [
         voStyle: 'reveal',
         scene: P('stampCard', 'c11-neither', {
           stamp: 'NOT A TRAP',
+          kicker: 'THE WORK',
+          tone: 'up',
           sub: 'not free money either — compensation for the work',
         }),
       },

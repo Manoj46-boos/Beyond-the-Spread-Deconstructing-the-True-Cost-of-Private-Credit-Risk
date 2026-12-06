@@ -296,10 +296,19 @@ function drawMouthV2(
     // C1 FIX: cavity alpha 0.50 → 0.32 and the tongue hint 0.38 → 0.26 —
     // the open mouth reads as a soft articulated shape, never as the black
     // void that out-massed the eyes in every talking frame.
-    ctx.fillStyle = 'rgba(28,22,16,0.32)';
+    // U-16 (F-10): the cavity drops to 0.18 AND the opening gains a 1.5px
+    // lighter rim — at close-up the filled dark ellipse read as a black
+    // slab glued under the nose; the rim makes the shape read as LIPS.
+    ctx.fillStyle = 'rgba(28,22,16,0.18)';
     ctx.beginPath();
     ctx.ellipse(cx, cy + rh * 0.18, rw * 0.62, rh * 0.5, 0, 0, Math.PI * 2);
     ctx.fill();
+    // the lip rim — one light stroke around the opening
+    ctx.strokeStyle = rgba('#FDFCF8', 0.35);
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rw, rh, 0, 0, Math.PI * 2);
+    ctx.stroke();
     // the tongue hint — one warm arc at the cavity's floor
     ctx.fillStyle = rgba(PALETTE.down, 0.26);
     ctx.beginPath();
@@ -934,6 +943,14 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // U-07 (F-07): the contour stroke — ivory-on-ivory hands merged into
+    // the objects they grip (the board edge, the held cards). The mass
+    // now carries the film's one deep-navy ink edge, so every contact
+    // verb reads as a HAND on the thing it holds.
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     // the thumb bar across the fist — the closed-hand read
     taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06,
       x + Math.sin(a + 1.15) * s * 0.52, y + Math.cos(a + 1.15) * s * 0.52,
@@ -1010,6 +1027,12 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
+    // U-07 (F-07): the contour stroke on the point palm mass (the
+    // white-on-white merge killed the film's core contact verbs).
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     return;
   }
   // ── 100-JUDGE VISUAL AUDIT (Phase 1) — THE OPEN PALM ──
@@ -1048,6 +1071,12 @@ export function handGlyph(
     ctx.beginPath();
     roundRect(ctx, -hs * 0.52, -hs * 0.40, hs * 1.04, hs * 0.82, hs * 0.32);
     ctx.fill();
+    // U-07 (F-07): the wedge carries the ink edge too — the open palm
+    // reads against the ivory sleeve and the objects it touches.
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(2, hs * 0.10);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     ctx.restore();
     // four separated fingers — the count glyph's PROVEN finger path (roots
     // buried in the wedge, quadratic-capped tips, fan ±0.30 rad breathing
@@ -1108,6 +1137,11 @@ export function handGlyph(
       }
     }
     ctx.fill();
+    // U-07 (F-07): the pinch mass takes the ink edge as well.
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(2, s * 0.11);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     ctx.restore();
     // the index — curls from the mass to the pinch point (1.0s out)
     taper(ctx, x + Math.sin(fa) * s * 0.18, y + Math.cos(fa) * s * 0.18,
@@ -1187,6 +1221,15 @@ export function handGlyph(
   }
   ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
   ctx.fill();
+  // U-07 (F-07): THE MITTEN'S CONTOUR — the last white-on-white merge.
+  // The mitten is the film's resting/presenting hand at every feed scale;
+  // the deep-navy edge separates it from the ivory sleeve, the board and
+  // every held object, and fills the thumb notch's claw read (the lobe is
+  // part of the same stroked union path, so its edge is ink, not a gap).
+  ctx.strokeStyle = FIG.contour;
+  ctx.lineWidth = Math.max(2, s * 0.12);
+  ctx.lineJoin = 'round';
+  ctx.stroke();
   return;
 }
 
@@ -1663,12 +1706,15 @@ export function drawStickmanV2(
   // v3 — THE PRESENCE GLOW: the luminous figure is lit from within. One
   // soft warm radial behind the whole body lifts him off the navy room
   // (the dark-theme replacement for the light film's subject halo).
+  // U-16 (F-09/F-25): alpha 0.14 → 0.06 and radius ×0.8 — at 0.14 the
+  // radial rendered as a hard bright DISC parked behind the head/torso
+  // (a spotlight artifact). At 0.06 it reads as ambient key-light wrap.
   if (alpha > 0.05) {
     const gx = cx, gy = groundY - 165 * scale;
-    const gr = 250 * scale;
+    const gr = 200 * scale;
     const gg = ctx.createRadialGradient(gx, gy, gr * 0.1, gx, gy, gr);
-    gg.addColorStop(0, rgba(PALETTE.white, 0.14 * alpha));
-    gg.addColorStop(0.55, rgba(PALETTE.gold, 0.07 * alpha));
+    gg.addColorStop(0, rgba(PALETTE.white, 0.06 * alpha));
+    gg.addColorStop(0.55, rgba(PALETTE.gold, 0.03 * alpha));
     gg.addColorStop(1, rgba(PALETTE.gold, 0));
     ctx.fillStyle = gg;
     ctx.beginPath();
@@ -3249,9 +3295,13 @@ export function drawStickmanV2(
   // gives the silhouette a name at 26px feed height (the Alan-Becker test:
   // identify the character from the outline alone). Drawn in head-local
   // units so it rides the yaw/nod transform stack; ink, like the contour.
-  // The worker keeps his flat cap (a cap plus a tuft reads as a costume
-  // error); every other variant carries the crest — one family silhouette.
-  if (!worker) {
+  // U-08 (F-08): ONE ACCESSORY PER HEAD. The crest drew for every !worker
+  // head AND the bowler drew on top of it — the host's close-up rendered a
+  // dark swimming cap with a gold stripe (crown + band + brim + crest
+  // stacked on a ~100px skull). The crest now belongs to the prof variant
+  // only; the host wears the bowler, the worker the flat cap — three
+  // cast silhouettes, one accessory each.
+  if (!worker && prof) {
     // v3 — THE SWEPT CAP: a smooth side-parted hair mass riding the egg's
     // crown (clipped to the skull), thicker over the right temple and
     // tapering to the part on the left. A NEW silhouette: the light film's
@@ -3311,14 +3361,17 @@ export function drawStickmanV2(
     ctx.fillRect(-23, -30, 46, 2);
     ctx.restore();
     // the brim — the stiff curled rim, just past the skull's width
+    // U-08 (F-08): the brim lifts to −22 and thins (ry 5) — with the crest
+    // retired, crown + band + brim reads as a bowler with a visible ivory
+    // forehead sliver between brim and brows.
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -20, 33, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -22, 33, 5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba('#FFFFFF', 0.16);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, -20, 33, 6, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.ellipse(0, -22, 33, 5, 0, Math.PI * 1.06, Math.PI * 1.55);
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

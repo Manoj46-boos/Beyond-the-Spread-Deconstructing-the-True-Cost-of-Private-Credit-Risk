@@ -836,11 +836,6 @@ export class Stickman {
     // down or slightly out" at the rendered rig — the swing amplitude
     // rises to ±47° (armAmp 1.42 -> 1.7 on the ±27° leg extremes) so the
     // fists pass the hip line and the swing reads at 1080p.
-    const armAmp = 1.7;
-    const lAUw = -lLU * armAmp - 7;
-    const rAUw = -rLU * armAmp + 7;
-    const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
-    const swingR = liftR / (17 * Math.max(0.3, S) || 1);
     // MARKET VISUAL REVIEW C1 (THE DEAD-COLUMN WALK): the old fold added a
     // ONE-SIDED +10..40° offset — on the forward arm it bent the forearm
     // OUTWARD (extending the reach, which reads as straight), on the
@@ -852,10 +847,21 @@ export class Stickman {
     // keeps ~16-30° so the elbow never snaps straight. At the 2.4 rig the
     // forearm-to-upper-arm angle now swings 16°↔72° every stride — visible
     // at 1080p and at the 320 twin. Pure function of the stride clock.
+    // U-13 (F-19): the motion strip showed ONE arm holding a near-constant
+    // high-elbow pump — a "carrying a tray" arm. The swing span drops to
+    // the ±31° register (armAmp 1.7 → 1.15) and the fold binds to the
+    // FORWARD-swing window (base 14, peak 56, gated 0.7..1.0 by the lift):
+    // the trailing arm stays near-straight, the fist pumps only as the
+    // arm swings front — the answer-the-gait read the benchmark walks have.
+    const armAmp = 1.15;
+    const lAUw = -lLU * armAmp - 7;
+    const rAUw = -rLU * armAmp + 7;
+    const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
+    const swingR = liftR / (17 * Math.max(0.3, S) || 1);
     const foldFor = (aUw: number, swing: number): number => {
       // 0 = arm fully back, 1 = arm fully forward (swing span ±27° × amp)
       const norm = clamp01((aUw + 27 * armAmp + 7) / (54 * armAmp));
-      return (16 + 56 * Math.pow(norm, 1.15)) * (0.78 + 0.22 * swing);
+      return (14 + 42 * Math.pow(norm, 1.15)) * (0.7 + 0.3 * swing);
     };
     const foldL = foldFor(lAUw, swingL);
     const foldR = foldFor(rAUw, swingR);
