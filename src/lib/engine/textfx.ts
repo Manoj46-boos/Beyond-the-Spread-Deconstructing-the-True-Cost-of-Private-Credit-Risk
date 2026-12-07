@@ -9,7 +9,7 @@ import { PALETTE, FONT_UI, FONT_DISPLAY, rgba, roundRect, setFont, TYPE_FLOOR, m
 import { Stickman, walkIn } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
 import { registerPill, registerFixed, guardYieldFixed, guardYieldContent, guardCamera } from './collision';
-import { captionDuplicatesHeadline } from './scene-context';
+import { captionDuplicatesHeadline, wordInHeadline } from './scene-context';
 // PHASE 4 (FEED THUMB-STOP): the chapter divider joins the stage system.
 import { drawStageWorld } from './stage';
 
@@ -200,7 +200,23 @@ export function drawCaptions(
   // the caption returns the moment the narration moves past it. Pure
   // function of (tMs, declared text) — scrub-safe, no timing change.
   // Gated behind style.dedup: only the 16:9 path opts in (see CaptionStyle).
-  if (style.dedup && captionDuplicatesHeadline(rows.flat().map((wd) => wd.w))) return;
+  //
+  // U-07 (audit F-09 — THE WHOLE-SENTENCE STAND-DOWN): the binary dedup
+  // suppressed entire caption windows that merely OVERLAPPED the headline —
+  // on statement beats the pill vanished for whole sentences while the VO
+  // ran (pixel-verified: no pill at c4-question gt 1.2-2.1s), so sound-off
+  // viewers lost the sentence entirely and the sparse statement frames
+  // lost their bottom band. Now: a MAJORITY overlap (the sentence IS the
+  // headline) still stands the pill down; a minority overlap (>=2 duplicate
+  // words) keeps the pill and dims only those words to 0.35 — the narration
+  // stays readable, the duplicated words stop competing with the serif.
+  let dimWords: Set<string> | null = null;
+  if (style.dedup) {
+    const rowWords = rows.flat().map((wd) => wd.w);
+    if (captionDuplicatesHeadline(rowWords)) return;
+    const dups = rowWords.filter((w) => wordInHeadline(w));
+    if (dups.length >= 2) dimWords = new Set(dups);
+  }
 
   const rowH = fontSize + 22;
   const totalH = rows.length * rowH + 24;
@@ -369,19 +385,23 @@ export function drawCaptions(
         const k = 1 + 0.06 * Math.sin(clamp01(since / 260) * Math.PI);
         const ww = ctx.measureText(w.w).width;
         ctx.save();
+        if (dimWords?.has(w.w)) ctx.globalAlpha *= 0.45; // U-07: dimmed duplicates
         ctx.translate(x + ww / 2, y);
         ctx.scale(k, k);
         ctx.fillStyle = PALETTE.goldInk;
         ctx.fillText(w.w, -ww / 2, 0);
         ctx.restore();
       } else {
-        ctx.fillStyle = spoken ? PALETTE.ink : rgba('#8B93A9', 0.85);
+        // U-07: duplicate-of-headline words dim to 0.35 (see the dedup note)
+        const dimW = dimWords?.has(w.w) ? 0.35 : 1;
+        ctx.fillStyle = spoken ? rgba(PALETTE.ink, dimW) : rgba('#8B93A9', 0.85 * dimW);
         ctx.fillText(w.w, x, y);
       }
       if (style.mode === 'karaoke' && activeW) {
         const ww = ctx.measureText(w.w).width;
         const sweep = clamp01((tMs - w.t) / Math.max(w.d, 80));
         ctx.fillStyle = PALETTE.upVivid;                  // the teal karaoke sweep
+        if (dimWords?.has(w.w)) ctx.globalAlpha *= 0.45;  // U-07: dimmed duplicates
         roundRect(ctx, x - 2, y + fontSize * 0.6, (ww + 4) * easeOutQuad(sweep), 8, 4);
         ctx.fill();
       }

@@ -106,7 +106,15 @@ export function drawStageWorld(
   // (≤0.05 fill, 0.06 strokes) and the variant SKIPS statement frames
   // entirely — typography carries its own room.
   const isStatement = frameContext().family === 'statement';
-  if (setVariant === 1 && !isStatement) {
+  // AUDIT F-12/U-12: the vault arc, the night-city skyline and the
+  // boardroom mullions all read as ghost furniture behind statement type
+  // (the skyline IS the bar-chart motif measured behind bigText frames;
+  // the vault's arc read as a stray mark on ch7's statements). The
+  // statement doctrine extends to the whole band: typography carries its
+  // own room — the plate, the floor band and the one-light shaft remain.
+  if (isStatement) {
+    // no architecture on statement frames
+  } else if (setVariant === 1) {
     // THE TRADING FLOOR — a pane-grid wall: 3 × 6 window panes, one lit
     const cols = 6, rows = 3;
     const gx0 = W * 0.13, gx1 = W * 0.87;

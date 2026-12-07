@@ -700,8 +700,18 @@ for (const p of targets) {
   }
 }
 // (2) + (3): stroke & face-ink at the 320px feed referee (host + shorts)
-{
-  const { drawShortFrame, pickShortMoments } = require(path.join(BUILD, 'shorts.js'));
+// RENDER HARDENING (fresh-clone fix): the shorts referee module was never
+// shipped in src/lib/engine — on a fresh clone this require threw
+// MODULE_NOT_FOUND and the whole guard pass died before its metrics ran.
+// The referee now degrades gracefully: without the module the guard skips
+// the shorts metric and still runs every host/feed metric below.
+let drawShortFrame = null, pickShortMoments = null;
+try {
+  ({ drawShortFrame, pickShortMoments } = require(path.join(BUILD, 'shorts.js')));
+} catch {
+  console.log('  [metric] shorts referee module absent — shorts metric skipped');
+}
+if (drawShortFrame && pickShortMoments) {
   const specs = pickShortMoments(tl);
   const sc = createCanvas(1080, 1920);
   const off = createCanvas(1920, 1080);

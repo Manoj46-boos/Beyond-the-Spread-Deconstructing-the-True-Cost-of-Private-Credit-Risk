@@ -289,6 +289,11 @@ export const SCRIPT: ChapterSpec[] = [
             { big: 'VALUE', label: 'total return also moves with what remains', tone: 'gold' },
           ],
           caption: 'a distribution alone is an incomplete scorecard',
+          // F-16 (audit): the beat shipped a 60%-empty frame — two cards on
+          // a void with no subject. The slot host enters beside the row
+          // (U-02 centers the row beside his envelope) and points at the
+          // lead card.
+          hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [505, 430],
         }),
       },
       {
@@ -299,13 +304,13 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'When the reference rate rises, the lender\u2019s contractual coupon can rise. The borrower\u2019s cash interest bill rises too.',
         pauseAfter: 600,
-        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '', hostSlot: 'left' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '', hostSlot: 'left', hostReact: { atMs: 1400, pose: 'leanIn' } }),
       },
       {
         vo: 'So the feature that can protect the investor\u2019s income can also weaken the company producing that income.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '', hostSlot: 'left' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '', hostSlot: 'left', hostReact: { atMs: 1200, pose: 'serious' } }),
       },
       {
         vo: 'That is the first break point: the coupon becomes too expensive for the business.',
@@ -455,6 +460,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['“DID IT DEFAULT?”', 'IS THE WRONG QUESTION'],
           sub: 'what changed · what did the lender receive · how much cash comes back?',
           tone: 'gold',
+          // U-12 (audit F-06): the dot field the statement DESCRIBES — the
+          // film's own 6.2% default rate, six defaults in the 100-loan pool.
+          dotPayoff: { total: 100, gold: 6, label: 'of every 100 loans — the default the question asks about' },
         }),
       },
       {
@@ -488,7 +496,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1520, 470] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458] }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -504,12 +512,15 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['SENIOR SECURED', '≠ FULL REPAYMENT'],
           sub: 'priority depends on the documents and the collateral — not the label',
           tone: 'down',
+          // U-12: the statement's own evidence — 22 of 53 defaulting issuers
+          // recovered near par (the c5-dispersion data, on the statement).
+          dotPayoff: { total: 53, gold: 22, label: 'of 53 defaulting issuers recovered near par' },
         }),
       },
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1520, 470] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458] }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
@@ -596,7 +607,7 @@ export const SCRIPT: ChapterSpec[] = [
         // fill the center column and the note runs under every standing
         // slot — a presenter would plate both. The seam event carries the
         // content cadence here.)
-        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question' }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
       },
       {
         vo: 'If thirty of those earnings are assumed future savings rather than current operating earnings, a lender asking a more conservative question might compare the same debt with eighty. That is 6.25 times.',
@@ -713,10 +724,11 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('chipsRow', 'c7-work', {
           title: 'What serious credit work includes',
           railLabel: 'THE CREDIT FILE',
-          // (no slot host: the 4-chip rail + wrapped second row fill both
-          // side columns — a standing presenter would plate the chips. The
-          // scene's seam event + rail label carry the content cadence.)
+          // F-16 (audit): the presenter returns — U-02's envelope-aware wrap
+          // means the rail wraps AROUND him instead of plating behind his
+          // head, so the beat carries a subject without the occlusion.
           chips: ['reconcile financing', 'check collateral', 'map related entities', 'ask who owns what'],
+          hostSlot: 'right', hostX: 1600, hostRig: 1.4,
         }),
       },
       {
@@ -815,6 +827,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 5', 'TOMORROW\u2019S PRINCIPAL'],
           sub: 'servicing today\u2019s interest ≠ refinancing tomorrow\u2019s principal',
           tone: 'down',
+          // U-12: the maturity wall's own split — 37% of principal comes due
+          // 2026-2028, 63% towers behind it (the c8-wall data).
+          dotPayoff: { total: 100, gold: 63, label: 'of every 100 dollars of principal comes due after 2028' },
         }),
       },
     ],
@@ -832,7 +847,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'value',
           title: 'VALUE vs ACCESS',
-          hostSlot: 'left', hostX: 150, hostRig: 1.15, hostTarget: [190, 610],
+          hostSlot: 'left', hostX: 150, hostRig: 1.15, hostTarget: [345, 560],
           left: { label: 'loan valuation', sub: 'periodic marks · judgment' },
           right: { label: 'redemption queue', sub: 'quarterly windows · caps' },
         }),
@@ -1105,6 +1120,8 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['KNOW WHERE IT BREAKS.', 'GET PAID FOR IT.'],
           sub: 'the best investors have already priced the break',
           tone: 'gold',
+          // U-12: the checklist the film ends on — five questions, all gold.
+          dotPayoff: { total: 5, gold: 5, label: 'the five questions behind every yield' },
         }),
       },
       {

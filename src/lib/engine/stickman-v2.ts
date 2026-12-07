@@ -738,7 +738,12 @@ export function limb2(
   // presenting pose actually carries) show the elbow/knee hinge, and the
   // disc radius rises 0.33 → 0.42×wJ so the joint reads as anatomy, not as
   // a bump the eye must find.
-  if (rawBend > 0.45) {
+  // U-11 (audit, close-up evidence 955s/1089s): at bends just UNDER the
+  // gate (near-straight knees and soft elbows) the two bone caps met
+  // without a joint mass and the seam read as a break in the limb. The
+  // gate lowers to 0.32 so every visible bend carries the hinge; the disc
+  // stays a hinge hint (0.42×wJ), so straight limbs still stay clean.
+  if (rawBend > 0.32) {
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.arc(jx, jy, wJ * 0.42 * jointK, 0, Math.PI * 2);
@@ -2977,14 +2982,26 @@ export function drawStickmanV2(
     const sway = Math.sin(t / 2400 + seed * 3.1) * 1.6;
     const coinRx = idFloor(13, 16);
     for (let c = 0; c < 7; c++) {
-      const cy2 = hand.ey - 8 - c * (coinRx * 0.58);
+      const cy2 = hand.ey - 10 - c * (coinRx * 0.72);
       const cxo = hand.ex + 14 + sway * (c / 4);
+      // F-18 (audit, 835s): seven overlapping flat ellipses read as one
+      // ambiguous gold lump at the 1.6 rig. Each coin now draws as a DISC —
+      // a darker-gold side edge + the lit top face + an inner rim ring —
+      // so the balance reads as a stack of coins, not a beehive.
+      ctx.fillStyle = PALETTE.goldDeep;
+      roundRect(ctx, cxo - coinRx, cy2 - coinRx * 0.42, coinRx * 2, coinRx * 0.56, coinRx * 0.3);
+      ctx.fill();
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.beginPath();
-      ctx.ellipse(cxo, cy2, coinRx, coinRx * 0.4, 0, 0, Math.PI * 2);
+      ctx.ellipse(cxo, cy2 - coinRx * 0.16, coinRx, coinRx * 0.40, 0, 0, Math.PI * 2);
       ctx.fill();
       ctx.strokeStyle = ink;
       ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.9);
+      ctx.lineWidth = Math.max(1.5, 2 / Math.max(0.35, scale));
+      ctx.beginPath();
+      ctx.ellipse(cxo, cy2 - coinRx * 0.16, coinRx * 0.62, coinRx * 0.24, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
   }
@@ -3384,6 +3401,15 @@ export function drawStickmanV2(
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.ellipse(0, -33, 26, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
+    ctx.stroke();
+    // U-11 (audit): below rig ~1.4 the crown's dark felt merged into the
+    // head mass and the bowler read as "swept hair". The dome now carries
+    // its own rim — an ivory edge floored to ≥1.2 screen px — so hat and
+    // skull separate at every side rig (the three-second silhouette test).
+    ctx.strokeStyle = rgba('#F5F2E9', 0.4);
+    ctx.lineWidth = Math.max(1.2, 2.2 / hatS);
+    ctx.beginPath();
+    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
     const bandH = Math.max(6, 8 / hatS);

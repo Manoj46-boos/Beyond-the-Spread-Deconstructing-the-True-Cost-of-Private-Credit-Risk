@@ -98,6 +98,16 @@ export function captionDuplicatesHeadline(windowWords: string[]): boolean {
   return hits / ws.length >= DEDUP_THRESHOLD;
 }
 
+/** U-07 (audit F-09): is this single word already on screen in the serif
+ *  headline? The minority-overlap caption window keeps the pill and dims
+ *  only these words (0.35 alpha) instead of standing the whole window
+ *  down — sound-off viewers keep the sentence on statement beats. */
+export function wordInHeadline(word: string): boolean {
+  if (!headlineWords.length) return false;
+  const n = normWord(word);
+  return !!n && headlineWords.includes(n);
+}
+
 // ── PANEL-12 / P2-6 (report §14.6): REACTION SHOTS ───────────────────────────
 // The missing emotional grammar: three held-expression beats per film — on
 // the twist (c8-fund), the paradox resolve (c7-paradox) and the final
@@ -125,9 +135,16 @@ export const REACTIONS: Record<string, ReactionSpec> = {
   // land on this film's twist beats: the paradox resolve (c4-question),
   // the alleged-fraud reveal (c7-fundamental) and the patience payoff
   // (c9-balance). c2-host / c10-host keep their working windows.
-  'c4-question': { atFrac: 0.30, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 960, py: 560 },
-  'c7-fundamental': { atFrac: 0.32, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 960, py: 560 },
-  'c9-balance': { atFrac: 0.35, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 960, py: 560 },
+  // AUDIT F-11: these three are bigText beats — the old pivot (960,560)
+  // aimed at EMPTY composition (the camera pushed into the space between
+  // the type and the floating host, the DOF washed the lower half, and the
+  // underline's end-cap visually speared his wrist). The pivots retarget
+  // to the measured presenter head: hostX2 ≈ 1400, face ≈ 505 design px.
+  // (The director's register subtracts 140 from spec py, so py 645 ≈ 505
+  // effective.) The close-up now lands ON the character.
+  'c4-question': { atFrac: 0.30, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.paradox, px: 1400, py: 645 },
+  'c7-fundamental': { atFrac: 0.32, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.fund, px: 1400, py: 645 },
+  'c9-balance': { atFrac: 0.35, durMs: AMP.reactionWindowMs, amp: AMP.reactionAmp.three, px: 1400, py: 645 },
   // U25 (Market Visual Review §4.4.5 — REACTION CLOSE-UPS AT THE REVEALS):
   // the reaction register was staged on three scenes; the report asks for
   // the film's six REVEAL beats. Two more host-keyed reveals join: the c2

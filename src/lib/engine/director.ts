@@ -22,7 +22,7 @@ import { resetFigureRegistry } from './scale-law';
 // occupancy registry reset beside the scale-law reset.
 import { setFrameContext, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
-import { Stickman, POSES, blendPose } from './stickman';
+import { Stickman, POSES, blendPose, type Pose } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
 import {
   hostScene, letterRevealScene, chainFlowScene, statCardsScene, chipsRowScene,
@@ -368,8 +368,13 @@ function cameraV2(
     camScale = 1.0 + 0.06 * pushT;
   } else if (isStatement) {
     // STATEMENT: dead still for 500ms, then the dolly releases into it.
+    // U-05 (audit F-07): the widest statements auto-fit at 1660px, and the
+    // full dolly (0.94 + 0.28 = 1.22) pushed the final letter flush to the
+    // right frame edge (pixel-verified at 405s). The dolly caps at 1.12 —
+    // the travel stays felt (18% growth), the headline keeps its margin at
+    // every camera state.
     const rel = easeInOutSine(clamp01((gt - 500) / Math.max(1, groupDur - 500)));
-    camScale = 0.94 + (AMP.bigTextDolly + 0.04) * rel;
+    camScale = 0.94 + Math.min(AMP.bigTextDolly + 0.04, 0.18) * rel;
   } else {
     const target = sceneType === 'bigText' ? AMP.bigTextDolly : isComparison ? -0.036 : AMP.scenePush;
     // PHASE-3 (report §11 Phase 3): the camera base was probed as a presenting-
@@ -725,11 +730,18 @@ function chapterEntry(ctx: CanvasRenderingContext2D, W: number, H: number, gt: n
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
   } else if (style === 2) {
-    // wipe — a warm slab slides off right, revealing the scene behind it
+    // wipe — a warm slab slides off right, revealing the scene behind it.
+    // U-06 (audit F-10): the slab was #FFFCF4 — chapters 3/7/11 opened on a
+    // near-white flash against the midnight brand (the exit fades were
+    // already re-specced to navy; the entry was not). The slab now carries
+    // the film's own deep navy with the gold leading edge the K-wipe uses.
     const x = easeOutCubic(p) * W;
-    ctx.globalAlpha = 0.42 * fade + 0.12;
-    ctx.fillStyle = '#FFFCF4';
+    ctx.globalAlpha = 0.46 * fade + 0.14;
+    ctx.fillStyle = '#0B1326';
     ctx.fillRect(x, 0, W - x, H);
+    ctx.globalAlpha = 0.5 * fade;
+    ctx.fillStyle = 'rgba(217,169,60,0.55)';
+    ctx.fillRect(x - 6, 0, 6, H);
   } else {
     // K-wipe — the brand's own sweep opens the chapter (a lighter, faster
     // pass of the chapter-card transition)
@@ -1018,7 +1030,10 @@ export function drawFrame(
       // re-split seams — PART-3 review note): the presenter arrives ONCE
       // per scene run and PERSISTS through every seam, instead of fading
       // out/in at each cap boundary (the B18 replayed-entrance class).
-      const aH = clamp01((bt - 300) / 700) * 0.96;
+      // F-15 (audit, cov-lite/seesaw evidence): the 700ms ramp left the
+      // presenter a half-alpha ghost 0.7s INTO a beat (57% at 0.7s) — the
+      // ramp tightens to 420ms so he commits inside the market's event bar.
+      const aH = clamp01((bt - 300) / 420) * 0.96;
       // iterate (panel): the pointing hand overprinted the first card title in
       // upstreamFlow — scenes can pull the slot in with hostX, and the left
       // slot's default tightens 235→190 / rig 1.35→1.28 so the reach clears
@@ -1042,6 +1057,24 @@ export function drawFrame(
       const takeP = phase < 900 ? clamp01(phase / 260) * (1 - clamp01((phase - 700) / 200)) : 0;
       const baseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
       const poseH = takeP > 0 ? blendPose(baseH, POSES.wry, takeP * 0.6) : baseH;
+      // U-03 (audit F-04/F-11 — THE ACTING PASS): a beat may arm
+      // `hostReact: { atMs, pose }` — at beat-local time the presenter
+      // blends toward the named pose (260ms in, 700ms hold, 250ms release)
+      // and returns. This is the character REACTING to the scene's own
+      // events (the 10% numeral lands, the stamp pops, the seesaw tilts)
+      // instead of holding a pointing statue through the beat.
+      // Deterministic, scrub-safe; the wry take above still runs between
+      // reactions (the blend input is the live poseH, not the base).
+      const react = (beat.beat.scene as { hostReact?: { atMs?: number; pose?: string } }).hostReact;
+      let poseH2 = poseH;
+      if (react && react.pose) {
+        const dt = bt - (react.atMs ?? 0);
+        const k = dt >= 0 && dt < 950
+          ? Math.min(1, dt / 260) * (1 - Math.max(0, (dt - 700) / 250))
+          : 0;
+        const rp = (POSES as unknown as Record<string, Pose | undefined>)[react.pose];
+        if (k > 0 && rp) poseH2 = blendPose(poseH, rp, k);
+      }
       // PART-3 R1 (CONTACT IS MANDATORY): a beat may declare
       // `hostTarget: [x, y]` (design space) + optional `hostHand`
       // ('point' | 'fist') — the near arm IK-solves so the hand LANDS on
@@ -1051,7 +1084,7 @@ export function drawFrame(
       const hostHand = (beat.beat.scene as { hostHand?: 'point' | 'fist' }).hostHand ?? 'point';
       const hostBriefcase = (beat.beat.scene as { hostBriefcase?: boolean }).hostBriefcase === true;
       drawStickmanV2(ctx, hx, 756, rig, gt, {
-        pose: poseH,
+        pose: poseH2,
         alpha: aH,
         look: slot === 'left' ? 0.45 : -0.45,
         gazeY: 0.05,

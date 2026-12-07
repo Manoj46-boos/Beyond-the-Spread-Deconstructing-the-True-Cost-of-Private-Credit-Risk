@@ -285,6 +285,47 @@ export function bigTextScene(g: SceneCtx): void {
     }
     ctx.restore();
   }
+  // U-01 (audit F-01 — THE DROPPED SUB-LINE): bigTextScene never drew
+  // s.sub — roughly twenty statement beats lost their scripted descriptor
+  // ("the exchange · and the cash ultimately expected", "priority depends
+  // on the documents and the collateral — not the label", …) while the
+  // frame read as finished. The sub renders right-aligned in the dead band
+  // under the rule (or above it when a dotPayoff field owns the lower
+  // band), shrink-then-fit to the host's measured envelope, with a short
+  // gold tick tying it to the rule. Arrives with the rule (900ms), reads
+  // as part of the statement, never collides with the presenter.
+  const sub = String(s.sub ?? '');
+  if (sub) {
+    const sp = clamp01((t - 1000) / 600);
+    if (sp > 0) {
+      const hostBodyLeft = hostX2 - 110; // the measured presenter envelope
+      const maxW = Math.max(420, hostBodyLeft - 160);
+      ctx.save();
+      ctx.globalAlpha = sp;
+      setFont(ctx, 30, 600, FONT_UI);
+      let s2 = 30;
+      while (ctx.measureText(sub).width > maxW && s2 > 24) {
+        s2 -= 1;
+        setFont(ctx, s2, 600, FONT_UI);
+      }
+      let txt = sub;
+      if (ctx.measureText(txt).width > maxW) {
+        const words = txt.split(' ');
+        while (words.length && ctx.measureText(words.join(' ') + ' …').width > maxW) words.pop();
+        txt = words.length ? words.join(' ') + ' …' : txt;
+      }
+      const y = payoff ? H * 0.545 : captionSafeY(H * 0.645, 30);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(txt, hostBodyLeft - 30, y);
+      const tw2 = ctx.measureText(txt).width;
+      ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+      roundRect(ctx, hostBodyLeft - 30 - tw2, y + 14, Math.min(88, tw2), 5, 2.5);
+      ctx.fill();
+      ctx.restore();
+      registerText(`bigText:sub`, hostBodyLeft - 30 - tw2, y - 30, tw2, 46);
+    }
+  }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — bigText lands the
   // film's loudest words, so it gets the film's loudest frame: a 2-frame
   // white accent at 8% alpha right after the slam (the block is solid at
@@ -326,7 +367,18 @@ export function bigTextScene(g: SceneCtx): void {
   // event bar instead of 2.2s after the words.
   const hp = g.beatT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 900) / 180);
   if (hp > 0) {
-    const pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
+    // F-11 (audit): the statement host now ACTS during the reaction
+    // window — the same reactionAt() clock the camera push consumes blends
+    // him toward the 'aha' register (brow 0.8, smile, open reach) and
+    // raises the face 1.5x, so the close-up lands on a performance, not a
+    // zoom into a statue. The grip contact holds through the take (the
+    // IK solve runs after the blend in drawStickmanV2).
+    const rP = reactionAt(g.beat.scene.sceneKey, g.t, g.d);
+    let pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
+    if (rP > 0.02) {
+      const k = Math.min(1, rP * 1.25);
+      pose = blendPose(pose, POSES.aha, k * 0.85);
+    }
     // v3 (panel P0-3): v2 renderer — one body style across the whole film
     // P1-1 (report): +30% (0.9 → 1.17); ground 756 → 726 (envelope bottom 768,
     // clear of the worst-case 2-row pill envelope 776).
@@ -351,7 +403,7 @@ export function bigTextScene(g: SceneCtx): void {
       // the body's ivory) so every count host inherits it.
       // PART-3 R2 (F-08): the host x is MEASURED — he stands clear of the
       // line-2 tail under every punchline length.
-      drawStickmanV2(ctx, hostX2, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, contact: { x: hostX2 - 60, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
+      drawStickmanV2(ctx, hostX2, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, faceScale: rP > 0.1 ? 1.5 : undefined, contact: { x: hostX2 - 60, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
   }
 }
 
@@ -1367,7 +1419,13 @@ export function commentPromptScene(g: SceneCtx): void {
   // scene x > ~1753 off the frame edge, so the card ends at 1750 with the
   // fist gripping its left edge against the dark room, clear of the head
   // band and the sub column.
-  const hcx = W * 0.805 + 100, hcy = H * 0.635 - 185;
+  // AUDIT U-10 (F-evidence 1616/1634s): at -185 the 190x118 card spanned
+  // y 442-560 — straight across the head band (head 422-500 at rig 1.25),
+  // printing over the face edge. The card drops to the CHEST line
+  // (-100 -> card top 527), 27px clear of the chin; the fist re-solves to
+  // the card's left edge (103px from the shoulder, inside the 140px
+  // envelope) — the hold stays, the face is never covered.
+  const hcx = W * 0.805 + 100, hcy = H * 0.635 - 100;
   // PART-3 R2 (F-06 — THE TRUNCATED COMMENT): the held card grew 140×96 →
   // 190×118 and the text shrinks-then-fits across 4 rows — the longest
   // shipped comment ("liquidity — we got burned in 2024") now reads IN

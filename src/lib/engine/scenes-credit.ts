@@ -22,6 +22,8 @@ import { drawStickmanV2, talkAt } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, declareHostContact } from './collision';
+import { frameContext } from './composition';
+import { frameContext } from './composition';
 
 // ── shared scene prologue ────────────────────────────────────────────────────
 
@@ -119,6 +121,12 @@ function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: st
   ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
   ctx.textAlign = 'left';
   ctx.fillText(text, x + 6, y + 2);
+  // F-14 (audit): the source tag never registered itself — the caption
+  // pill's own yield system (U15) could not see it, so on letterReveal
+  // frames the tag and the pill top sat ~14px apart in the same x range
+  // (the crowded bottom-left band). Registered as content, the pill now
+  // slides to its nearest clear position by its own rule.
+  registerRect('note-chip', x - 16, y - 26, tw + 44, 42, 'content');
   ctx.restore();
 }
 
@@ -230,12 +238,25 @@ export function hostScene(g: SceneCtx): void {
 
   // the halo + the figure
   subjectHalo(ctx, x, groundY - 170 * rig, 300 * rig, 0.85);
+  // U-04 (audit F-05 — THE BOARD MONOCULTURE): every no-numeral host beat
+  // shipped the same gate-dip board — fourteen consecutive-look frames
+  // across ~2.5 minutes ("a presenter cannot name his chapter from these
+  // frames"). The board rotates through THREE contents keyed to the
+  // chapter's own subject (deterministic, scrub-safe): the gate-dip board
+  // for market chapters, a PIK accrual board for the covenant chapters,
+  // and a default-mix board for the risk chapters.
+  const chIdxB = frameContext().chapterIdx ?? 0;
+  const boardKind = chIdxB === 5 || chIdxB === 6 ? 'pik' : chIdxB === 3 || chIdxB === 7 ? 'mix' : 'gate';
+  // U-04 (per-chapter stance): with no declared gesture, the presenter's
+  // rest attitude follows the chapter — the covenant chapters lean IN
+  // (the material is cautionary), the risk chapters stand serious.
+  const stanceGesture = (s.gesture as string) ?? (boardKind === 'pik' ? 'leanIn' : boardKind === 'mix' ? 'serious' : 'idle');
   const talking = g.speaking;
   const talkEnv = talking ? talkAt(g.beatT, g.wordTimes) : 0;
   const pose = entrance.walking
     ? entrance.pose
     : Stickman.poseAt(t, {
-        gesture: (s.gesture as string) ?? 'idle',
+        gesture: stanceGesture,
         speaking: talking && !hasObject, // the object owns the near hand
         seed,
         sentenceId: g.sentenceId,
@@ -284,7 +305,7 @@ export function hostScene(g: SceneCtx): void {
     // F-06: goldDeep on the navy board card measured ~2.3:1 — the smallest
     // text in the film now rides goldDisplay (~7:1 on #22335B).
     ctx.fillStyle = PALETTE.goldDisplay;
-    ctx.fillText('THE SPREAD', consoleX + 18, consoleY + 46);
+    ctx.fillText(boardKind === 'pik' ? 'PIK ACCRUAL' : boardKind === 'mix' ? 'DEFAULT MIX' : 'THE SPREAD', consoleX + 18, consoleY + 46);
     // the chart plane — hairline baseline + the gate-dip sparkline
     const baseY = consoleY + consoleH - 22;
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
@@ -293,7 +314,11 @@ export function hostScene(g: SceneCtx): void {
     ctx.moveTo(consoleX + 20, baseY);
     ctx.lineTo(consoleX + consoleW - 20, baseY);
     ctx.stroke();
-    const vals = [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88]; // rise, GATE dip, recover
+    // U-04: the board's own data — accrual knee (PIK chapters), mini-bars
+    // (risk chapters) or the gate dip (market chapters)
+    const vals = boardKind === 'pik'
+      ? [0.10, 0.16, 0.26, 0.40, 0.58, 0.74, 0.88, 0.96, 1.0] // the accrual knee
+      : [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88]; // rise, GATE dip, recover
     const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
     const pyTop = consoleY + 58, pyBase = baseY - 8;
     // MARKET VISUAL REVIEW U7 (THE HAND-DRAWN CHART): the sparkline no
@@ -340,6 +365,30 @@ export function hostScene(g: SceneCtx): void {
       ctx.beginPath();
       ctx.arc(epX, epY, 2.8, 0, Math.PI * 2);
       ctx.fill();
+    }
+    // U-04 mix variant: three mini-bars (senior recoveries gold, junior
+    // teal, equity red) drawing up in sequence — the board's own story
+    if (boardKind === 'mix') {
+      const bars: Array<[number, string]> = [[0.62, PALETTE.gold], [0.34, PALETTE.up], [0.12, PALETTE.down]];
+      const bw2 = 44;
+      bars.forEach(([v, col], i) => {
+        const bx2 = px0 + 26 + i * ((px1 - px0 - 40) / 3);
+        const bh2 = (pyBase - pyTop) * v * drawP;
+        ctx.fillStyle = col;
+        roundRect(ctx, bx2, pyBase - bh2, bw2, bh2, 6);
+        ctx.fill();
+      });
+    }
+    // U-04 PIK variant: the flat cash line the accrual curve diverges from
+    if (boardKind === 'pik') {
+      ctx.strokeStyle = rgba(PALETTE.up, 0.75);
+      ctx.lineWidth = 3;
+      ctx.setLineDash([8, 7]);
+      ctx.beginPath();
+      ctx.moveTo(px0, pyBase - (pyBase - pyTop) * 0.22);
+      ctx.lineTo(px0 + (px1 - px0) * Math.max(drawP, 0.001), pyBase - (pyBase - pyTop) * 0.22);
+      ctx.stroke();
+      ctx.setLineDash([]);
     }
     ctx.restore();
     sheenSweep(ctx, consoleX + pax, consoleY + pay, consoleW, consoleH, t + 2200);
@@ -627,9 +676,17 @@ export function letterRevealScene(g: SceneCtx): void {
     // hook), then eases to think once the letter has built (1750ms)
     const k = clamp01(springTo(0, 1, Math.max(0, t - 1750), 150, 10.5));
     const facePose = blendPose(gasp, think, k);
+    // F-04 (audit — THE ACTING PASS): the banker held 'think' through BOTH
+    // landing events. The 5% stamp pop now earns its own beat — a skeptical
+    // wry take (brow angle + half-lid, the report's "skeptical squint at
+    // the partial repurchase") at 3470ms, holding ~1s, then back to think.
+    // Deterministic, scrub-safe; the grip contact rides through the blend.
+    const k2 = clamp01(springTo(0, 1, Math.max(0, t - 3470), 150, 9))
+      * (1 - clamp01((t - 4470) / 300));
+    const facePose2 = k2 > 0 ? blendPose(facePose, POSES.wry, k2 * 0.7) : facePose;
     const hostXg = keepOnScreenX(1560, 120);
     drawStickmanV2(ctx, hostXg, H * 0.92, 3.0, t, {
-      pose: facePose,
+      pose: facePose2,
       alpha: 1,
       look: -0.55,
       scarf: true,
@@ -744,7 +801,13 @@ export function letterRevealScene(g: SceneCtx): void {
   // (MARKET REVIEW A2 z-split — the figure draws first, the glyphs
   // occlude the press).
   headline(g, mode === 'distribution' ? 'The distribution rate' : 'The gate', 110, 190);
-  noteChip(g, 'fund disclosures — dated as filed');
+  // F-14 (audit): the tag rode the default caption-safe y and crowded the
+  // caption pill (and the stamp block above it). It now owns its own lane
+  // at y 768 — 32px clear of the stamp label above, 80px clear of the
+  // two-row pill top, and (as a registered rect) the pill yields around it
+  // horizontally; the position also clears the caption-clearance band
+  // (content must end above y 788).
+  noteChip(g, 'fund disclosures — dated as filed', 768);
 }
 
 // ── THE CHAIN — Borrower → Loan → Fund → Investor ────────────────────────────
@@ -838,9 +901,21 @@ export function chainFlowScene(g: SceneCtx): void {
   // converges on the card-row template. (Card bottoms stop at 765 — clear
   // of the 776 two-row caption-pill envelope.)
   const stepX = 310, stepY = 68;
-  const x0 = W / 2 - ((n - 1) * stepX) / 2;
-  const y0 = H * 0.415;
+  // F-13 (audit, 75s + 1556s): with a right host slot declared (hostX 1470),
+  // the cascade's last node card (right edge 1550) sat UNDER the presenter —
+  // his legs covered the INVESTOR card and its sub-label. When a host slot
+  // is declared the cascade shifts left so the last card's right edge keeps
+  // 24px clear of the host's body envelope (hostX − 110·rig); the declared
+  // hostTarget then kisses the card's right edge instead of crossing it.
+  const hostXc = (s.hostX as number | undefined) ?? null;
+  const hostRigC = (s.hostRig as number | undefined) ?? 1.5;
   const cardW = 250, cardH = 226;
+  let x0 = W / 2 - ((n - 1) * stepX) / 2;
+  if (hostXc != null) {
+    const limit = hostXc - 110 * hostRigC - (n - 1) * stepX - cardW / 2 - 24;
+    if (x0 > limit) x0 = Math.max(236, limit);
+  }
+  const y0 = H * 0.415;
 
   if (title) {
     // the title card register — big serif center
@@ -965,7 +1040,18 @@ export function statCardsScene(g: SceneCtx): void {
   // plinth, not stickers on glass.
   const cw = Math.min(520, (W - 380) / Math.max(1, n) - 60);
   const railY = H * 0.60;
-  const x0 = W / 2 - (n * cw + (n - 1) * 70) / 2; // Z-FIX: center the full row (was off by cw/2)
+  // U-02 (audit F-02): with a slot host declared, the row centers in the
+  // space BESIDE the presenter (margin..host-envelope) instead of frame
+  // center — the pointing hand reaches the lead card without the body
+  // overlapping the row (the c4-mix / c4-indexes head-over-caption class).
+  const slotS = (s.hostSlot as string | undefined) ?? null;
+  const hostXs = (s.hostX as number | undefined) ?? (slotS === 'left' ? 230 : 1640);
+  const hostRigS = (s.hostRig as number | undefined) ?? 1.5;
+  const envLs = slotS === 'left' ? hostXs + 110 * hostRigS : 110;
+  const envRs = slotS === 'right' ? hostXs - 110 * hostRigS : W - 110;
+  const rowW = n * cw + (n - 1) * 70;
+  const zoneMid = (envLs + envRs) / 2;
+  const x0 = Math.max(110, Math.min(envRs - rowW, Math.max(envLs, zoneMid - rowW / 2)));
 
   if (kicker) headline(g, kicker, 110, 190, 1400);
 
@@ -1053,10 +1139,23 @@ export function chipsRowScene(g: SceneCtx): void {
   // width — when the next pill would cross the right safe margin it drops
   // to a second rail row instead of being cut mid-word at the frame edge
   // ("ask who owns wha"). Same grammar the fraudDocs flags already use.
+  // U-02 (audit F-02 — THE PRESENTER ENVELOPE): the margin was the ONLY
+  // wrap trigger, and it ran on row 0 only — so chips plated behind the
+  // slot host's head/arm (verified at 208s, 1055s, 1191s, 1396s) and a
+  // row-2 chip could still cross the frame edge ("restr…" at 1055s). The
+  // presenter's full-body envelope — hostX ± 110·rig from the beat's own
+  // slot props — is now a hard margin on EVERY row, and row overflow wraps
+  // to a third rail row instead of clipping.
+  const slotH = (s.hostSlot as string | undefined) ?? null;
+  const envX = (s.hostX as number | undefined) ?? (slotH === 'left' ? 230 : 1640);
+  const envRig = (s.hostRig as number | undefined) ?? 1.5;
+  const envL = envX - 110 * envRig;
+  const envR = envX + 110 * envRig;
+  const hitsHost = (x0: number, w0: number): boolean => x0 < envR && x0 + w0 > envL;
   let x = 110;
   const y = H * 0.42;
-  let row2 = false;
-  const y2 = y + 128;
+  let row = 0;
+  const rowY = (): number => y + 128 * row;
   chips.forEach((c, i) => {
     const cp = stagger(t, i, 160, 460, 200);
     if (cp <= 0) return;
@@ -1077,8 +1176,8 @@ export function chipsRowScene(g: SceneCtx): void {
       const l2 = words.slice(split).join(' ');
       setFont(ctx, 30, 600, FONT_UI);
       const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 86;
-      if (!row2 && x + w > W - 130) { row2 = true; }
-      const py = row2 ? y2 : y;
+      if (x + w > W - 130 || hitsHost(x, w)) { row++; x = 110; }
+      const py = rowY();
       ctx.fillStyle = rgba(PALETTE.card, 0.92);
       roundRect(ctx, x, py - 36, w, 88, 18);
       ctx.fill();
@@ -1103,8 +1202,8 @@ export function chipsRowScene(g: SceneCtx): void {
       // PART-3 R2 (F-05): the wrap RESETS x to the rail's left margin — the
       // first render kept the row-2 chip at the row-1 x (it still crossed
       // the frame edge, the exact defect the wrap exists to kill).
-      if (!row2 && x + w > W - 130) { row2 = true; x = 110; }
-      chip(ctx, c, x, row2 ? y2 : y, { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
+      if (x + w > W - 130 || hitsHost(x, w)) { row++; x = 110; }
+      chip(ctx, c, x, rowY(), { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
       x += w + 26;
     }
     ctx.restore();
@@ -1117,7 +1216,7 @@ export function chipsRowScene(g: SceneCtx): void {
   // the hardcoded "THE UNIVERSE" mislabeled the credit-work and
   // springing-covenant rails; script-data now labels every rail.
   {
-    const railY = (row2 ? y2 : y) + 58;
+    const railY = rowY() + 58;
     const rp = clamp01((t - 300) / 700);
     if (rp > 0) {
       ctx.save();
@@ -1682,8 +1781,12 @@ export function defaultMixScene(g: SceneCtx): void {
     ctx.fillText(totalShown, W * 0.24, H * 0.46);
     setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    wrapText(ctx, totalLabel, 480, 26, 400).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.24, H * 0.52 + i * 36);
+    // F-02 (audit, 503s): the 480px caption block ran to x 701 — under the
+    // slot host's head band (640-760 at hostX 700). The block caps at 340px
+    // centered W*0.225, clearing the head by ~47px; the label wraps to two
+    // lines instead of printing behind the skull.
+    wrapText(ctx, totalLabel, 340, 26, 400).forEach((ln, i) => {
+      ctx.fillText(ln, W * 0.225, H * 0.52 + i * 36);
     });
     ctx.restore();
   }
@@ -2327,9 +2430,17 @@ export function fraudDocsScene(g: SceneCtx): void {
   }
 
   // the document chain
+  // U-08 (audit F-03, 899s + 934s): the chain started at x0 177 — the first
+  // paper exhibit's left edge sat at 57 design px, and at negative camX the
+  // CAMERA pushed it past the frame edge (the clipped-INVOICES frame). The
+  // chain's origin now keeps the first paper ≥ 260px from the design edge
+  // (the certified camera travel ±92px cannot expose it), each paper
+  // registers its rect so the exact-camera clamp protects it, and the tile
+  // labels shrink-then-fit inside the paper's inner width (two lines) —
+  // "ASSET-BACKED SECURITIES" never truncates against its neighbour again.
   const n = chain.length;
   const gap = 360;
-  const x0 = W * 0.28 - ((n - 1) * gap) / 2;
+  const x0 = Math.max(W * 0.28 - ((n - 1) * gap) / 2, 380);
   // MARKET VISUAL REVIEW D1 (THE TILE LABELS THE PILL CUT): the chain sat
   // at 0.66H with its labels at y+104 = 817 — under the caption pill. The
   // chain lifts to 0.60H and the labels move INSIDE the paper (D5).
@@ -2374,11 +2485,14 @@ export function fraudDocsScene(g: SceneCtx): void {
       ctx.lineTo(30, dy);
       ctx.stroke();
     }
-    setFont(ctx, 25, 700, FONT_UI);
+    // U-08: the label fits the paper's inner width (two lines, floor 22)
     ctx.textAlign = 'center';
     ctx.fillStyle = '#141B2E';
-    ctx.fillText(label.toUpperCase(), 0, 56);
+    const lns = fitLines(ctx, label.toUpperCase(), 200, 2, 25, 700, FONT_UI, 27);
+    const yOff = 56 - (lns.length - 1) * 13;
+    lns.forEach((ln: string, li: number) => ctx.fillText(ln, 0, yOff + li * 27));
     ctx.restore();
+    registerRect(`fraud-doc-${i}`, cx - 120, y - 74, 240, 148, 'content');
     if (i < n - 1) {
       const lp = clamp01((t - 700 - i * 260) / 400);
       if (lp > 0) {
@@ -2519,6 +2633,17 @@ export function maturityWallScene(g: SceneCtx): void {
     ctx.fillStyle = rgba('#FFFFFF', 0.22);
     roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
     ctx.fill();
+    // U-09a (audit): the wall carried year labels only — the 13/12/12/63
+    // percentages lived in the VO alone, and the tallest teal bar dwarfed
+    // the three gold bars with no numbers to reconcile. Each bar now
+    // carries its pct INSIDE its own cap (ink on the bar's own gradient,
+    // clear of the 37% callout column by construction).
+    if (e > 0.55) {
+      setFont(ctx, 30, 700, FONT_UI);
+      ctx.textAlign = 'center';
+      ctx.fillStyle = rgba(PALETTE.inkDeep, clamp01((e - 0.55) / 0.45));
+      ctx.fillText(Math.round(b.pct) + '%', x + bw / 2, yBase - bh + 38);
+    }
     setFont(ctx, 28, 600, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkSoft;
@@ -2594,8 +2719,14 @@ export function valueLiquidityScene(g: SceneCtx): void {
   // of the karaoke caption zone (cards used to draw at H*0.795=858, plated
   // by the caption pill for the whole beat; the pill's ±600px horizontal
   // yield cannot escape a full-width card row).
-  const lw = 780, lh = mode === 'stats' ? 330 : 420;
-  const lx = W * 0.27 - lw / 2;
+  // U-09b (audit F-17b, 1158s): both panels spanned 128-1792 with the slot
+  // host (hostX 150) standing INSIDE the left panel — the teal curve drew
+  // behind his torso and his body covered the panel's own label. The
+  // panels narrow 780→640 and shift right, opening a 92px presenter lane
+  // on the left margin; the declared hostTarget re-aims at the panel's
+  // left-top area (script-side) so the point lands ON the curve.
+  const lw = 640, lh = mode === 'stats' ? 330 : 420;
+  const lx = W * 0.335 - lw / 2;
   const ly = mode === 'stats' ? 445 : H * 0.50 - lh / 2 + 10;
   const e1 = springTo(0, 1, Math.min(Math.max(t - 150, 0), 560), 175, 20);
   ctx.save();
@@ -2677,8 +2808,8 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.restore();
 
   // RIGHT — the redemption queue card (F-04: compressed in stats mode, see left)
-  const rw = 780, rh = mode === 'stats' ? 330 : 420;
-  const rx = W * 0.73 - rw / 2;
+  const rw = 640, rh = mode === 'stats' ? 330 : 420;
+  const rx = W * 0.775 - rw / 2;
   const ry = mode === 'stats' ? 445 : H * 0.50 - rh / 2 + 10;
   // F-04: scale the queue's fixed vertical rhythm with the shorter card
   const qk = mode === 'stats' ? 330 / 420 : 1;
@@ -2948,7 +3079,14 @@ export function checklistScene(g: SceneCtx): void {
   // checkbox) so the frame reads as a checklist being filled in, never as
   // an empty card. Constant height also kills the per-beat card reflow.
   const cw = 1240, ch = 136 + 5 * 78;
-  const sideShift = (s.side as string) === 'right' ? 170 : (s.side as string) === 'left' ? -170 : 0;
+  // U-09c (audit F-08, checklist strip 1450-1455s): the side flip between
+  // beats was a HARD restage — the card teleported mid-sentence (the
+  // glitch read). The flip now GLIDES: sideShift eases in over 240ms at
+  // each beat start, so the card travels to its new framing as a designed
+  // move. (The residual size reset at 12s-cap seams is the director's cap
+  // machinery — out of this scene's scope; the glide removes the teleport.)
+  const sideShift = ((s.side as string) === 'right' ? 170 : (s.side as string) === 'left' ? -170 : 0)
+    * easeOutCubic(clamp01(g.beatT / 240));
   const cx = W / 2 - cw / 2 + sideShift, cy = Math.min(H * 0.545 - ch / 2 + 20, 780 - ch);
   const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
   ctx.save();

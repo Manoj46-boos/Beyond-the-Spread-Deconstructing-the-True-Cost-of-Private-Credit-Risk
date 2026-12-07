@@ -119,8 +119,8 @@ export const POSES: Record<string, Pose> = {
   // register rises ~28% so the BODY carries the energy the camera
   // systems were spending (the arms read at feed scale now).
   talkA: { ...base(), lAU: -18, lAL: -14, rAU: 34, rAL: 46, smile: 0.3, lean: 3, lLU: -7, rLU: 9, rLL: 5 },
-  talkB: { ...base(), rAU: 39, rAL: 84, lAU: -13, lAL: -10, smile: 0.25, lean: -2, lLU: -8, lLL: 4, rLU: 6 },
-  talkC: { ...base(), lAU: -26, lAL: -36, rAU: 69, rAL: 90, smile: 0.3, lean: 4, lLU: -8, rLU: 9, rLL: 6 },
+  talkB: { ...base(), rAU: 39, rAL: 72, lAU: -13, lAL: -10, smile: 0.25, lean: -2, lLU: -8, lLL: 4, rLU: 6 },
+  talkC: { ...base(), lAU: -26, lAL: -36, rAU: 56, rAL: 76, smile: 0.3, lean: 4, lLU: -8, rLU: 9, rLL: 6 }, // F-18b: re-keyed inside the natural elbow range
   // PHASE-1 (100-judge report §11 Phase 1): pointR/pointL raise the dedicated
   // POINT glyph — the mitten with one extended index finger; present presents
   // with the plain mitten (the splay-fan palm is retired).
