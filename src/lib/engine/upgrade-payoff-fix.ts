@@ -1,0 +1,169 @@
+/**
+ * U1 — THE PAYOFF FIELD FIX (drop-in for bigTextScene's dotPayoff + sub).
+ *
+ * What the viewer saw (rendered frame 557.2s, 9:17 and 19:01):
+ *   1. the payoff label clipped mid-word at the LEFT frame edge
+ *      ("…ry 100 loans — the default the question asks about");
+ *   2. the bigText sub-line clipped mid-word at the same edge
+ *      ("…chan|ged · what did the lender receive…");
+ *   3. the label printed ON TOP of the dot field (dots between glyph
+ *      strokes) because the label baseline sat INSIDE the field band.
+ *
+ * Iteration-2 lesson: the statement camera is a real push (measured at
+ * scale 1.29 / dx −423 on the c4 beat) and the upgraded host's reaching
+ * arm sweeps the whole lower band — design-space clamps and mid-band
+ * anchors cannot survive it. The final law:
+ *   L1 — the supporting TEXT (sub, payoff label) is PINNED TO THE FRAME:
+ *        drawn under the inverse of the live ctx transform, in screen
+ *        pixels, exactly like the caption pill. Frame edges and the host's
+ *        screen envelope are then plain arithmetic — nothing can clip.
+ *   L2 — the label row lives BELOW the dot band (screen y), never inside it.
+ *   L3 — the field geometry adapts to the total (the 5-dot c11 payoff
+ *        renders as a compact count strip, not a corner smudge in a
+ *        500-grid); the host screen envelope caps every text row.
+ *
+ * Integration: replace the `if (payoff) { … }` block in bigTextScene with
+ *     drawDotPayoffFixed(ctx, W, H, t, payoff, hostX2 - 110);
+ * and the `s.sub` block with
+ *     drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, !!payoff);
+ */
+
+import { PALETTE, rgba, roundRect, setFont, FONT_UI, captionSafeY, fitLines } from './theme';
+import { clamp01 } from './easing';
+import { registerFixed } from './collision';
+
+export interface DotPayoff {
+  gold?: number;
+  total?: number;
+  label?: string;
+}
+
+/** The live camera off the ctx itself — never stale, no shared state. */
+function camOf(ctx: CanvasRenderingContext2D): { s: number; tx: number; ty: number } {
+  const m = ctx.getTransform();
+  return { s: m.a, tx: m.e, ty: m.f };
+}
+const toScreenX = (dx: number, cam: { s: number; tx: number }): number => dx * cam.s + cam.tx;
+
+export function drawDotPayoffFixed(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  payoff: DotPayoff,
+  hostBodyLeft = 1490
+): void {
+  const totalDots = payoff.total ?? 500;
+  const goldN = Math.min(payoff.gold ?? 7, totalDots);
+  const label = payoff.label ?? '';
+
+  // ── the dot field: scene-space texture (rides the camera like the room) ──
+  // L3: pitch floors keep dots legible at every total; the field spans the
+  // left 55% of the stage under the statement (design x 190..1140).
+  const bandTop = H * 0.585 + 34;
+  const bandH = Math.max(72, captionSafeY(H * 0.80, 34) - 64 - bandTop);
+  const bandX0 = 190, bandX1 = 1140;
+  const cols = Math.min(50, Math.max(10, Math.round((bandX1 - bandX0) / 19)));
+  const rows = Math.ceil(totalDots / cols);
+  const pitchX = (bandX1 - bandX0) / cols;
+  const pitchY = Math.min(26, bandH / rows);
+  const fieldH = pitchY * rows;
+  const fieldY = bandTop;
+  const appear = clamp01((t - 1100) / 700);
+
+  ctx.save();
+  ctx.globalAlpha = 0.9 * appear;
+  for (let i = 0; i < totalDots; i++) {
+    const col = i % cols;
+    const row = Math.floor(i / cols);
+    const ap = clamp01(appear * totalDots * 1.35 - i) / 12;
+    if (ap <= 0) break;
+    const cx = bandX0 + col * pitchX + 7;
+    const cy = fieldY + row * pitchY + 7;
+    ctx.fillStyle = i < goldN ? PALETTE.gold : rgba(PALETTE.inkSoft, 0.95);
+    ctx.beginPath();
+    ctx.arc(cx, cy, i < goldN ? 8 : 6.4, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  if (goldN > 0) {
+    const brW = Math.min(cols, goldN) * pitchX + 20;
+    ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.85);
+    ctx.lineWidth = 3;
+    roundRect(ctx, bandX0 - 14, fieldY - 10, brW, fieldH + 20, 12);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  // ── L1/L2: the label row — PINNED to the frame, below the dot band,
+  // wrapped inside the host's screen envelope ──
+  if (label) {
+    const cam = camOf(ctx);
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
+    const hostScreen = toScreenX(hostBodyLeft, cam);
+    const right = Math.max(620, Math.min(1850, hostScreen - 40));
+    ctx.font = '700 34px Inter, sans-serif';
+    const numW = ctx.measureText(String(goldN)).width + 12;
+    const lines = fitLines(ctx, label, right - 70 - numW, 2, 34, 700, FONT_UI, 40);
+    ctx.textAlign = 'left';
+    const y0 = H - 312;
+    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.fillText(String(goldN), 70, y0);
+    ctx.fillStyle = PALETTE.inkSoft;
+    lines.forEach((ln, i) => ctx.fillText(ln, 70 + numW, y0 + i * 40));
+    ctx.restore();
+    registerFixed('payoff-label', 62, y0 - 34, Math.min(right - 70, numW + 900) + 16, 44 + (lines.length - 1) * 40);
+  }
+}
+
+/**
+ * U1b — THE STATEMENT SUB, CLIP-PROOF. Pinned to the frame (L1); the host's
+ * screen envelope caps the row. With a payoff present the sub sits LEFT of
+ * the host's reaching arm (the clear zone), wrapped short; without one it
+ * right-aligns into the lower-right band under the rule.
+ */
+export function drawStatementSubFixed(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  sub: string,
+  hostBodyLeft: number,
+  hasPayoff: boolean
+): void {
+  const sp = clamp01((t - 1000) / 600);
+  if (sp <= 0 || !sub) return;
+  const cam = camOf(ctx);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
+  ctx.globalAlpha = sp;
+  const hostScreen = toScreenX(hostBodyLeft, cam);
+  const right = Math.max(620, Math.min(1850, hostScreen - 40));
+  ctx.font = '600 30px Inter, sans-serif';
+  ctx.fillStyle = PALETTE.inkSoft;
+  let lines: string[];
+  if (hasPayoff) {
+    // the clear zone: left of the reaching arm, above the dot band
+    lines = fitLines(ctx, sub, Math.min(right - 60, 640), 2, 30, 600, FONT_UI, 38);
+    ctx.textAlign = 'left';
+    const y0 = H * 0.46;
+    lines.forEach((ln, i) => ctx.fillText(ln, 70, y0 + i * 38));
+    ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+    const w0 = ctx.measureText(lines[lines.length - 1] ?? '').width;
+    roundRect(ctx, 70, y0 + lines.length * 38 + 4, Math.min(88, w0), 5, 2.5);
+    ctx.fill();
+    registerFixed('bigText:sub', 62, y0 - 34, 660, 46 + (lines.length - 1) * 38);
+  } else {
+    lines = fitLines(ctx, sub, right - 70, 2, 30, 600, FONT_UI, 38);
+    ctx.textAlign = 'right';
+    const y0 = captionSafeY(H * 0.645, 30);
+    lines.forEach((ln, i) => ctx.fillText(ln, right, y0 + i * 38));
+    const widest = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+    ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+    roundRect(ctx, right - widest, y0 + lines.length * 38 + 6, Math.min(88, widest), 5, 2.5);
+    ctx.fill();
+    registerFixed('bigText:sub', right - widest - 8, y0 - 34, widest + 16, 46 + (lines.length - 1) * 38);
+  }
+  ctx.restore();
+}
+void setFont;

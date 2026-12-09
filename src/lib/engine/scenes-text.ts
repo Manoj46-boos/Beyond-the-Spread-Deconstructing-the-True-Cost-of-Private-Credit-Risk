@@ -14,6 +14,10 @@ import { HERO } from './perception';
 import { drawStickmanV2 } from './stickman-v2';
 import { wrapText } from './charts';
 import { registerRect, registerText } from './collision';
+// Visual Quality Review (U1/U5): clip-proof payoff field + statement sub,
+// and the statement-host presence upgrade.
+import { drawDotPayoffFixed, drawStatementSubFixed } from './upgrade-payoff-fix';
+import { drawStatementHostUpgraded } from './upgrade-statement-host';
 
 function bg(g: SceneCtx, seed: number, gold = 0.4, strength = 0.72, bokeh = 0.85, furniture = true): void {
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
@@ -113,53 +117,12 @@ export function bigTextScene(g: SceneCtx): void {
   // band carries the label.
   const payoff = s.dotPayoff as { gold?: number; total?: number; label?: string } | undefined;
   if (payoff) {
-    const totalDots = payoff.total ?? 500;
-    const goldN = payoff.gold ?? 7;
-    const cols = 50;
-    const rows = Math.ceil(totalDots / cols);
-    const fx = W * 0.115;
-    const fy = H * 0.60;
-    const fw = W * 0.77;
-    const fh = H * 0.21;
-    const pitchX = fw / cols;
-    const pitchY = fh / rows;
-    ctx.save();
-    ctx.globalAlpha = 0.9;
-    for (let i = 0; i < totalDots; i++) {
-      const col = i % cols;
-      const row = Math.floor(i / cols);
-      const cx = fx + col * pitchX + 8;
-      const cy = fy + row * pitchY + 8;
-      const isGold = i < goldN;
-      // PHASE-0 VISUAL AUDIT: the 493 non-gold dots rode rgba(grid, 0.78) —
-      // a pale wash that measured as an EMPTY band at the 320px gate once
-      // the caption pill stopped breaking it up (Fix 1's dedup). The audit's
-      // own two-tier doctrine: texture that cannot survive the transcode is
-      // decoration. The field now draws in inkSoft at 0.95 — ink-tier at the
-      // gate, the "seven gold among 493 ink" mass the statement describes.
-      ctx.fillStyle = isGold ? PALETTE.gold : rgba(PALETTE.inkSoft, 0.95);
-      ctx.beginPath();
-      ctx.arc(cx, cy, isGold ? 10 : 7, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // the bracket cradles the gold members
-    ctx.strokeStyle = rgba(PALETTE.goldDeep, 0.85);
-    ctx.lineWidth = 3;
-    roundRect(ctx, fx - 14, fy - 12, goldN * pitchX + 22, fh + 24, 14);
-    ctx.stroke();
-    // the label under the bracket
-    if (payoff.label) {
-      // C2 FIX (100-JUDGE PANEL REPORT §2.3 — WHISPER CAPTIONS): the payoff
-      // line ('7 of 500 decide the year' — the statement's whole argument)
-      // rode a 30px whisper. Ink at 0.9 on the 34px floor per the report.
-      setFont(ctx, 34, 700);
-      ctx.textAlign = 'left';
-      ctx.fillStyle = PALETTE.goldDeep;
-      ctx.fillText(String(goldN), fx - 14, captionSafeY(fy + fh + 46, 34));
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(payoff.label, fx + 6, captionSafeY(fy + fh + 46, 34));
-    }
-    ctx.restore();
+    // U1 (Visual Quality Review F1/F4): the payoff field is CLIP-PROOF —
+    // the supporting text pins to the FRAME (inverse of the live camera),
+    // the label lives below the dot band, the host's screen envelope caps
+    // every row, and the geometry adapts to the total (the 5-dot c11
+    // payoff renders as a compact count strip, not a corner smudge).
+    drawDotPayoffFixed(ctx, W, H, t, payoff, hostX2 - 110);
   }
   // P1-2 (report): the lines SNAP in as ONE block (80ms + a single 260ms
   // ramp — both lines solid by ~340ms) instead of the v5 per-line fade
@@ -296,35 +259,11 @@ export function bigTextScene(g: SceneCtx): void {
   // as part of the statement, never collides with the presenter.
   const sub = String(s.sub ?? '');
   if (sub) {
-    const sp = clamp01((t - 1000) / 600);
-    if (sp > 0) {
-      const hostBodyLeft = hostX2 - 110; // the measured presenter envelope
-      const maxW = Math.max(420, hostBodyLeft - 160);
-      ctx.save();
-      ctx.globalAlpha = sp;
-      setFont(ctx, 30, 600, FONT_UI);
-      let s2 = 30;
-      while (ctx.measureText(sub).width > maxW && s2 > 24) {
-        s2 -= 1;
-        setFont(ctx, s2, 600, FONT_UI);
-      }
-      let txt = sub;
-      if (ctx.measureText(txt).width > maxW) {
-        const words = txt.split(' ');
-        while (words.length && ctx.measureText(words.join(' ') + ' …').width > maxW) words.pop();
-        txt = words.length ? words.join(' ') + ' …' : txt;
-      }
-      const y = payoff ? H * 0.545 : captionSafeY(H * 0.645, 30);
-      ctx.textAlign = 'right';
-      ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(txt, hostBodyLeft - 30, y);
-      const tw2 = ctx.measureText(txt).width;
-      ctx.fillStyle = rgba(PALETTE.gold, 0.75);
-      roundRect(ctx, hostBodyLeft - 30 - tw2, y + 14, Math.min(88, tw2), 5, 2.5);
-      ctx.fill();
-      ctx.restore();
-      registerText(`bigText:sub`, hostBodyLeft - 30 - tw2, y - 30, tw2, 46);
-    }
+    // U1 (Visual Quality Review F1): the sub wraps to ≤2 MEASURED lines
+    // right-aligned inside the safe margins — the shipped 24px shrink floor
+    // let a ~1300px sentence clip mid-word at BOTH frame edges; wrapped +
+    // clamped makes that impossible while keeping the same arrival clock.
+    drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, !!payoff);
   }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — bigText lands the
   // film's loudest words, so it gets the film's loudest frame: a 2-frame
@@ -367,43 +306,17 @@ export function bigTextScene(g: SceneCtx): void {
   // event bar instead of 2.2s after the words.
   const hp = g.beatT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 900) / 180);
   if (hp > 0) {
-    // F-11 (audit): the statement host now ACTS during the reaction
-    // window — the same reactionAt() clock the camera push consumes blends
-    // him toward the 'aha' register (brow 0.8, smile, open reach) and
-    // raises the face 1.5x, so the close-up lands on a performance, not a
-    // zoom into a statue. The grip contact holds through the take (the
-    // IK solve runs after the blend in drawStickmanV2).
-    const rP = reactionAt(g.beat.scene.sceneKey, g.t, g.d);
-    let pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
-    if (rP > 0.02) {
-      const k = Math.min(1, rP * 1.25);
-      pose = blendPose(pose, POSES.aha, k * 0.85);
-    }
-    // v3 (panel P0-3): v2 renderer — one body style across the whole film
-    // P1-1 (report): +30% (0.9 → 1.17); ground 756 → 726 (envelope bottom 768,
-    // clear of the worst-case 2-row pill envelope 776).
-    // PANEL-12 / P2-1: foreground parallax.
-    // AUDIT-3 / §2.4 (report Phase 2.4 — SQUASH ON LANDINGS): the count
-    // host LANDS — a 300ms volume-preserving squash about his feet as he
-    // arrives (the film's loudest words get a body that receives them).
-    // 100-JUDGE PANEL / PHASE 1 item 1 — CONTACT IS MANDATORY + MARKET
-    // REVIEW A4: the near hand now FIST-GRIPS the underline's end-cap knob
-    // (1300, 0.585H + sag) — the wrist solve wraps the cap, the rule yields
-    // 5px under the grip, and the figure stands at 1360 (was 1400) so the
-    // target sits 127px from the shoulder vs the 131px envelope: the hand
-    // LANDS instead of hovering short of a bare line.
-    const sinceLand = g.beatT - 900;
-    const squash = sinceLand >= 0 && sinceLand < 300
-      ? Math.sin((sinceLand / 300) * Math.PI)
-      : 0;
-      // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6
-      // Phase 1): "the count host gets rolled sleeves" — the counting
-      // gesture is work; the sleeves roll. Driven inside drawStickmanV2
-      // from the pose's own rHand count glyph (cuff at the forearm, on
-      // the body's ivory) so every count host inherits it.
-      // PART-3 R2 (F-08): the host x is MEASURED — he stands clear of the
-      // line-2 tail under every punchline length.
-      drawStickmanV2(ctx, hostX2, H * 0.681, 1.17, t, { pose, alpha: hp, look: -0.6, gazeY: -0.6, squash, faceScale: rP > 0.1 ? 1.5 : undefined, contact: { x: hostX2 - 60, y: H * 0.585 + 1 + sag, hand: 'fist', easeAt: 1100 } }, 31);
+    // U5 (Visual Quality Review F11/F5): the statement host PERFORMS the
+    // verdict — presence band 1.55 on the quoteCard-certified ground
+    // (0.72H) instead of the 1.17 cursor, the fist solves onto the
+    // underline's RENDERED end-cap (was a hard-coded x that missed the knob
+    // on wide punchlines), jaw2x drives the reaction gasp, landing squash
+    // kept. The reaction window fills the frame's right column, so a
+    // no-payoff statement no longer ends on a bare lower band.
+    drawStatementHostUpgraded(ctx, {
+      W, H, t, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
+      capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
+    });
   }
 }
 
@@ -465,7 +378,11 @@ export function stampCardScene(g: SceneCtx): void {
     }
   }
   const cy = H * 0.44;
-  const ap = clamp01(t / 500);
+  // F15 (Visual Quality Review — SNAPPY REGISTER): the stamp is the
+  // film's hardest arrival; it settles ~2x faster than the house card
+  // spring (360ms vs the 620-700ms evidence-row settle) so verdicts HIT
+  // while data still glides in.
+  const ap = clamp01(t / 360);
   // P1-10 (report §12.10): the stamp draws as a function of dx so the slam
   // frame can draw it TWICE — solid at 0, plus a 1.5% offset ghost at 0.35
   // alpha — one frame of horizontal motion blur on the landing (the

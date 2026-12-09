@@ -23,7 +23,8 @@ import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, declareHostContact } from './collision';
 import { frameContext } from './composition';
-import { frameContext } from './composition';
+// Visual Quality Review (U4): the checklist question beats' worked example.
+import { drawWorkedExample } from './upgrade-checklist-example';
 
 // ── shared scene prologue ────────────────────────────────────────────────────
 
@@ -615,7 +616,10 @@ export function letterRevealScene(g: SceneCtx): void {
   const rows: Array<[string, string]> =
     mode === 'distribution'
       ? [['9.2% annualized', 'distribution rate · Class I shares'], ['paid while', 'the gate held at 5%']]
-      : [['June 2026', ''], ['~10% of shares', 'redemption requests received'], ['5.0% repurchase', 'the fund agreed to return']];
+      // F8 (Visual Quality Review): the '~' at 44px Fraunces rendered
+      // dash-like at feed scale — read as a negative number. The word form
+      // removes the ambiguity entirely.
+      : [['June 2026', ''], ['about 10% of shares', 'redemption requests received'], ['5.0% repurchase', 'the fund agreed to return']];
   let ry = ly + 208;
   rows.forEach(([big, sub], i) => {
     // U7 (THE LETTERS STACK INTO THE GATE): each disclosure row is a
@@ -780,6 +784,12 @@ export function letterRevealScene(g: SceneCtx): void {
       const sk = 1 + (1 - easeOutBack(sp)) * 0.6;
       ctx.save();
       ctx.globalAlpha = sp;
+      // F2 (Visual Quality Review — STAMP/NOTE-CHIP COLLISION): the label
+      // used to print BELOW the plate (y+92) where the -0.10 rotation
+      // dropped its left tip to ~773 — straight onto the disclosures note
+      // chip's lane (768). The label now lives INSIDE the plate (the
+      // report's fold-into-the-plate option): the stamp carries its own
+      // caption, the chip owns its lane, ~60px clearance.
       ctx.translate(mode === 'gate' ? W * 0.20 : W * 0.72, H * 0.615);
       ctx.rotate(-0.10);
       ctx.scale(sk, sk);
@@ -790,10 +800,10 @@ export function letterRevealScene(g: SceneCtx): void {
       setFont(ctx, 64, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'center';
-      ctx.fillText(stamp.text, 0, 6);
-      setFont(ctx, 23, 600, FONT_UI);
+      ctx.fillText(stamp.text, 0, -8);
+      setFont(ctx, 20, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
-      ctx.fillText(stamp.label, 0, 92);
+      ctx.fillText(stamp.label, 0, 38);
       ctx.restore();
     }
   }
@@ -1814,10 +1824,12 @@ export function defaultMixScene(g: SceneCtx): void {
     ctx.fillStyle = TONE(b.tone).main;
     ctx.fillText(`${b.pct}%`, bx + bw, y);
     ctx.fillStyle = PALETTE.track;
-    roundRect(ctx, bx, y + 22, bw, 22, 11);
+    // F7 (Visual Quality Review): 22px bars carried too little ink mass on
+    // a 1920px canvas — 30px reads as a data bar at the feed twin.
+    roundRect(ctx, bx, y + 18, bw, 30, 15);
     ctx.fill();
     ctx.fillStyle = TONE(b.tone).vivid ?? TONE(b.tone).main;
-    roundRect(ctx, bx, y + 22, bw * (b.pct / 100) * e * breathe, 22, 11);
+    roundRect(ctx, bx, y + 18, bw * (b.pct / 100) * e * breathe, 30, 15);
     ctx.fill();
     ctx.restore();
   });
@@ -1828,9 +1840,24 @@ export function defaultMixScene(g: SceneCtx): void {
   if (np > 0) {
     ctx.save();
     ctx.globalAlpha = np;
+    // F7 (Visual Quality Review): the chip rode a fixed 25px font — at this
+    // anchor its right edge crossed the frame and the text died mid-word
+    // ("…definitions d|"). The font shrinks until the chip fits the safe
+    // margin; the chip can never clip again.
     setFont(ctx, 25, 600, FONT_UI);
     const noteTxt = 'shares of default events, not of the portfolio — samples and definitions differ';
-    const ntw = ctx.measureText(noteTxt).width;
+    let noteFs = 25;
+    let ntw = ctx.measureText(noteTxt).width;
+    // camera-aware: the chip's SCREEN right edge must clear the safe margin
+    // (the beat's push maps design 1856 past the frame — the shrink loop
+    // reads the live transform, the third application of the F1 lesson)
+    const camM = ctx.getTransform();
+    const chipScreenRight = (designX: number) => designX * camM.a + camM.e;
+    while (chipScreenRight(W * 0.46 - 16 + ntw + 64) > 1860 && noteFs > 17) {
+      noteFs -= 1;
+      setFont(ctx, noteFs, 600, FONT_UI);
+      ntw = ctx.measureText(noteTxt).width;
+    }
     ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
     roundRect(ctx, bx - 16, H * 0.66 - 30, ntw + 64, 44, 22);
     ctx.fill();
@@ -1844,6 +1871,7 @@ export function defaultMixScene(g: SceneCtx): void {
     ctx.fill();
     ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
+    setFont(ctx, noteFs, 600, FONT_UI);
     ctx.fillText(noteTxt, bx + 26, H * 0.66 - 2);
     registerRect('mix-note', bx - 16, H * 0.66 - 30, ntw + 64, 44, 'content');
     ctx.restore();
@@ -2516,11 +2544,16 @@ export function fraudDocsScene(g: SceneCtx): void {
   // analyst read (round glasses, no bowler) pointing INTO the exhibits the
   // beat is accusing. The chain's left flank was empty room; the presenter
   // claims it and points at the first document.
+  // F10/F12 (Visual Quality Review — PRESENCE FLOOR): 1.15 drew a ~190px
+  // speck pointing across a ~900px gap — the frame's narrator was its least
+  // legible element. 1.42 puts him at the 22%-of-frame floor (≈238px body)
+  // so the point verb reads at the 320 twin; x pulls right to keep the
+  // wider body inside the left margin.
   {
     const profP = clamp01((t - 800) / 500);
     if (profP > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 800), { gesture: 'present', speaking: false, seed: 41 });
-      drawStickmanV2(ctx, W * 0.085, H * 0.52, 1.15, t, {
+      drawStickmanV2(ctx, W * 0.115, H * 0.66, 1.42, t, {
         pose,
         alpha: profP,
         look: 0.6,
@@ -3166,6 +3199,38 @@ export function checklistScene(g: SceneCtx): void {
     ctx.restore();
   }
   ctx.restore();
+
+  // U4 (Visual Quality Review F6): the WORKED EXAMPLE — the checklist run
+  // held one mostly-ghost card for ~80s while the narration quoted the
+  // film's own numbers. Each question beat now seats a 400×360 evidence
+  // panel beside the card (the question's own figures: 49/38/8 PIK mix ·
+  // 48% cov-lite · 22/53 vs 8/11 · 37% wall · 10%→5% gate · 75% fulfilled),
+  // so the beat carries the data it describes and the host has a second
+  // mass to act on.
+  // F6 iteration-2: the panel is PINNED to the frame (inverse of the live
+  // camera) and anchored to the card's SCREEN edges — the beat's push
+  // camera shoved the design-space placement off the right edge.
+  if (items.length >= 1) {
+    const m = ctx.getTransform();
+    const cardL = cx * m.a + m.e;
+    const cardR = (cx + cw) * m.a + m.e;
+    ctx.save();
+    ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
+    let px = cardR + 20;
+    let ew = 400;
+    let py = 250;
+    let ph = 360;
+    if (px + ew > 1870 && cardL - 70 < 240) {
+      // both side bands too narrow under the push camera — the TOP band
+      // (right of the watermark, above the card) takes a compact panel
+      px = 290; py = 46; ew = 380; ph = 194;
+    } else if (px + ew > 1870) {
+      px = 50;
+      ew = Math.max(240, Math.min(ew, cardL - 70));
+    }
+    drawWorkedExample(g, px, py, ew, ph, items.length - 1);
+    ctx.restore();
+  }
 
   if (items.length === 0) {
     const pp = clamp01((t - 700) / 500);

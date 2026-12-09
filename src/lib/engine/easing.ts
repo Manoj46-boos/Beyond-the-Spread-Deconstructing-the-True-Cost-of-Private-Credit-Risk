@@ -264,3 +264,12 @@ export function landPulse(dt: number, riseMs = 66, decayMs = 160): number {
   if (dt <= riseMs) return 1 - easeOutCubic(dt / riseMs) * 0.25; // the held impact
   return (1 - easeInOutSine((dt - riseMs) / decayMs)) * 0.75;
 }
+
+/** U6.1 (Visual Quality Review F15 — ONE EASE SIGNATURE EVERYWHERE): the
+ *  film's arrivals ran one house spring (170-190/15-21) on every element,
+ *  so arrival rhythm read as templated. Three named registers now exist:
+ *  SNAPPY for stamps/slams (~2x faster settle), SOFT for evidence rows
+ *  (long settle, low overshoot), HOUSE unchanged as the default. */
+export const SPRING_SNAPPY = { settle: 120, relax: 18 } as const;
+export const SPRING_SOFT = { settle: 320, relax: 12 } as const;
+export const SPRING_HOUSE = { settle: 180, relax: 20 } as const;

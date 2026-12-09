@@ -571,16 +571,23 @@ export function scenePlate(
     0.14
   );
   ctx.save();
-  // the multiply plate — the room's own tonal field
+  // F13 (Visual Quality Review — NAVY DEPTH, root cause): the multiply
+  // plate (0.30) + the warm gold room veil (0.075 over EVERY pixel) were
+  // the two layers that graded the midnight rooms to warm charcoal — the
+  // probe measured paintBg alone at B-R=29 but +plate at B-R=11. The
+  // multiply steps down a register and the gold chapter veil cools toward
+  // the navy family (the gold identity stays on the chapter's ELEMENTS:
+  // cards, numerals, the quiet rail's tag).
   ctx.globalCompositeOperation = 'multiply';
-  ctx.fillStyle = rgba(soft, strength * 0.30);
+  ctx.fillStyle = rgba(soft, strength * 0.22);
   ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'source-over';
   // the vivid chapter wash — perceptible chroma, still the navy register
   const vividBase = mixHex(PALETTE.upVivid, PALETTE.upSoft, 0.35);
+  const goldRoomWash = mixHex(PALETTE.gold, '#2A3A62', 0.45);
   const vividWash =
     tone === 'down' ? rgba(PALETTE.down, 0.10 * (strength / 0.95))
-    : tone === 'gold' ? rgba(PALETTE.gold, 0.075 * (strength / 0.95))
+    : tone === 'gold' ? rgba(goldRoomWash, 0.085 * (strength / 0.95))
     : rgba(vividBase, 0.10 * (strength / 0.95));
   ctx.fillStyle = vividWash;
   ctx.fillRect(0, 0, W, H);
@@ -902,7 +909,10 @@ export function paintBg(
   const base = ctx.createLinearGradient(0, 0, 0, H);
   base.addColorStop(0, PALETTE.bgTop);
   base.addColorStop(0.62, mixHex(PALETTE.bgTop, PALETTE.bgBottom, 0.55));
-  base.addColorStop(1, PALETTE.bgBottom);
+  // F13 (Visual Quality Review — NAVY DEPTH): the floor band lifts one step
+  // toward the card navy (#22335B family) so the room reads blue-black, not
+  // charcoal, after the plate multiply + vignette + grain post stack.
+  base.addColorStop(1, '#24365E');
   ctx.fillStyle = base;
   ctx.fillRect(-96, -96, W + 192, H + 192);
   const pulse = 0.5 + 0.5 * Math.sin(t / 6000);

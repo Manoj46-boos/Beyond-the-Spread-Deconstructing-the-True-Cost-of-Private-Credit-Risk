@@ -16,6 +16,10 @@ export interface BeatSpec {
   scene: { type: string; sceneKey: string; [k: string]: unknown };
   /** per-beat vocal direction → TTS rate/pitch offsets */
   voStyle?: 'calm' | 'neutral' | 'urgent' | 'reveal' | 'quote';
+  /** F20 (Visual Quality Review): the TTS voice override the pipeline's
+   *  segment builder reads — optional; the default voice applies when
+   *  unset. Declared here so the type matches the pipeline's usage. */
+  voice?: string;
   /** duck the BGM to near-silence just before this beat's payoff line */
   dropOut?: boolean;
 }
@@ -350,7 +354,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('defaultGrid', 'c4-grid', {
           mode: 'build',
           title: 'ILLUSTRATION — NOT A FORECAST',
-          hostSlot: 'left', hostX: 150, hostRig: 1.3, hostTarget: [258, 430],
+          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [258, 430],
           count: 100, defaults: 0, recovery: 60,
           // U-11 (F-17): the build frame shows the model's zero-default
           // baseline (100 loans × 10% coupon = 10.0 units; 0 defaults →
@@ -423,7 +427,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
         pauseAfter: 650,
         scene: P('defaultMix', 'c4-mix', {
-          hostSlot: 'right', hostX: 700, hostRig: 1.5, hostTarget: [570, 545],
+          hostSlot: 'right', hostX: 780, hostRig: 1.5, hostTarget: [640, 545],
           total: '6.2%',
           totalLabel: 'Fitch · US private credit · TTM Oct 2026',
           bars: [
@@ -756,7 +760,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('maturityWall', 'c8-wall', {
           mode: 'build',
           title: 'The maturity schedule — one sample, not the market',
-          hostSlot: 'left', hostX: 280, hostRig: 1.35, hostTarget: [388, 600],
+          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600],
           caption: '32 public BDCs · $112.2bn principal · as of 31 March 2026',
           bars: [
             { label: '2026', pct: 13, tone: 'gold' },
@@ -847,7 +851,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'value',
           title: 'VALUE vs ACCESS',
-          hostSlot: 'left', hostX: 150, hostRig: 1.15, hostTarget: [345, 560],
+          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560],
           left: { label: 'loan valuation', sub: 'periodic marks · judgment' },
           right: { label: 'redemption queue', sub: 'quarterly windows · caps' },
         }),
@@ -1150,3 +1154,44 @@ export const SCRIPT: ChapterSpec[] = [
     ],
   },
 ];
+
+// ── F19 (Visual Quality Review): the studio page's packaging copy ──────────
+// The upload package lives with the script data it describes; every source
+// named here is one the film's own narration cites.
+
+export const VIDEO_TITLE =
+  'Beyond the Spread: Deconstructing the True Cost of Private Credit Risk';
+
+export const TITLE_OPTIONS = [
+  'The 10% Nobody Could Take Out — Private Credit\'s Two Numbers',
+  '9.2% Paid, 5% Returned: Inside Private Credit\'s Gate',
+  'Private Credit Looks Fine. The Paper Disagrees.',
+  'The True Cost of Private Credit Risk, Explained',
+];
+
+export const DESCRIPTION_BODY =
+  'In June 2026, investors in Blackstone\'s flagship private-credit fund asked to redeem ' +
+  'shares equal to roughly ten percent of the fund; the fund agreed to repurchase five percent. ' +
+  'Months later its shareholder letter reported a 9.2% annualized distribution rate. ' +
+  'This film deconstructs what those two numbers do and do not tell you: the spread, the gate, ' +
+  'the covenants, the paper, the wall and the exit — and the five questions behind every yield.';
+
+export const DESCRIPTION_TAIL =
+  '#privatecredit #finance #investing #creditrisk #explained';
+
+export const KEY_SOURCES_LINE =
+  'BCRED investor letter (Jun 2026) · Q3 2026 shareholder letter · Fitch US private credit TTM Oct 2026 · ' +
+  'Proskauer 2025 covenant study · Moody\'s Mar 2026 maturity wall · Fitch 2024 privately monitored ratings · FSB May 2026';
+
+export const TAGS = [
+  'private credit', 'finance', 'investing', 'credit risk', 'documentary',
+  'explainer', 'Blackstone', 'BCRED', 'covenants', 'default', 'yield',
+];
+
+export const PINNED_COMMENT =
+  'The five questions behind every yield — 1) How much of the income is cash? ' +
+  '2) What protects me before the cash runs out? 3) What do I have a claim on? ' +
+  '4) What happens at maturity? 5) What happens if I need my capital back? ' +
+  'Which matters most in YOUR mandate?';
+
+export const NEXT_VIDEO_DEFAULT = 'The Five Questions Behind Every Yield';

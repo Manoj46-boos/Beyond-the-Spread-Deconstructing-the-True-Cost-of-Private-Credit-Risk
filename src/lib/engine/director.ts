@@ -7,6 +7,8 @@
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
+// Visual Quality Review (U3): the quiet rail replaces the chip rows.
+import { drawRoomRailQuiet } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
@@ -24,6 +26,8 @@ import { setFrameContext, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
 import { Stickman, POSES, blendPose, type Pose } from './stickman';
 import { drawStickmanV2 } from './stickman-v2';
+// Visual Quality Review (U2): run-persistent slot host, presence floor.
+import { slotPropsFor, slotRig, drawSlotHost } from './upgrade-host-continuity';
 import {
   hostScene, letterRevealScene, chainFlowScene, statCardsScene, chipsRowScene,
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
@@ -1023,49 +1027,35 @@ export function drawFrame(
   // character-to-data relationship premium stick-man films are judged on;
   // the host was absent from 15 of 20 data scenes. Data-driven via script
   // props, so scenes keep full layout control.
+  // U2 (Visual Quality Review F9/F10/F16 — THE PRESENCE LAW): the slot
+  // props inherit from the RUN's opening beat (slotPropsFor) so a presenter
+  // declared on beat one PERSISTS through every continuation beat and 12s
+  // cap seam — the pop-in/pop-out class is dead. He enters by WALKING
+  // (once per run, keyed to the RUN clock so cap seams never replay the
+  // entrance), and the rig clamps to the 22%-of-frame presence floor.
   {
-    const slot = (beat.beat.scene as { hostSlot?: string }).hostSlot;
+    const sceneNow = beat.beat.scene as Record<string, unknown>;
+    const sceneFirst = groupFirstBeat.beat.scene as Record<string, unknown>;
+    const slotProps = slotPropsFor(sceneFirst, sceneNow);
+    const slot = slotProps.hostSlot as string | undefined;
     if (slot === 'left' || slot === 'right') {
-      // alpha keys to the BEAT clock (bt runs continuously across the 12s
-      // re-split seams — PART-3 review note): the presenter arrives ONCE
-      // per scene run and PERSISTS through every seam, instead of fading
-      // out/in at each cap boundary (the B18 replayed-entrance class).
-      // F-15 (audit, cov-lite/seesaw evidence): the 700ms ramp left the
-      // presenter a half-alpha ghost 0.7s INTO a beat (57% at 0.7s) — the
-      // ramp tightens to 420ms so he commits inside the market's event bar.
-      const aH = clamp01((bt - 300) / 420) * 0.96;
-      // iterate (panel): the pointing hand overprinted the first card title in
-      // upstreamFlow — scenes can pull the slot in with hostX, and the left
-      // slot's default tightens 235→190 / rig 1.35→1.28 so the reach clears
-      // every shipped card edge.
-      // F-18 (V12): the slot hosts read as decoration — a ~130px figure at
-      // the frame edge pointing across a 200px gap. Defaults rise to rig
-      // 1.5 and the slot pulls inward (left 190→230, right 1687→1640) so
-      // the presenter reads as a PRESENTER; scenes can still pin their own
-      // hostX/hostRig. U-12: scenes can also arm the briefcase prop.
-      const hx = (beat.beat.scene as { hostX?: number }).hostX ?? (slot === 'left' ? 230 : 1640);
-      const rig = (beat.beat.scene as { hostRig?: number }).hostRig ?? 1.5;
-      // iterate: poseAt(speaking:false) settles to idle — the point gesture
-      // must be explicit for the presenter read. A gentle bob rides the
-      // draw's own breath sway; the arm holds the contact point pose.
+      const runT = t - tl.beats[group.beatIdx].startMs;
+      const hx = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
+      const rig = slotRig(slotProps.hostRig as number | undefined);
       // PART-3 R6 (THE EVENT CLOCK): the presenter never holds one pose for
       // more than ~4s — on a deterministic 4s cadence he re-keys to the
       // wry attitude (a take-lite with brow + head tilt) for 900ms, then
       // springs back to the point. Hash-keyed phase per sceneKey so scenes
       // desync; pure function of gt (scrub-safe).
-      const phase = ((gt + hashStr(String((beat.beat.scene as { sceneKey?: string }).sceneKey ?? '')) * 4000) % 4000);
+      const phase = ((gt + hashStr(String((sceneNow.sceneKey as string) ?? '')) * 4000) % 4000);
       const takeP = phase < 900 ? clamp01(phase / 260) * (1 - clamp01((phase - 700) / 200)) : 0;
       const baseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
       const poseH = takeP > 0 ? blendPose(baseH, POSES.wry, takeP * 0.6) : baseH;
       // U-03 (audit F-04/F-11 — THE ACTING PASS): a beat may arm
       // `hostReact: { atMs, pose }` — at beat-local time the presenter
       // blends toward the named pose (260ms in, 700ms hold, 250ms release)
-      // and returns. This is the character REACTING to the scene's own
-      // events (the 10% numeral lands, the stamp pops, the seesaw tilts)
-      // instead of holding a pointing statue through the beat.
-      // Deterministic, scrub-safe; the wry take above still runs between
-      // reactions (the blend input is the live poseH, not the base).
-      const react = (beat.beat.scene as { hostReact?: { atMs?: number; pose?: string } }).hostReact;
+      // and returns. Deterministic, scrub-safe.
+      const react = slotProps.hostReact as { atMs?: number; pose?: string } | undefined;
       let poseH2 = poseH;
       if (react && react.pose) {
         const dt = bt - (react.atMs ?? 0);
@@ -1075,26 +1065,18 @@ export function drawFrame(
         const rp = (POSES as unknown as Record<string, Pose | undefined>)[react.pose];
         if (k > 0 && rp) poseH2 = blendPose(poseH, rp, k);
       }
-      // PART-3 R1 (CONTACT IS MANDATORY): a beat may declare
-      // `hostTarget: [x, y]` (design space) + optional `hostHand`
-      // ('point' | 'fist') — the near arm IK-solves so the hand LANDS on
-      // the scene's hero object (the fingertip on the bar/pillar/row edge),
-      // instead of pointing vaguely across the frame.
-      const hostTarget = (beat.beat.scene as { hostTarget?: [number, number] }).hostTarget;
-      const hostHand = (beat.beat.scene as { hostHand?: 'point' | 'fist' }).hostHand ?? 'point';
-      const hostBriefcase = (beat.beat.scene as { hostBriefcase?: boolean }).hostBriefcase === true;
-      drawStickmanV2(ctx, hx, 756, rig, gt, {
-        pose: poseH2,
-        alpha: aH,
-        look: slot === 'left' ? 0.45 : -0.45,
-        gazeY: 0.05,
-        shadow: 0.85,
-        briefcase: hostBriefcase || undefined,
-        ...(hostTarget
-          ? { contact: { x: hostTarget[0], y: hostTarget[1], hand: hostHand }, nod: takeP * 5 }
-          : {}),
-      }, 90);
-      registerRect('host-overlay', hx - 80, 756 - 320, 160, 320, 'content');
+      // PART-3 R1 (CONTACT IS MANDATORY): `hostTarget: [x, y]` (design
+      // space) + optional `hostHand` ('point' | 'fist') — the near arm
+      // IK-solves so the hand LANDS on the scene's hero object.
+      const hostTarget = slotProps.hostTarget as [number, number] | undefined;
+      const hostHand = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
+      const hostBriefcase = slotProps.hostBriefcase === true;
+      drawSlotHost(ctx, {
+        W: 1920, H: 1080, gt: runT, bt,
+        sceneKey: String(sceneNow.sceneKey ?? ''),
+        slot, hostX: hx, rig, pose: poseH2,
+        hostTarget, hostHand, briefcase: hostBriefcase,
+      });
     }
   }
   // MARKET VISUAL REVIEW B4 (FURNITURE THAT READS AS ARTIFACTS): the
@@ -1135,7 +1117,11 @@ export function drawFrame(
     if (rf) {
       ctx.save();
       if (chromeA < 1) ctx.globalAlpha = chromeA;
-      drawRoomRail(ctx, 1920, 1080, rf, opts.channelName);
+      // U3 (Visual Quality Review F3 — THE QUIET RAIL): the 4-6 unreadable
+      // colored mini-pills are replaced by ONE readable identity element —
+      // a hairline tape rule, the chapter's own label in readable type,
+      // and a gold tick walking the rule (pure function of t, scrub-safe).
+      drawRoomRailQuiet(ctx, 1920, 1080, rf, opts.channelName, beat.chapter, t);
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
       // horizon prop and the desk surface — the fundSplit grade — land right
       // after the rail, same screen-space call site, same fixed relationship
@@ -1432,11 +1418,14 @@ export function drawFrame(
     // the grain overlay was the stack's fourth whisper layer over the floor
     // band — one register down across every scene class (the texture stays;
     // the sum stops reading as a dirty lower third).
+    // F13 (Visual Quality Review): the overlay grain neutralizes chroma
+    // toward its mid-gray mean — one register down keeps the texture while
+    // the navy identity survives the post stack.
     const grainAlpha =
       ['host', 'divergeK', 'channelIntro', 'recapSplit', 'paradoxResolve',
-       'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.14
-      : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.10
-      : 0.16;
+       'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.11
+      : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.08
+      : 0.12;
     drawGrain(ctx, W, H, grainAlpha, t);
   }
   // B15 (MINT MONOTONY): the mint rooms carry the mud complaint — the
@@ -1447,7 +1436,11 @@ export function drawFrame(
   // into the grey-sage fog after the transcode; strengths step down with it
   // (mint 0.22 → 0.16, gold/coral 0.30 → 0.22) — the cinematic focus read
   // survives, the mottling does not.
-  lightVignette(ctx, W, H, [0, 1, 4, 5, 6, 7].includes(beat.chapter) ? 0.16 : 0.22);
+  // F13 (Visual Quality Review — NAVY DEPTH): the vignette+plate+grain
+  // stack graded the midnight rooms to warm charcoal (sampled rgb(38,38,45)
+  // — R≈G>B). The vignette edges step down one more register so the navy
+  // gradient survives the post stack and the brand's blue-black reads.
+  lightVignette(ctx, W, H, [0, 1, 4, 5, 6, 7].includes(beat.chapter) ? 0.13 : 0.17);
 
   // global fades: from ink at start, to ink at end
   // P1-8 (report §12.8): the cold-open white fade 600ms → 180ms. The 600ms

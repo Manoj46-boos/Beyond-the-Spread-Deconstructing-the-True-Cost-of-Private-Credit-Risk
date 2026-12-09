@@ -26,9 +26,16 @@ const STAGE_TABLE: Record<FrameFamily, {
   floorAlpha: number;
   floorLines: number;
 }> = {
-  host:      { horizonY: 0.70, mullions: 4, mullionAlpha: 0.20, floorAlpha: 0.30, floorLines: 4 },
-  data:      { horizonY: 0.72, mullions: 3, mullionAlpha: 0.16, floorAlpha: 0.26, floorLines: 3 },
-  statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.14, floorAlpha: 0.26, floorLines: 3 },
+  // F14 (Visual Quality Review — ROOM VARIETY): the three families sat
+  // within 0.14-0.20 mullion alpha — at sheet scale the rooms differed
+  // mainly in darkness and the "we moved" promise landed as a whisper.
+  // The set rotation now carries STRUCTURE: the host room keeps its full
+  // glass tower, data rooms read as a shallower hall, statement rooms
+  // open to a near-bare wall — three distinct architectures per the B3
+  // set-rotation doctrine.
+  host:      { horizonY: 0.70, mullions: 4, mullionAlpha: 0.28, floorAlpha: 0.30, floorLines: 4 },
+  data:      { horizonY: 0.72, mullions: 3, mullionAlpha: 0.15, floorAlpha: 0.26, floorLines: 3 },
+  statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.09, floorAlpha: 0.22, floorLines: 2 },
 };
 
 const STAGE_SCENE_OVERRIDES: Record<string, Partial<{ floorLines: number; floorAlpha: number; horizonY: number }>> = {

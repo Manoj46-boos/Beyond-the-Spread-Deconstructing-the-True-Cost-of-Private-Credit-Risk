@@ -347,7 +347,10 @@ export function collectViolations(): CollisionViolation[] {
       // transition window figure-class rects exempt vs the caption and the
       // top furniture. Every plate/chip/text still flags at every frame,
       // and figures still flag against everything at rest.
-      const transitioning = Math.abs(cam.dy) > 30 || cam.scale > 1.08;
+      // F20 (Visual Quality Review): TS couldn't narrow `cam` through the
+      // combined `obstacles.length || cam` gate — null-guard explicitly
+      // (no camera state = no certified transition).
+      const transitioning = cam ? Math.abs(cam.dy) > 30 || cam.scale > 1.08 : false;
       const isFigure = r0.cls === 'host' || r0.id.startsWith('stickman@');
       // MARKET VISUAL REVIEW U6 (THE EXEMPTION IS TOO PERMISSIVE FOR THE
       // PILL ITSELF): figures still pause the rule against unnamed
