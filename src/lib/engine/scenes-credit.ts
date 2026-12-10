@@ -11,7 +11,7 @@ import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import {
   PALETTE, rgba, roundRect, card, chip, chipWidth, setFont, fitText, FONT_UI, FONT_DISPLAY,
   glowBlob, mixHex, TONE, scenePlate, paintBg, setRoomLook, chapterFamily, roomInk, LINE_WEIGHTS,
-  captionSafeY, fitLines,
+  captionSafeY, fitLines, valuePlaneFor,
 } from './theme';
 import {
   clamp01, easeOutCubic, easeInOutSine, easeOutBack, springTo, hash01, hashStr, stagger,
@@ -225,7 +225,13 @@ export function hostScene(g: SceneCtx): void {
   // dot — drawn BEFORE the figure so the palm rests ON its top face, and
   // the touch point moved to (hx+170, top face): 230px from the shoulder,
   // inside the 268px envelope, elbow bent, contact shadow sealing it.
-  const consoleX = hx + 90;
+  // F10/U7 (audit R4 — THE NATURAL BRACE): the board moves to the certified
+  // held-object offset (+230, the same plane the held stat card uses — its
+  // old +90 left edge sat BEHIND the 2.4-rig body band, which is what forced
+  // the shoulder-line grip and the label-plating fist). The contact target
+  // becomes the board's LEFT EDGE at chest height — below the shoulder
+  // line, inside natural reach (239px vs 253px), elbow down, label clear.
+  const consoleX = hx + 230;
   const consoleY = groundY - 268;
   const consoleW = 260, consoleH = 150;
   // THE PLANE LAW (the A1 render's root cause): the figure shifts by
@@ -418,7 +424,7 @@ export function hostScene(g: SceneCtx): void {
     contact: hasObject
       ? (numeral
           ? { x: gripX + pax, y: gripY + pay, hand: 'fist' } // the grip verb: fist glyph wraps the card edge (card rides the figure's plane)
-          : { x: consoleX + pax + 90, y: consoleY + pay + 10, hand: 'palm' }) // MARKET REVIEW A1: fingertip kisses the chart board's top face, on its plane
+          : { x: consoleX + pax + 8, y: groundY - 160 + pay, hand: 'palm' }) // F10/U7: the palm braces the board's left edge at chest height — below the shoulder line, on its plane
       : undefined,
   }, seed);
   if (hasObject) declareHostContact('host-object');
@@ -771,8 +777,12 @@ export function letterRevealScene(g: SceneCtx): void {
   const sub = String(s.sub ?? '');
   // MARKET REVIEW A2: the sub column caps at 460px so its left edge clears
   // the host's body band (he stands on the numeral's right flank now).
-  wrapText(ctx, sub, 460, 30, 600).forEach((ln, i) => {
-    ctx.fillText(ln, bx, by + 66 + i * 40);
+  // F13 (audit R4): centered at bx the 460px column still reached x≈1612 —
+  // 31px INTO the host's body band at the distribution beat (0:22, "Class I
+  // shares" behind his legs). The column narrows to 420px and shifts 50px
+  // left: the wrap now clears the host's certified envelope by ~49px.
+  wrapText(ctx, sub, 420, 30, 600).forEach((ln, i) => {
+    ctx.fillText(ln, bx - 50, by + 66 + i * 40);
   });
   ctx.restore();
 
@@ -1082,8 +1092,17 @@ export function statCardsScene(g: SceneCtx): void {
     }
   }
 
+  // S9 (audit R4 — THE VALUE PLANE ROTATION): the material alternates with
+  // the chapter rhythm so consecutive statCards rooms stop rendering as the
+  // same frame twice. DESIGN CHOICE: the rotation uses the two CERTIFIED
+  // planes only (glass card / tone-room slab) — the third plane ('desk')
+  // drops the plate entirely and rendered the numbers as bare rules on the
+  // room at feed scale, so it stays reserved for its own scenes.
+  const plane = g.chapterIdx % 2 === 0 ? 'card' : ('room' as import('./theme').ValuePlane);
   cards.forEach((c, i) => {
-    const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 260, 0), 560), 180, 20);
+    // U3 (dead-open law): the row builds fast — 120ms lead, 160ms stagger —
+    // so every statCards beat shows its full number row inside ~0.6s.
+    const e = springTo(0, 1, Math.min(Math.max(t - 120 - i * 160, 0), 420), 180, 20);
     if (e <= 0.01) return;
     const ch = i === 0 ? 380 : 312; // the lead card owns the frame
     const x = x0 + i * (cw + 70);
@@ -1107,7 +1126,8 @@ export function statCardsScene(g: SceneCtx): void {
       big: c.big,
       label: c.label,
       tone: c.tone ?? 'gold',
-      p: clamp01((t - 200 - i * 260) / 700),
+      p: clamp01((t - 120 - i * 160) / 700),
+      plane,
       t,
       landT: 200 + i * 260,
     });
@@ -1649,6 +1669,10 @@ export function seesawScene(g: SceneCtx): void {
 export function defaultGridScene(g: SceneCtx): void {
   bg(g, 'down', true);
   const { ctx, W, H, t, s } = g;
+  // F18 (audit R4 — THE PER-BEAT REBUILD): the run clock. Counters and the
+  // red default stamps key to g.sceneT so a multi-beat grid run never
+  // erases and re-animates its own established state at a beat boundary.
+  const rt = g.sceneT;
   const mode = (s.mode as string) ?? 'build';
   const defaults = (s.defaults as number) ?? 0;
   const recovery = (s.recovery as number) ?? 60;
@@ -1668,7 +1692,7 @@ export function defaultGridScene(g: SceneCtx): void {
     const ap = stagger(t, i, 9, 300, 100);
     if (ap <= 0) break;
     const isDef = i < defaults;
-    const defPop = isDef ? clamp01((t - 1300 - i * 90) / 260) : 0;
+    const defPop = isDef ? clamp01((rt - 1300 - i * 90) / 260) : 0;
     ctx.save();
     ctx.globalAlpha = ap;
     if (isDef && defPop > 0) {
@@ -1734,7 +1758,12 @@ export function defaultGridScene(g: SceneCtx): void {
   // the counters — the economics
   const cy0 = H * 0.40;
   counters.forEach((c, i) => {
-    const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 300, 0), 520), 180, 20);
+    // F18: counters are per-beat CONTENT (values change each beat), so they
+    // key to the beat clock — but the entrance tightens (80ms lead, 100ms
+    // stagger, 260ms spring) so the between-beat gap where the room shows
+    // no numbers shrinks to ~0.1s. The red default stamps above ARE run
+    // state and stay on the run clock.
+    const e = springTo(0, 1, Math.min(Math.max(t - 80 - i * 100, 0), 260), 180, 20);
     if (e <= 0.01) return;
     const cx = W * 0.72;
     const y = cy0 + i * 130;
@@ -2007,7 +2036,12 @@ export function covenantClockScene(g: SceneCtx): void {
   const mode2 = (s.mode2 as string) ?? 'maintenance';
   const laneY = H * 0.42;
   const laneGap = 170;
-  const tx0 = 150, tx1 = W - 150;
+  // S7/U-2 + U11 (audit R4): the lane track shortens when the beat stages a
+  // slot host (the host's certified target is the track's right end), and
+  // the build mode's second lane reads as a REAL ghost lane — 0.55 alpha
+  // sockets from t=600 — so the 27s build beat never reads as one-lane-empty.
+  const hostRight = (s.hostSlot as string) === 'right';
+  const tx0 = 150, tx1 = hostRight ? W - 380 : W - 150;
   const lanes = mode2 === 'compare'
     ? [
         { label: 'MAINTENANCE COVENANT', color: PALETTE.up, events: [[0.10, 'breach — month 3'], [0.34, 'negotiate · restructure'], [0.62, 'value still recoverable']] },
@@ -2069,11 +2103,14 @@ export function covenantClockScene(g: SceneCtx): void {
   // dashed track + its label at whisper alpha, no events yet. The frame
   // pre-announces the payoff and the mid band stops reading as bare room.
   if (mode2 !== 'compare') {
-    const gp = clamp01((t - 1400) / 600);
+    // U11 (audit R4): the ghost lane arrives at 600ms (was 1400) and reads
+    // at 0.55 alpha (was 0.34) — the build beat opens with BOTH lanes'
+    // architecture on screen, so the room is never one-lane-empty.
+    const gp = clamp01((t - 600) / 600);
     if (gp > 0) {
       const y = laneY + laneGap;
       ctx.save();
-      ctx.globalAlpha = gp * 0.34;
+      ctx.globalAlpha = gp * 0.55;
       setFont(ctx, 28, 700, FONT_UI);
       ctx.textAlign = 'left';
       ctx.fillStyle = PALETTE.down;
@@ -2256,12 +2293,16 @@ export function leverageMathScene(g: SceneCtx): void {
       setFont(ctx, 31, 700, FONT_UI);
       ctx.textAlign = 'center';
       ctx.fillStyle = PALETTE.downVivid;
-      ctx.fillText('30 of the 100 were assumed future savings', W * 0.70, H * 0.60);
+      // F05 (audit R4): the note centered at W*0.70 ran to x≈1594 — 114px
+      // INTO the headline host's certified body band (1480..1720), the red
+      // strikethrough disappearing behind him (13:10). The note shifts to
+      // W*0.60: right edge ≈1402, 78px clear of the host envelope.
+      ctx.fillText('30 of the 100 were assumed future savings', W * 0.60, H * 0.60);
       ctx.strokeStyle = rgba(PALETTE.downVivid, 0.85);
       ctx.lineWidth = 4;
       ctx.beginPath();
-      ctx.moveTo(W * 0.70 - 250, H * 0.60 - 12);
-      ctx.quadraticCurveTo(W * 0.70, H * 0.60 - 2, W * 0.70 + 262, H * 0.60 - 12);
+      ctx.moveTo(W * 0.60 - 250, H * 0.60 - 12);
+      ctx.quadraticCurveTo(W * 0.60, H * 0.60 - 2, W * 0.60 + 262, H * 0.60 - 12);
       ctx.stroke();
       ctx.restore();
     }
@@ -2563,7 +2604,12 @@ export function fraudDocsScene(g: SceneCtx): void {
         parallax: false,
         subject: true,
         figureTag: 'host',
-        pointAt: { x: x0 + 60, y: y - 90, w: 280, h: 180, hand: 'point', strength: 0.8 },
+        // F19 (audit R4 — THE ARM NEVER CROSSES THE EXHIBIT): the old target
+        // sat at the paper's top-left corner, so the reach line crossed the
+        // paper's face. The point now aims at the LEFT EDGE center — the arm
+        // approaches alongside the exhibit and the fingertip presents it
+        // (out-of-reach targets stop short by the U7 law; they never plate).
+        pointAt: { x: x0 - 24, y: y + 92, w: 280, h: 180, hand: 'point', strength: 0.8 },
       }, 71);
     }
   }
@@ -2704,8 +2750,12 @@ export function maturityWallScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'right';
     // F-11: shrink-then-fit (was a silent 2-line slice)
+    // F05 (panel hold): the label anchor is CAMERA-COMPENSATED — the
+    // composed camera at the 12s-cap seam still pushed the right-aligned
+    // label past the frame edge (keepOnScreenX law, same as chips/hosts).
+    const labelX = keepOnScreenX(W - 100, 266);
     fitLines(ctx, bigLabel, 320, 2, 26, 400, FONT_UI, 32).forEach((ln, li) => {
-      ctx.fillText(ln, W - 60, H * 0.45 + li * 32);
+      ctx.fillText(ln, labelX, H * 0.45 + li * 32);
     });
     ctx.restore();
   }
@@ -2836,8 +2886,11 @@ export function valueLiquidityScene(g: SceneCtx): void {
   setFont(ctx, 21, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkFaint;
   ctx.textAlign = 'left';
-  ctx.fillText('periodic marks →', lx + 44, baseY2 + 30);
-  registerRect('valuation-axis', lx + 44, baseY2 + 8, 220, 34, 'content');
+  // F14 (audit R4): the axis label clamps INSIDE the panel — at the tall
+  // layout it printed on the panel's bottom edge (19:10-21:10).
+  const axisY = Math.min(baseY2 + 30, ly + lh - 24);
+  ctx.fillText('periodic marks →', lx + 44, axisY);
+  registerRect('valuation-axis', lx + 44, axisY - 22, 220, 34, 'content');
   ctx.restore();
 
   // RIGHT — the redemption queue card (F-04: compressed in stats mode, see left)
@@ -2927,10 +2980,12 @@ export function valueLiquidityScene(g: SceneCtx): void {
       statCard(ctx, {
         // F-04: top band (clear of panels and captions) + the x-origin was a
         // tautology that centered-left-shifted the row by cw/2 — center the
-        // FULL row, matching the P1 statCards fix. y 240→222 (panel note:
-        // the card plinth grazed the panel corners at 240).
+        // FULL row, matching the P1 statCards fix.
+        // F14 (audit R4): compact cards with 3-line labels grow to ~222px —
+        // at y 222 the plate+shadow grazed the panels' top corners (20:40).
+        // The row rides at y 190: 33px of certified air above the panels.
         x: W / 2 - (n * cw + (n - 1) * 50) / 2 + i * (cw + 50),
-        y: 222,
+        y: 190,
         w: cw,
         h: 0,
         big: st.big,
@@ -3048,11 +3103,16 @@ export function returnColumnsScene(g: SceneCtx): void {
     bigLines.slice(0, 2).forEach((bl, bi) => {
       ctx.fillText(bl, cx, topY + 148 + bi * 62);
     });
-    // label — inside the shaft, under the value (F-11: shrink-then-fit)
+    // label — inside the shaft, under the value. UG FIX (audit R3): the
+    // label started at a fixed topY+236 while two-line values ("8.9% vs
+    // 6.1%") occupy through topY+210 — the 23px label printed ON the "6.1%"
+    // glyph bottoms (22:10/22:40). The label now starts BELOW the value
+    // block's real extent.
     setFont(ctx, 23, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
+    const labelY0 = topY + 148 + bigLines.length * 62 + 10;
     fitLines(ctx, c.label, pw - 56, 3, 23, 400, FONT_UI, 30).forEach((ln, li) => {
-      ctx.fillText(ln, cx, topY + 236 + li * 30);
+      ctx.fillText(ln, cx, labelY0 + li * 30);
     });
     // the caveat tag — the verdict LINTEL above the colonnade
     // F-21 (V15): 22 → 28px floor — the tags are the pillars' sourcing
@@ -3211,25 +3271,14 @@ export function checklistScene(g: SceneCtx): void {
   // camera) and anchored to the card's SCREEN edges — the beat's push
   // camera shoved the design-space placement off the right edge.
   if (items.length >= 1) {
-    const m = ctx.getTransform();
-    const cardL = cx * m.a + m.e;
-    const cardR = (cx + cw) * m.a + m.e;
-    ctx.save();
-    ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
-    let px = cardR + 20;
-    let ew = 400;
-    let py = 250;
-    let ph = 360;
-    if (px + ew > 1870 && cardL - 70 < 240) {
-      // both side bands too narrow under the push camera — the TOP band
-      // (right of the watermark, above the card) takes a compact panel
-      px = 290; py = 46; ew = 380; ph = 194;
-    } else if (px + ew > 1870) {
-      px = 50;
-      ew = Math.max(240, Math.min(ew, cardL - 70));
-    }
-    drawWorkedExample(g, px, py, ew, ph, items.length - 1);
-    ctx.restore();
+    // UPGRADE FIX (audit R3 — THE MIXED-SPACE PANEL): the worked example
+    // pinned itself to the SCREEN (inverse camera) while the checklist card
+    // rides the camera — at the beat's push scale the two spaces disagreed
+    // and the chip plated the card's header while the card covered the
+    // chip's bottom row (rendered 24:10). The panel now lives in the card's
+    // own DESIGN space, anchored above the card's left half: relative
+    // clearance survives any camera state and the guard reads one system.
+    drawWorkedExample(g, cx + 90, Math.max(40, cy - 214), 380, 194, items.length - 1);
   }
 
   if (items.length === 0) {

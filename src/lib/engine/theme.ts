@@ -55,15 +55,19 @@ export const PALETTE: Palette = {
   // U22: the small description ink lifts one step (#8B93A9 → #9FA9C0) —
   // card descriptions, source tags and kickers read as soft ivory at the
   // feed instead of dissolving into grey mush.
-  inkFaint: '#9FA9C0',
+  inkFaint: '#AAB3CC',
   // ── glass furniture ──
   // U22 (Market Visual Review defect #11 — DARK-ON-DARK LIFTS ONE STEP):
   // the card fill and border sat one value step above the room — chain
   // cards, waterfall rows and fraud documents melted into the background
   // at 320px. Both tokens lift one step so every glass panel survives the
   // feed as a SHAPE, and the small description ink lifts to soft ivory.
-  card: '#22335B',
-  cardBorder: '#5870AC',
+  // U8 (audit R4 — ONE MORE VALUE STEP FOR THE FEED TWIN): the card family
+  // lifts one step so every glass panel keeps TWO value steps over the room
+  // at the 320px decision frame (the market rule: a shape must survive the
+  // feed twin before it is premium at 1080p).
+  card: '#2A3D6B',
+  cardBorder: '#6F86BF',
   // ── the shadow family (deep navy-black, always lower-left) ──
   shadow: '#05091A',
   grid: '#2E4068',
@@ -85,7 +89,7 @@ export const PALETTE: Palette = {
   downVivid: '#FF7B6B',
   inkDeep: '#FFFFFF',
   muted: '#5E6F94',
-  chipBg: '#223254',
+  chipBg: '#2A3D6B',
   // the figure's luminous ivory mass (the "marble" host)
   white: '#F5F2E9',
 };

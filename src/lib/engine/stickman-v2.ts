@@ -897,37 +897,49 @@ export function handGlyph(
   }
   if (mode === 'fist' || mode === 'count1' || mode === 'count2' || mode === 'count3') {
     const n = mode === 'fist' ? 0 : Number(mode.slice(5));
-    // A2 (100-JUDGE PANEL REPORT): ONE filled path — the fist mass and the
-    // N extended fingers are subpaths of a single beginPath/fill (nonzero
-    // winding), rooted INSIDE the mass so the union silhouette is one hand
-    // (the old per-stroke tapers read as disconnected splat legs).
-    // PHASE-5 FIX (D-09 — THE LEMON HANDS): the fillStyle was set INSIDE
-    // the save/translate/rotate block and the fill() ran AFTER restore() —
-    // restore pops fillStyle back to whatever the caller last filled with
-    // (the #A8851B rolled sleeve, the scarf's gold, gold numerals), so
-    // every fist at a contact/point call site rendered in that leftover
-    // gold: the panel's "cast hands read as blobs/lemon at 1080p". The
-    // fill now happens AFTER restore with col set explicitly — hands are
-    // ink, the documented PHASE-1 language.
+    // UPGRADE FIX (external audit R3 — THE DARK GRILL FIST): the shipped
+    // glyph filled mass+bars as one path but STROKED every subpath with the
+    // dark contour — each 0.46s knuckle bar is thinner than twice the stroke,
+    // so the bars rendered SOLID DARK sticking out of a small ivory lump.
+    // At contact scale (s=19, the film's whole grip vocabulary) the fist
+    // read as a dark grill artifact (letterReveal 0:06, loanTicket 4:10,
+    // endScreen 27:30). The rebuild: a larger mass that CARRIES the fingers,
+    // knuckle breaks as CONTOUR-COLORED CREASES drawn INSIDE the ivory mass
+    // (interior lines, not stroked subpaths), and the outline stroked on the
+    // mass path ONLY. One fill, one outline — the swallow is impossible.
     ctx.save();
     ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
     ctx.rotate(a);
     ctx.beginPath();
-    // PHASE-1 VISUAL AUDIT (Fix 1 — THE PRE-INKED GRIP): the capsule ran
-    // the FULL hand (-0.4s..+0.4s) with two unioned scallops — a mitten
-    // with lumps. The mass now stops at the palm (+0.14s) and the FOUR
-    // fingers wrap as SEPARATE rounded bars rooted in it, real gaps
-    // between them: the drawn-character grip the report prescribes
-    // ("pre-inked glyphs drawn with finger breaks"), reading at close-up;
-    // below rig 1.25 the plain mass silhouette holds (feed).
-    roundRect(ctx, -s * 0.42, -s * 0.34, s * 0.56, s * 0.7, s * 0.26);
-    if (rigScale >= 1.25) {
-      // P1 U2: the knuckle breaks floor into the audit's readable band —
-      // the old s*0.13 bars were 2.3px at rig 1.5 (invisible: the mitt).
-      for (const fy of [-0.32, -0.115, 0.09, 0.295]) {
-        rrSub(ctx, s * 0.05, fy * s, s * 0.46, Math.max(s * 0.13, 5), s * 0.055);
+    roundRect(ctx, -s * 0.55, -s * 0.45, s * 1.04, s * 0.9, s * 0.32);
+    ctx.fillStyle = col;
+    ctx.fill();
+    // the knuckle creases — interior detail ONLY when the fist is large
+    // enough to carry it (hero rigs); at contact scale (s=19) any interior
+    // ink out-masses the 25px mass and reads as noise, so the small fist
+    // ships as a clean outlined mass — the read the feed can actually use.
+    if (s >= 26) {
+      ctx.strokeStyle = FIG.contour;
+      ctx.lineWidth = Math.max(1.4, s * 0.07);
+      ctx.lineCap = 'round';
+      for (const fy of [-0.17, 0.03, 0.23]) {
+        ctx.beginPath();
+        ctx.moveTo(s * 0.16, fy * s - s * 0.08);
+        ctx.quadraticCurveTo(s * 0.33, fy * s, s * 0.16, fy * s + s * 0.08);
+        ctx.stroke();
       }
     }
+    ctx.restore();
+    // the outer contour — the mass path ONLY (never the interior creases)
+    ctx.save();
+    ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
+    ctx.rotate(a);
+    ctx.beginPath();
+    roundRect(ctx, -s * 0.55, -s * 0.45, s * 1.04, s * 0.9, s * 0.32);
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(1.8, s * 0.085);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     ctx.restore();
     // the N extended fingers — PHASE-1: roots buried DEEP in the fist mass
     // (0.30s → 0.14s along the axis, base width 0.30s → 0.34s) so the
@@ -1012,6 +1024,23 @@ export function handGlyph(
         rrSub(ctx, s * 0.02, fy * s, s * 0.44, s * 0.13, s * 0.055);
       }
     }
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.restore();
+    // UG FIX: the contour strokes ONLY the palm mass outline — the shipped
+    // stroke ran over the mass+scallops union, and each 0.13s scallop bar is
+    // thinner than 2x the stroke, so the bars rendered SOLID DARK on every
+    // point/contact hand (the dark "C-ring + bars" artifact on loanTicket
+    // 4:10, leverageMath, fraudDocs…). Same law as the fist rebuild.
+    ctx.save();
+    ctx.translate(x + Math.sin(a) * s * 0.36, y + Math.cos(a) * s * 0.36);
+    ctx.rotate(a);
+    ctx.beginPath();
+    roundRect(ctx, -s * 0.62, -s * 0.44, s * 0.84, s * 0.9, s * 0.4);
+    ctx.strokeStyle = FIG.contour;
+    ctx.lineWidth = Math.max(1.8, s * 0.09);
+    ctx.lineJoin = 'round';
+    ctx.stroke();
     ctx.restore();
     // the thumb lobe — a rounded bump on the wrist side, ONE subpath of
     // the mass's own path (PHASE-5 D-09: the stale beginPath here used to
@@ -1032,12 +1061,6 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
     ctx.fill();
-    // U-07 (F-07): the contour stroke on the point palm mass (the
-    // white-on-white merge killed the film's core contact verbs).
-    ctx.strokeStyle = FIG.contour;
-    ctx.lineWidth = Math.max(2, s * 0.12);
-    ctx.lineJoin = 'round';
-    ctx.stroke();
     return;
   }
   // ── 100-JUDGE VISUAL AUDIT (Phase 1) — THE OPEN PALM ──
@@ -1188,7 +1211,12 @@ export function handGlyph(
   ctx.rotate(a);
   ctx.beginPath();
   roundRect(ctx, -s * 0.65, -s * 0.46, s * 1.3, s * 0.98, s * 0.44);
+  ctx.fillStyle = col;
+  ctx.fill();
   ctx.restore();
+  // UG FIX: the capsule is FILLED here (fillStyle does not survive restore
+  // into the union path below) — the union fill further down now carries
+  // only the scallops + thumb lobe over the already-ivory capsule.
   // PHASE-5 (D-09 — ARTICULATION): at close-up rig scales (host 2.65,
   // cast 1.45+) the plain capsule silhouette reads as a lemon. Three
   // finger scallops on the leading edge — arcs sharing the capsule's
@@ -1226,14 +1254,15 @@ export function handGlyph(
   }
   ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
   ctx.fill();
-  // U-07 (F-07): THE MITTEN'S CONTOUR — the last white-on-white merge.
-  // The mitten is the film's resting/presenting hand at every feed scale;
-  // the deep-navy edge separates it from the ivory sleeve, the board and
-  // every held object, and fills the thumb notch's claw read (the lobe is
-  // part of the same stroked union path, so its edge is ink, not a gap).
+  // U-07 (F-07) + UG FIX: the mitten's contour strokes ONLY the capsule —
+  // the shipped stroke ran over the capsule+scallops+thumb union, and the
+  // scallop circles stroked as dark RINGS across the resting hand at every
+  // rig (the "C-ring" artifact). The thumb/scallop masses stay fill-only.
   ctx.strokeStyle = FIG.contour;
-  ctx.lineWidth = Math.max(2, s * 0.12);
+  ctx.lineWidth = Math.max(1.8, s * 0.09);
   ctx.lineJoin = 'round';
+  ctx.beginPath();
+  roundRect(ctx, -s * 0.65, -s * 0.46, s * 1.3, s * 0.98, s * 0.44);
   ctx.stroke();
   return;
 }
@@ -2543,7 +2572,27 @@ export function drawStickmanV2(
       tLx2 = shX2 + (dxA / dA) * pulled;
       tLy2 = shY2 + (dyA / dA) * pulled;
     }
-    const ik = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, r.contact.bend ?? 1);
+    // U7 (audit R4 — THE ELBOW FLIP + THE LEAN): two anatomy repairs to the
+    // brace grammar. (1) The default +1 bend solved some below-shoulder
+    // braces with the elbow ABOVE the shoulder line — the dislocated read on
+    // the host boards (2:00, 8:10, 25:40). For a target at/below the
+    // shoulder, pick the bend whose ELBOW sits lower: anatomy wins over the
+    // call's default, and the decision depends only on target geometry, so
+    // it is deterministic and scrub-safe. (2) Out-of-reach targets lean the
+    // head toward what the hand is reaching for (the intent read, capped 6°)
+    // — the head is drawn after this solve, so the lean lands this frame.
+    let bend: 1 | -1 = r.contact.bend ?? 1;
+    let ik = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, bend);
+    const elbowY = shY2 + Math.cos((ik.aU * Math.PI) / 180) * U_ARM;
+    if (tLy2 >= shY2 - 2 && elbowY < shY2 - 6) {
+      const ik2 = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, (-bend) as 1 | -1);
+      const elbowY2 = shY2 + Math.cos((ik2.aU * Math.PI) / 180) * U_ARM;
+      if (elbowY2 >= elbowY) { bend = (-bend) as 1 | -1; ik = ik2; }
+    }
+    if (rigDist > NATURAL * 1.02) {
+      const leanTo = Math.sign(tLx - shX2 || 1) * Math.min(6, (rigDist - NATURAL) * 0.05);
+      pose.lean = (pose.lean ?? 0) + leanTo;
+    }
     // Fix 5.7 (chartTwin — THE HAND ARRIVES WITH THE PEN): a contact that
     // switches on mid-scene must not teleport the arm — the hard-swap read
     // as a glitch is the exact defect the reaction-envelope round retired.
@@ -2983,7 +3032,11 @@ export function drawStickmanV2(
     const coinRx = idFloor(13, 16);
     for (let c = 0; c < 7; c++) {
       const cy2 = hand.ey - 10 - c * (coinRx * 0.72);
-      const cxo = hand.ex + 14 + sway * (c / 4);
+      // F17 (audit R4 — THE FLOATING STACK): the +14 x-offset parked the
+      // stack's center past the palm mass's edge — the coins balanced
+      // BESIDE the hand, not on it. The stack centers on the palm (the
+      // press shadow below already covers the palm band), sway unchanged.
+      const cxo = hand.ex + sway * (c / 4);
       // F-18 (audit, 835s): seven overlapping flat ellipses read as one
       // ambiguous gold lump at the 1.6 rig. Each coin now draws as a DISC —
       // a darker-gold side edge + the lit top face + an inner rim ring —

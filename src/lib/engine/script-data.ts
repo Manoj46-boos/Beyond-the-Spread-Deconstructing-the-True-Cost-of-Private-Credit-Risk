@@ -73,6 +73,10 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['TWO NUMBERS.', 'TWO QUESTIONS.'],
           sub: 'not a contradiction — two different questions',
           tone: 'gold',
+          // U6 (audit R4 — STATEMENTS CARRY THEIR EVIDENCE): the lower band
+          // carries the beat's own data strip — the film's stated numbers,
+          // never invented. 10% requested vs 5% repurchased (c1-letter).
+          dotPayoff: { total: 10, gold: 5, label: 'BCRED June 2026: 10% requested — 5% repurchased' },
         }),
       },
       {
@@ -121,14 +125,14 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "So we're going to follow the money through all three. Where does the borrower's interest payment come from? What protects the lender when the business weakens? When does an accounting default become a permanent loss? And when can a fund keep paying income while an investor cannot get all of their capital back?",
         pauseAfter: 700,
         voStyle: 'calm',
-        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 1 }),
+        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 1, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640] }),
       },
       {
         vo: 'By the end, you should be able to look past the headline yield and identify what you are actually being paid to own.',
         pauseAfter: 800,
         dropOut: true,
         voStyle: 'reveal',
-        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 3 }),
+        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 3, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640] }),
       },
     ],
   },
@@ -251,7 +255,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'The spread is compensation for the particular financing: credit risk, structure, complexity, limited liquidity and the balance of supply and demand for lending capital.',
         pauseAfter: 600,
-        scene: P('loanTicket', 'c3-ticket', { mode: 'spread', title: 'Simplified loan structure', highlight: 1 }),
+        scene: P('loanTicket', 'c3-ticket', { mode: 'spread', hostSlot: 'right', hostX: 1650, hostRig: 1.4, hostHand: 'fist', hostTarget: [1505, 500], title: 'Simplified loan structure', highlight: 1 }),
       },
       {
         vo: 'These are economic explanations of the pricing. They are not separate bonuses that can simply be added together without double-counting.',
@@ -345,6 +349,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['DEFAULT ≠ LOSS ≠ GATE'],
           sub: 'a contractual event · capital not recovered · a restriction on exit',
           tone: 'gold',
+          // U6: the three-way split the narration enumerates — three dots,
+          // all gold (the beat's own count).
+          dotPayoff: { total: 3, gold: 3, label: 'three different events — headlines merge them into one' },
         }),
       },
       {
@@ -491,7 +498,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         voStyle: 'calm',
         scene: P('capWaterfall', 'c5-waterfall', {
-          mode: 'build',
+          mode: 'build', hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458],
           title: 'The capital-structure waterfall',
           layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'],
           highlight: 0,
@@ -552,6 +559,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 2', 'WEAKER THAN ASSUMED'],
           sub: 'the protection — or the recoverable value — disappoints the underwriting',
           tone: 'down',
+          // U6: recoveries disperse — 22 of 53 defaulted issuers recovered
+          // near par (Fitch 2024, stated in the film's own dispersion beat).
+          dotPayoff: { total: 53, gold: 22, label: 'of 53 defaulted issuers recovered near par — outcomes disperse' },
         }),
       },
     ],
@@ -570,12 +580,15 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'build',
           title: 'Conceptual — not a guaranteed sequence',
           mode2: 'maintenance',
+          // S7/U-2 (presence law): the covenant room gets its presenter — the
+          // scene shortens the lane track so the host's target stays certified.
+          hostSlot: 'right', hostX: 1660, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 454],
         }),
       },
       {
         vo: 'The value is often timing. A useful covenant can bring the lender to the table before the borrower runs out of cash. A weak covenant can leave the lender waiting while the problem becomes more expensive.',
         pauseAfter: 650,
-        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare' }),
+        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare', hostSlot: 'right', hostX: 1660, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 454] }),
       },
       {
         vo: 'This is where competition can change the economics of private credit without changing the headline yield very much.',
@@ -617,7 +630,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'If thirty of those earnings are assumed future savings rather than current operating earnings, a lender asking a more conservative question might compare the same debt with eighty. That is 6.25 times.',
         pauseAfter: 650,
         voStyle: 'reveal',
-        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '' }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
       },
       {
         vo: 'This is an illustration, not an allegation about a named company. Some adjustments are legitimate. The issue is whether projected improvements arrive—and whether the covenant gives the lender room to act when they do not.',
@@ -627,12 +640,12 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Proskauer also describes increasing flexibility around payment-in-kind interest. A PIK toggle lets a borrower add some or all of the interest to debt rather than pay it in cash. The lender may receive additional principal, fees or interest-on-interest in exchange.',
         pauseAfter: 650,
-        scene: P('pikToggle', 'c6-pik', { mode: 'toggle', title: 'The PIK toggle' }),
+        scene: P('pikToggle', 'c6-pik', { mode: 'toggle', title: 'The PIK toggle', hostSlot: 'left', hostX: 340, hostRig: 1.4, hostHand: 'fist', hostTarget: [540, 470] }),
       },
       {
         vo: 'That can be useful liquidity management. It can also increase the amount that must eventually be repaid.',
         pauseAfter: 550,
-        scene: P('pikToggle', 'c6-pik', { mode: 'grow', title: '' }),
+        scene: P('pikToggle', 'c6-pik', { mode: 'grow', title: '', hostSlot: null }),
       },
       {
         vo: 'A rising loan balance is not the same thing as a rising cash payment.',
@@ -775,7 +788,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is a meaningful sample. It is not the whole market. And a maturity is not automatically a default.',
         pauseAfter: 600,
-        scene: P('maturityWall', 'c8-wall', { mode: 'sample', title: '', caption: 'a meaningful sample — not the whole market' }),
+        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600], title: '', caption: 'a meaningful sample — not the whole market' }),
       },
       {
         vo: 'A healthy borrower may refinance normally. A weaker one may pay a higher spread. Another may need an extension, fresh sponsor equity or a more complicated restructuring. Only a subset may fail.',
@@ -859,7 +872,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "But less frequent valuation does not prove that marks are false. A public price can overshoot; a private appraisal can lag. Neither is automatically the correct answer.",
         pauseAfter: 600,
-        scene: P('valueLiquidity', 'c9-vl', { mode: 'fair', title: '' }),
+        scene: P('valueLiquidity', 'c9-vl', { mode: 'fair', title: '', hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560] }),
       },
       {
         vo: "The Financial Stability Board's May 2026 report identified valuation discretion, limited data and interconnections with banks as areas requiring monitoring—not evidence that every private-credit fund is concealing losses.",
@@ -874,13 +887,14 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "For an investor, the more immediate distinction is between value and access. Return to BCRED. The June letter said Q2 repurchase requests were approximately ten percent of shares and that the fund would repurchase five percent, subject to its program. That is a restriction. It is not, by itself, proof of insolvency.",
         pauseAfter: 700,
-        scene: P('valueLiquidity', 'c9-vl', { mode: 'gate', title: '', gate: { req: '10%', rep: '5%', note: 'Q2 repurchase requests vs the repurchase cap' } }),
+        scene: P('valueLiquidity', 'c9-vl', { mode: 'gate', title: '', hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560], gate: { req: '10%', rep: '5%', note: 'Q2 repurchase requests vs the repurchase cap' } }),
       },
       {
         vo: 'The Q3 letter then reported that roughly 75 percent of requested capital from investors seeking liquidity in Q2 and Q3 had been fulfilled within approximately ninety days. It also reported more than seventeen billion dollars of available liquidity, including cash and borrowing capacity, and debt-to-equity of 0.85 times.',
         pauseAfter: 700,
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'stats', title: '',
+          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560],
           stats: [
             { big: '75%', label: 'of requested capital fulfilled · ~90 days', tone: 'up' },
             { big: '$17bn+', label: 'available liquidity · cash + borrowing capacity', tone: 'gold' },
@@ -903,7 +917,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "A repurchase cap can protect remaining investors from forced sales of illiquid assets. It can also leave an exiting investor waiting, potentially across several windows. 'Semi-liquid' therefore does not mean 'cash equivalent.' And a gate does not necessarily mean the loan portfolio has stopped generating income.",
         pauseAfter: 700,
-        scene: P('valueLiquidity', 'c9-vl', { mode: 'cap', title: '' }),
+        scene: P('valueLiquidity', 'c9-vl', { mode: 'cap', title: '', hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560] }),
       },
       {
         vo: "For a family office, the practical test is not whether it describes itself as patient. It is whether the family can meet spending, taxes, capital calls and commitments elsewhere without relying on a private-credit redemption arriving on schedule. A long investment horizon is valuable only if the rest of the balance sheet can actually support it.",
@@ -913,6 +927,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['PATIENCE NEEDS', 'A BALANCE SHEET'],
           sub: 'the horizon is only as long as the rest of the portfolio can fund',
           tone: 'gold',
+          // U6: the gate in numbers — 10% requested, 5% repurchased (the
+          // film's own gate beat). The exit window is the liquidity test.
+          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 5% repurchased within ~90 days' },
         }),
       },
     ],
@@ -1008,6 +1025,9 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['DOES THE NET', 'JUSTIFY THE RISK?'],
           sub: 'after losses · expenses · financing · illiquidity',
           tone: 'gold',
+          // U6: the evidence chapter's own strip — recoveries disperse, so
+          // the net return is what the evidence actually tests.
+          dotPayoff: { total: 53, gold: 22, label: 'recoveries disperse — 22 of 53 near par (Fitch 2024)' },
         }),
       },
     ],

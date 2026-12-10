@@ -34,9 +34,10 @@ export interface SceneCtxLite {
 
 /** One worked example per checklist question — every figure is stated in
  *  the film's own narration (script-data.ts), never invented. */
-const EXAMPLES: Array<{ title: string; rows: Array<[string, string, 'gold' | 'up' | 'down']> }> = [
+const EXAMPLES: Array<{ title: string; short?: string; rows: Array<[string, string, 'gold' | 'up' | 'down']> }> = [
   {
     title: 'CASH vs PIK — Fitch TTM Oct 2026',
+    short: 'CASH vs PIK · Fitch 2026',
     rows: [
       ['deferrals + new PIK', '49%', 'gold'],
       ['stressed extensions', '38%', 'up'],
@@ -45,6 +46,7 @@ const EXAMPLES: Array<{ title: string; rows: Array<[string, string, 'gold' | 'up
   },
   {
     title: 'COVENANT HEADROOM — Proskauer 2025',
+    short: 'COVENANT HEADROOM · 2025',
     rows: [
       ['cov-lite share, >$50m EBITDA', '48%', 'gold'],
       ['same sample, 2023', '10%', 'up'],
@@ -52,6 +54,7 @@ const EXAMPLES: Array<{ title: string; rows: Array<[string, string, 'gold' | 'up
   },
   {
     title: 'RECOVERY DISPERSION — Fitch 2024',
+    short: 'RECOVERY DISPERSION · 2024',
     rows: [
       ['near-par recoveries', '22/53', 'up'],
       ['first-lien < 25% (bankruptcy)', '8/11', 'down'],
@@ -59,6 +62,7 @@ const EXAMPLES: Array<{ title: string; rows: Array<[string, string, 'gold' | 'up
   },
   {
     title: 'THE WALL — Moody\'s Mar 2026',
+    short: 'THE WALL · Moody\'s 2026',
     rows: [
       ['principal maturing 2026-2028', '37%', 'gold'],
       ['matures later', '63%', 'up'],
@@ -66,6 +70,7 @@ const EXAMPLES: Array<{ title: string; rows: Array<[string, string, 'gold' | 'up
   },
   {
     title: 'THE GATE — BCRED Q2→Q3 2026',
+    short: 'THE GATE · BCRED 2026',
     rows: [
       ['requested → repurchased', '10%→5%', 'gold'],
       ['fulfilled within ~90 days', '75%', 'up'],
@@ -108,7 +113,7 @@ export function drawWorkedExample(
   setFont(ctx, 22, 700, FONT_UI);
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.goldDisplay;
-  const titleLines = fitLines(ctx, ex.title, w - 44, h < 240 ? 1 : 2, 22, 700, FONT_UI, 27);
+  const titleLines = fitLines(ctx, (h < 240 && ex.short) ? ex.short : ex.title, w - 44, h < 240 ? 1 : 2, 22, 700, FONT_UI, 27);
   titleLines.forEach((ln, i) => ctx.fillText(ln, x + 22, y + 58 + i * 27));
 
   // the rows — label left, value right, tone-true. COMPACT mode (h < 240,
@@ -123,7 +128,12 @@ export function drawWorkedExample(
     ctx.translate((1 - rp) * 18, 0);
     setFont(ctx, 20, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    const lns = fitLines(ctx, label, w - 150, 2, 20, 600, FONT_UI, 24);
+    // F04 (panel hold): compact rows wrap to ONE shrunk line (floor 15) so
+    // three rows always fit the 194px plate — the 2-line wrap pushed the
+    // last row past the plate's bottom border.
+    // the row measures at the 22px type floor (setFont clamps), so the
+    // column gives it 280px — 'uncured payment default' fits one line.
+    const lns = fitLines(ctx, label, w - 100, 1, 20, 600, FONT_UI, 15);
     lns.forEach((ln, li) => ctx.fillText(ln, x + 24, ry + 4 + li * 24));
     setFont(ctx, 30, 700, FONT_DISPLAY);
     ctx.textAlign = 'right';
@@ -138,7 +148,10 @@ export function drawWorkedExample(
     ctx.lineTo(x + w - 22, ry + 22 + (lns.length - 1) * 24);
     ctx.stroke();
     ctx.restore();
-    ry += rowLead + lns.length * 24;
+    // F04 (panel hold): the advance counts (lines-1) extra rows — with
+    // 1-line compact rows the pitch is exactly rowLead, so three rows fit
+    // the plate with ~45px of spare instead of landing on its border.
+    ry += rowLead + (lns.length - 1) * 24;
   });
 
   // the answer micro-line — the question's verdict, the panel's point

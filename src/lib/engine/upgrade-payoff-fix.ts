@@ -51,7 +51,10 @@ export function drawDotPayoffFixed(
   H: number,
   t: number,
   payoff: DotPayoff,
-  hostBodyLeft = 1490
+  hostBodyLeft = 1490,
+  /** S13: the statement's own descriptor, rendered in this same proven
+   *  screen-space block (right-aligned, clear of field/statement/host). */
+  sub = ''
 ): void {
   const totalDots = payoff.total ?? 500;
   const goldN = Math.min(payoff.gold ?? 7, totalDots);
@@ -114,6 +117,37 @@ export function drawDotPayoffFixed(
     ctx.restore();
     registerFixed('payoff-label', 62, y0 - 34, Math.min(right - 70, numW + 900) + 16, 44 + (lines.length - 1) * 40);
   }
+  // S13: the statement descriptor rides the field's proven screen-space
+  // block, in the VERTICAL GAP between the dot band's right edge (x 1140)
+  // and the host's screen envelope — a right-aligned column that cannot
+  // touch the field's dots, its label row (x <= 1000) or the caption pill.
+  if (sub) {
+    const ssp = clamp01((t - 1000) / 600);
+    if (ssp > 0) {
+      const hostScreen = toScreenX(hostBodyLeft, camOf(ctx));
+      const right = Math.max(1340, Math.min(1850, hostScreen - 40));
+      // the column floor is 200px — under the statement camera's full push
+      // the host's screen envelope squeezes the gap, so the type drops to
+      // the 22px floor across 4 rows rather than ellipsizing mid-word.
+      const colW = Math.max(200, Math.min(330, right - 1170));
+      ctx.save();
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.globalAlpha = 0.9 * ssp;
+      ctx.font = '600 26px Inter, sans-serif';
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.inkSoft;
+      const sLines = fitLines(ctx, sub, colW, 4, 26, 600, FONT_UI, 22);
+      const sy0 = H * 0.585 + 40;
+      sLines.forEach((ln, li) => ctx.fillText(ln, right, sy0 + li * 26));
+      const sw = Math.max(...sLines.map((ln) => ctx.measureText(ln).width));
+      ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+      roundRect(ctx, right - sw, sy0 + sLines.length * 26 + 4, Math.min(72, sw), 5, 2.5);
+      ctx.fill();
+      registerFixed('bigText:sub', right - sw - 8, sy0 - 30, sw + 16, 40 + (sLines.length - 1) * 26);
+      ctx.restore();
+    }
+  }
+
 }
 
 /**
@@ -139,31 +173,27 @@ export function drawStatementSubFixed(
   ctx.globalAlpha = sp;
   const hostScreen = toScreenX(hostBodyLeft, cam);
   const right = Math.max(620, Math.min(1850, hostScreen - 40));
-  ctx.font = '600 30px Inter, sans-serif';
+  // S13 (audit R4 — ONE CERTIFIED SUB SLOT): payoff and non-payoff beats
+  // share one placement — right-aligned in the gap between the statement
+  // block (line 2 ≈ 0.50H) and the caption band, clear of the dot field
+  // (which ends at x 1140) and the host's screen envelope. The left-margin
+  // block the first fix used collided with 2-line statements whose second
+  // line sits at 0.50H (BREAK POINT 2, PATIENCE NEEDS — rendered proof).
+  // Type rises 30 -> 34px so the descriptor reads at feed scale.
+  ctx.font = '600 34px Inter, sans-serif';
+  // F06b regression fix: the merged block dropped the fillStyle — the text
+  // filled with the previous drawer's transparent ink (dash visible, text
+  // not). Ink restored before the fit pass.
   ctx.fillStyle = PALETTE.inkSoft;
-  let lines: string[];
-  if (hasPayoff) {
-    // the clear zone: left of the reaching arm, above the dot band
-    lines = fitLines(ctx, sub, Math.min(right - 60, 640), 2, 30, 600, FONT_UI, 38);
-    ctx.textAlign = 'left';
-    const y0 = H * 0.46;
-    lines.forEach((ln, i) => ctx.fillText(ln, 70, y0 + i * 38));
-    ctx.fillStyle = rgba(PALETTE.gold, 0.75);
-    const w0 = ctx.measureText(lines[lines.length - 1] ?? '').width;
-    roundRect(ctx, 70, y0 + lines.length * 38 + 4, Math.min(88, w0), 5, 2.5);
-    ctx.fill();
-    registerFixed('bigText:sub', 62, y0 - 34, 660, 46 + (lines.length - 1) * 38);
-  } else {
-    lines = fitLines(ctx, sub, right - 70, 2, 30, 600, FONT_UI, 38);
-    ctx.textAlign = 'right';
-    const y0 = captionSafeY(H * 0.645, 30);
-    lines.forEach((ln, i) => ctx.fillText(ln, right, y0 + i * 38));
-    const widest = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
-    ctx.fillStyle = rgba(PALETTE.gold, 0.75);
-    roundRect(ctx, right - widest, y0 + lines.length * 38 + 6, Math.min(88, widest), 5, 2.5);
-    ctx.fill();
-    registerFixed('bigText:sub', right - widest - 8, y0 - 34, widest + 16, 46 + (lines.length - 1) * 38);
-  }
+  const lines = fitLines(ctx, sub, right - 70, 2, 34, 600, FONT_UI, 42);
+  ctx.textAlign = 'right';
+  const y0 = captionSafeY(H * 0.645, 34);
+  lines.forEach((ln, i) => ctx.fillText(ln, right, y0 + i * 42));
+  const widest = Math.max(...lines.map((ln) => ctx.measureText(ln).width));
+  ctx.fillStyle = rgba(PALETTE.gold, 0.75);
+  roundRect(ctx, right - widest, y0 + lines.length * 42 + 6, Math.min(88, widest), 5, 2.5);
+  ctx.fill();
+  registerFixed('bigText:sub', right - widest - 8, y0 - 38, widest + 16, 50 + (lines.length - 1) * 42);
   ctx.restore();
 }
 void setFont;

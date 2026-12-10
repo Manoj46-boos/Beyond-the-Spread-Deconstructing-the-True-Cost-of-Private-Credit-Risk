@@ -88,9 +88,12 @@ export function drawSlotHost(
   const seed = opts.seed ?? 90;
   const rigF = slotRig(rig, H);
   const groundY = 756;
-  const from = slot === 'left' ? -260 : W + 260;
-  // the walk occupies the first 900ms of the RUN (once), then plants
-  const WALK_MS = 900;
+  // U3 (audit R4 — the dead-open law): the walk starts 560px out and takes
+  // 650ms — a new scene run plants its presenter inside the first second
+  // instead of 0.9s of hostless room. The stride math is unchanged.
+  const from = slot === 'left' ? Math.max(-320, opts.hostX - 560) : Math.min(W + 320, opts.hostX + 560);
+  // the walk occupies the first 650ms of the RUN (once), then plants
+  const WALK_MS = 650;
   const entrance = walkIn(gt, from, opts.hostX, WALK_MS,
     Stickman.poseAt(Math.max(0, gt - WALK_MS), { gesture: 'idle', speaking: false, seed }),
     rigF, seed);

@@ -39,6 +39,19 @@ import {
   bigTextScene, stampCardScene, quoteCardScene, takeawaysScene, commentPromptScene, endScreenScene,
 } from './scenes-text';
 
+/**
+ * U12 (audit R4 — THE DEAD-TUNING REGISTRY): the camera/grammar layers still
+ * carry certified envelopes for eleven scene types THIS script never draws
+ * (legacy films in the same engine). They are named here; any new tuning or
+ * hero move for a type in this set is a regression — tune the live film, not
+ * the ghosts. The HERO_MOVES lookup below now refuses to serve a dead type.
+ */
+export const DEAD_SCENE_TYPES = new Set([
+  'divergeK', 'fundSplit', 'recapSplit', 'paradoxResolve', 'ownerWorker',
+  'channelIntro', 'aiDatacenter', 'oddsSpread', 'chartJourney', 'chartTwin',
+  'splitNumbers', 'takeaways', 'quoteCard', 'trioConverge', 'pieChart', 'dotGrid',
+]);
+
 export const SCENES: Record<string, SceneDrawer> = {
   host: hostScene,
   letterReveal: letterRevealScene,
@@ -303,7 +316,7 @@ Object.assign(HERO_MOVES, {
                                                                // ("onceptual…") for 41s of screen
                                                                // time. -90 keeps the headline on-frame.
   6: { scene: 'fraudDocs', move: 'push', amt: 0.13 },          // c7 — into the documents
-  7: { scene: 'maturityWall', move: 'truck', amt: 130 },       // c8 — the schedule pans
+  7: { scene: 'maturityWall', move: 'truck', amt: 40 },        // c8 — UG FIX: the 130px truck pushed the 'later' bar into the 37% callout (17:10); 40 leaves a 22px worst-case gap (probe-verified)
   8: { scene: 'valueLiquidity', move: 'pullback', amt: 0.16 }, // c9 — the split screen breathes out
   9: { scene: 'returnColumns', move: 'truck', amt: 110 },      // c10 — the evidence travels
   10: { scene: 'checklist', move: 'push', amt: 0.10 },         // c11 — lean into the checklist
@@ -471,7 +484,8 @@ function cameraV2(
     camX += (0.5 - easeOutCubic(drawP)) * 32;
   }
   // P1-2: the chapter's hero move — one amplified gesture per chapter
-  const hero = HERO_MOVES[chapterIdx];
+  // U12: the hero move only serves LIVE scene types (see DEAD_SCENE_TYPES).
+  const hero = DEAD_SCENE_TYPES.has(sceneType) ? undefined : HERO_MOVES[chapterIdx];
   let roll = 0; // P1-9: 0.2° roll rides the trucks (see HERO_MOVES note)
   // P2-4 (100-judge audit, Table 4 — "one true dolly-with-rotate on the
   // formation"): the cold open's K formation gets the film's only

@@ -151,7 +151,14 @@ export function drawCaptions(
       let best = -1;
       let bestScore = Infinity;
       for (const b of breaks) {
-        const w1 = measure(winWords.slice(0, b));
+        const head = winWords.slice(0, b);
+        const tail = winWords.slice(b);
+        // U9 (audit R4 — NO ORPHAN ROWS): a 2-row split with a single word
+        // on one row ("debt," 2:40, "yield." 1:00, "methods," 23:10) reads
+        // as a glitch. Both clause rows keep >= 2 words; a 1-word remainder
+        // is handled by the fallback's rebalance instead.
+        if (head.length < 2 || tail.length < 2) continue;
+        const w1 = measure(head);
         const w2 = total - w1 - spaceW;
         // PANEL-10: row 1 of a 2-row split never carries the trailing mark
         // (it continues INSIDE the same pill), so only row 0's ellW counts
@@ -184,6 +191,17 @@ export function drawCaptions(
         // room, the unplaced tail still announces continuation.
         if (placed < winWords.length) trails = true;
         rows = [r0, r1].filter((r) => r.length);
+        // U9: rebalance a lone tail word — absorb it into row 0 when it
+        // fits, otherwise pull row 0's last word down so both rows carry
+        // real content. The orphan print is never the chosen layout.
+        if (rows.length === 2 && rows[1].length === 1 && rows[0].length > 1) {
+          if (measure(rows[0]) + spaceW + measure(rows[1]) + ellW <= maxW) {
+            rows = [rows[0].concat(rows[1])];
+          } else if (rows[0].length > 2) {
+            const moved = rows[0].pop()!;
+            rows[1].unshift(moved);
+          }
+        }
       }
     }
   }

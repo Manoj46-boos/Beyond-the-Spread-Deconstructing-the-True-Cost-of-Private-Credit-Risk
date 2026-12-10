@@ -122,7 +122,7 @@ export function bigTextScene(g: SceneCtx): void {
     // the label lives below the dot band, the host's screen envelope caps
     // every row, and the geometry adapts to the total (the 5-dot c11
     // payoff renders as a compact count strip, not a corner smudge).
-    drawDotPayoffFixed(ctx, W, H, t, payoff, hostX2 - 110);
+    drawDotPayoffFixed(ctx, W, H, t, payoff, hostX2 - 110, String(s.sub ?? ''));
   }
   // P1-2 (report): the lines SNAP in as ONE block (80ms + a single 260ms
   // ramp — both lines solid by ~340ms) instead of the v5 per-line fade
@@ -258,12 +258,12 @@ export function bigTextScene(g: SceneCtx): void {
   // gold tick tying it to the rule. Arrives with the rule (900ms), reads
   // as part of the statement, never collides with the presenter.
   const sub = String(s.sub ?? '');
-  if (sub) {
+  if (sub && !payoff) {
     // U1 (Visual Quality Review F1): the sub wraps to ≤2 MEASURED lines
-    // right-aligned inside the safe margins — the shipped 24px shrink floor
-    // let a ~1300px sentence clip mid-word at BOTH frame edges; wrapped +
-    // clamped makes that impossible while keeping the same arrival clock.
-    drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, !!payoff);
+    // right-aligned inside the safe margins. S13: payoff beats render the
+    // sub inside the dot field's proven screen-space block instead (this
+    // standalone call rendered into a dead clip region on payoff frames).
+    drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, false);
   }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — bigText lands the
   // film's loudest words, so it gets the film's loudest frame: a 2-frame
@@ -346,6 +346,27 @@ export function stampCardScene(g: SceneCtx): void {
     if (shake.dx !== 0 || shake.dy !== 0) ctx.translate(shake.dx, shake.dy);
   }
   const cx = W / 2;
+  // UPGRADE FIX (audit R3 — THE HOST PLATES THE STAMP): the stamp plate
+  // spans cx ± (tw/2 + 60) and the host drew at a fixed W*0.21 — with a
+  // wide stamp word the plate's left edge passed BEHIND his body ("YIELD"
+  // printed as "IELD" at 1:00; every stampCard host beat). The stamp's
+  // word width is now measured FIRST and the presenter slides to sit
+  // clear of the plate's left edge — the type column never moves.
+  const stampMeasureLines = (s.words as string[] | undefined) ?? [(s.stamp as string) || 'RECORD HIGHS'];
+  let stampTw = 400;
+  let plateLeft = cx - 260;
+  {
+    let fsM = stampMeasureLines[1] ? 84 : 110;
+    setFont(ctx, fsM, 700, FONT_DISPLAY);
+    let twM = Math.max(ctx.measureText(stampMeasureLines[0]).width, stampMeasureLines[1] ? ctx.measureText(stampMeasureLines[1]).width : 0);
+    while (fsM > 56 && twM > 1045) {
+      fsM -= 4;
+      setFont(ctx, fsM, 700, FONT_DISPLAY);
+      twM = Math.max(ctx.measureText(stampMeasureLines[0]).width, stampMeasureLines[1] ? ctx.measureText(stampMeasureLines[1]).width : 0);
+    }
+    stampTw = twM;
+    plateLeft = cx - twM / 2 - 60;
+  }
   // PHASE-0 round 2 (stampCard band went 23% -> 25%: the sub move alone
   // left the 0.10-0.30H zone dead above the stamp). A kicker chip at
   // 0.18H anchors the top — the stamp verdict needs a context line ("THE
@@ -564,7 +585,11 @@ export function stampCardScene(g: SceneCtx): void {
     // M/U6 arbitration: 0.19W → 0.21W — the stouter U6 body's apex band
     // grazed the frame-edge bound by 22px at the guard camera on this
     // staging; the figure steps right, the statement column is untouched.
-    drawStickmanV2(ctx, W * 0.21, H * 0.597, 1.3, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32); // PLAYBOOK D3: ground 0.667 -> 0.597 (full-figure rect clears the 2-row pill at max camera)
+    // UPGRADE FIX: the presenter sits clear of the stamp plate's left edge
+    // (body half-width 88 local × 1.3 rig ≈ 114px + 24px margin); the
+    // floor keeps him inside the frame's left margin.
+    const hostXs = Math.max(130, plateLeft - 114 - 24);
+    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32);
   }
 }
 
@@ -1342,7 +1367,33 @@ export function commentPromptScene(g: SceneCtx): void {
   // (-100 -> card top 527), 27px clear of the chin; the fist re-solves to
   // the card's left edge (103px from the shoulder, inside the 140px
   // envelope) — the hold stays, the face is never covered.
-  const hcx = W * 0.805 + 100, hcy = H * 0.635 - 100;
+  // F16 (audit R4 — THE CLIPPED HELD CARD): the held card's screen x runs
+  // past the frame edge under the beat's push camera (27:10 — the card cut
+  // in half at the right edge). The design x clamps with the same
+  // camera-compensation law scenes-credit's keepOnScreenX uses, so the card
+  // and its grip stay fully on-frame at any camera state.
+  {
+    // F16 (panel hold): the card rides the figure's OWN parallax plane
+    // (camState x 0.4) inside the live camera, so its screen envelope is
+    // camS*(hcx + 0.4*dx - 960) + dx + 960 — the first clamp ignored the
+    // pax term and the card still bled off the right edge. Solved exactly:
+    const camS = camState.scale || 1;
+    const camDX = camState.dx || 0;
+    const pax = camDX * 0.4;
+    const screenOf = (dxLocal: number): number =>
+      960 + camDX + (dxLocal + pax - 960) * camS;
+    const raw = W * 0.805 + 100;
+    let adj = 0;
+    const overR = screenOf(raw + 95) - (1920 - 40);
+    if (overR > 0) adj = -overR / camS;
+    const overL = 40 - screenOf(raw - 95 + adj);
+    if (overL > 0) adj += overL / camS;
+    var hcx = raw + adj, hcy = H * 0.635 - 100;
+    // the HOST moves with the card (their relative offset is the design:
+    // the fist grips the card's left edge) — the composition translates,
+    // never re-stacks.
+    var hostAdj = adj;
+  }
   // PART-3 R2 (F-06 — THE TRUNCATED COMMENT): the held card grew 140×96 →
   // 190×118 and the text shrinks-then-fits across 4 rows — the longest
   // shipped comment ("liquidity — we got burned in 2024") now reads IN
@@ -1386,7 +1437,7 @@ export function commentPromptScene(g: SceneCtx): void {
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
   }
   const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
-  drawStickmanV2(ctx, W * 0.805, H * 0.635, 1.25, t, {
+  drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.25, t, {
     pose, alpha: clamp01(t / 700), look: -0.5, parallax: true,
     contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
   }, 36);
@@ -1665,7 +1716,7 @@ export function endScreenScene(g: SceneCtx): void {
       // 137-225 — the box at x 730 clears it horizontally) and above the
       // teaser card (y 270). The standard channel-page pattern — subscribe
       // element beside the channel identity — and structurally unplatable.
-      const bx = 748, by = 100, bw = 392, bh = 74;
+      const bx = 728, by = 92, bw = 430, bh = 84;
       registerRect('endScreen:subscribe', bx - 6, by, bw + 6, bh + 14);
       // PANEL-12 / P3-3: one-light rule — the box's shadow falls
       // lower-left like the CTA chip's.
@@ -1720,12 +1771,34 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.beginPath();
       ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
       ctx.stroke();
-      // the sourcing promise — the box's second line (it rides INSIDE the
-      // target now: the caption band below runs the whole end beat, and a
-      // promise under the pill was a promise nobody reads).
-      setFont(ctx, 24, 600);
-      ctx.fillStyle = rgba(PALETTE.ink, 0.62);
-      ctx.fillText('every source, linked below', bx + 104, by + 104);
+      // U10 (audit R4 — THE SOURCE STRIP): the 24px "every source, linked
+      // below" promise line retired — the film's three primary sources now
+      // render as readable 26px chips in the same top band (under the
+      // subscribe plate, above the teaser card): the sourcing promise is a
+      // claim the viewer can verify, not small print. All three names are
+      // stated in the film's own script.
+      setFont(ctx, 26, 600);
+      ctx.textAlign = 'left';
+      const srcChips: Array<[string, string]> = [
+        ['BCRED letter', 'Jun 2026'],
+        ['Fitch TTM', 'Oct 2026'],
+        ["Moody's", 'Mar 2026'],
+      ];
+      let sx = bx + 2;
+      for (const [a, b2] of srcChips) {
+        const label2 = `${a} · ${b2}`;
+        const cw = ctx.measureText(label2).width + 30;
+        ctx.fillStyle = rgba(PALETTE.card, 0.9);
+        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
+        ctx.lineWidth = 2.5;
+        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        ctx.stroke();
+        ctx.fillStyle = PALETTE.goldInk;
+        ctx.fillText(label2, sx + 15, by + bh + 41);
+        sx += cw + 16;
+      }
       ctx.restore();
     }
   }

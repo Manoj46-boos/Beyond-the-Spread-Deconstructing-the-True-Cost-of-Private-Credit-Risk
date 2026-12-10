@@ -1592,6 +1592,13 @@ export function statCard(
   const { x, y, w, h, big, label, tag, tone = 'up', p, t, landT } = opts;
   const plane: ValuePlane = opts.plane ?? 'card';
   const ap = clamp01(p);
+  // UPGRADE FIX (audit R3 — THE EMPTY PLATE OPEN): the plate's alpha led
+  // the content's wipe by ~0.6s — every statCards beat opened on a dim
+  // navy plate with NO number on it (rendered frame 5:40, repeated at all
+  // six statCards beats). The card now refuses to draw before the content
+  // can be legible, and the wipe completes in ~0.45s instead of ~0.9s:
+  // plate and number arrive together, inside the market's 2-second rule.
+  if (ap < 0.1) return;
   const rise = (1 - easeOutCubic(ap)) * 26;
   const pop = easeOutBack(clamp01(ap / 0.7));
   // P2 U9 (SQUASH WHERE THE AUDIENCE LOOKS): the card LANDS with a
@@ -1650,7 +1657,7 @@ export function statCard(
   // tag) builds on with a left→right progressive wipe across the card's
   // 700ms reveal window, riding the count-up the numeral already runs.
   // The plate keeps its rise+settle; the information is drawn, not popped.
-  const wipeW = (w + 16) * easeInOutCubic(clamp01(ap / 0.9));
+  const wipeW = (w + 16) * easeInOutCubic(clamp01(ap / 0.45));
   ctx.save();
   ctx.beginPath();
   ctx.rect(x - 8, y - 8, wipeW, H2 + 16);

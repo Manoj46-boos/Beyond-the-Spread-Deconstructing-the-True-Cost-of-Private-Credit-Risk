@@ -1,0 +1,40 @@
+{
+ "flaws": {
+  "F01": "S1 hand glyphs \u2014 grip/point/mitten render as clean ivory hands with contour outline; no dark bars/rings (zooms: F01a ticket fist, F01b chips point, F01c-e braces, F01f endScreen grip, F01g letter grip)",
+  "F02": "S2 stamp occlusion \u2014 'YIELD / COLLAPSE' fully readable; presenter clear of plate (F02)",
+  "F03": "S3 dead opens \u2014 statCards beat+0.4s shows number text on plate; host planted by ~0.9s (F03a/b)",
+  "F04": "S4 mixed-space checklist chip \u2014 chip sits above card in design space, no header plating, no truncation (F04a/b)",
+  "F05": "S5 camera/content collision \u2014 37% numeral clear of tower with >=12px worst-case gap; 'matures 2026-2028' full; leverage note clear of host (F05a-d)",
+  "F06": "S6 statement evidence \u2014 dot payoff strips + labels render on 5 new beats; sub clear of statement/field (F06a-f)",
+  "F07": "S7 host coverage \u2014 slot hosts present in covenantClock, capWaterfall build, valueLiquidity fair/gate/stats, leverageMath adjusted, chainFlow b7, loanTicket spread, maturityWall sample; no doubled host on pik grow (F07a-e)",
+  "F08": "S8 contrast \u2014 card/room luma separation 64-78 steps (probe); watermark/headline verified non-overlapping (F08a/b)",
+  "F09": "S9 grammar variety \u2014 statCards material rotates card/room across chapters (F09a card, F09b room slab, F09c room slab)",
+  "F10": "S10 brace pose \u2014 elbow below shoulder, board at certified offset, label readable (F01c-e zooms)",
+  "F11": "S11 caption orphans \u2014 2-row splits carry >=2 words per row (F11a; probe sweep)",
+  "F12": "S12 end screen \u2014 source chips readable, subscribe plate grown, tiny print retired (F12)",
+  "F13": "S13 distribution sub \u2014 'Class I shares' clear of host legs (F13)",
+  "F14": "valueLiquidity \u2014 stats cards clear of panels; axis label inside panel (F14a/b)",
+  "F15": "returnColumns label \u2014 below value block, no print-over (F15)",
+  "F16": "comment card \u2014 fully on-frame (F16)",
+  "F17": "PIK coin stack \u2014 centered on palm, no float, no doubled host (F17)",
+  "F18": "defaultGrid churn \u2014 red stamps persist (run clock); counter gap shrunk (~0.1s) (F18a-c + boundary probe)",
+  "F19": "fraudDocs arm \u2014 approaches exhibit's left edge, never crosses the paper (F19a/b)",
+  "F20": "covLite columns \u2014 verified non-issue (D4 fixed pre-audit); labels clear (F20)",
+  "F21": "covenantClock build \u2014 ghost lane at 0.55 alpha from 600ms + host (F21)",
+  "F22": "watermark/headline \u2014 verified non-overlap at 15:40 (F22)"
+ },
+ "upgrades": {
+  "U01": "hand glyph law \u2014 fill union, stroke mass outline only, creases gated to s>=26 (proven 5 scenes)",
+  "U02": "stamp measured placement \u2014 presenter slides clear, type column unchanged",
+  "U03": "content-locked reveal \u2014 statCard refuses pre-0.1 draws, wipe 450ms, walk 650ms/560px",
+  "U04": "one coordinate system \u2014 checklist panel in design space; payoff sub in field's screen block",
+  "U05": "hero move certified vs composed frame \u2014 truck 130->40 + render-time probe",
+  "U06": "statements carry evidence \u2014 5 new dotPayoff beats (stated numbers only; 3 beats skipped for lack of N-of-M)",
+  "U07": "brace/lean rig \u2014 elbow-below-shoulder selection + head lean on out-of-reach + board at held-object offset",
+  "U08": "contrast pass \u2014 card/cardBorder/inkFaint/chipBg lifted one step (probe-verified)",
+  "U09": "caption no-orphan \u2014 clause breaks require >=2 words/row; fallback rebalances",
+  "U10": "end screen \u2014 source strip chips, subscribe plate 430x84, promise line retired",
+  "U11": "pacing within length constraint \u2014 ghost lane early (600ms/0.55), clock room opens two-lane; beat merges NOT applied (same-length constraint)",
+  "U12": "dead-tuning registry \u2014 DEAD_SCENE_TYPES exported; HERO_MOVES refuses dead types"
+ }
+}
