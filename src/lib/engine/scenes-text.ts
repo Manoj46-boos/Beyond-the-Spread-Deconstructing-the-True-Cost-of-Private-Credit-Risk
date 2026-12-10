@@ -13,7 +13,7 @@ import { pivotTakeStart } from './pivots';
 import { HERO } from './perception';
 import { drawStickmanV2 } from './stickman-v2';
 import { wrapText } from './charts';
-import { registerRect, registerText } from './collision';
+import { registerRect, registerText, registerFixed } from './collision';
 // Visual Quality Review (U1/U5): clip-proof payoff field + statement sub,
 // and the statement-host presence upgrade.
 import { drawDotPayoffFixed, drawStatementSubFixed } from './upgrade-payoff-fix';
@@ -77,6 +77,16 @@ export function bigTextScene(g: SceneCtx): void {
     if (shake.dx !== 0 || shake.dy !== 0) ctx.translate(shake.dx, shake.dy);
   }
   const lines = (s.lines as string[]) || [];
+  // U-04 (F-10 — ONE STATEMENT LAYOUT, 20+ TIMES): the film's 22 statement
+  // beats shared a single poster, so by the fourth BREAK POINT the layout
+  // itself announced "skip ahead". Three stagings now rotate by chapter —
+  // slab-center (the certified original), editorial-left (block anchored at
+  // 0.35W, host grips the rule mid-frame), wide-right (block at 0.62W, host
+  // at the frame edge) — same type system, three silhouettes. Deterministic
+  // in the chapter index; the collision/guard systems see ordinary geometry.
+  const layout = g.chapterIdx % 3;
+  const blockCx = layout === 1 ? W * 0.35 : layout === 2 ? W * 0.62 : W * 0.5;
+  const fitW = layout === 0 ? 1660 : 1280;
   // PART-3 R2 (F-08 — THE PUNCHLINE UNDER THE HOST): line 2 had NO fit check
   // and the host drew at a fixed 1360 — on long punchlines the tail
   // disappeared behind his head ("STILL WANTING ACCES"). Line 2 now
@@ -86,10 +96,9 @@ export function bigTextScene(g: SceneCtx): void {
   let line2Size = 62;
   let hostX2 = 1360;
   if (lines.length > 1) {
-    // The host GRIPS the underline's end-cap (W/2+340) — his reach at rig
-    // 1.17 is ~131px, so the host may travel only to 1430; the constraint
-    // lands on LINE 2: shrink the punchline until its tail clears the
-    // host's envelope (right edge ≤ host body left − 130). Both stay pure.
+    // The host GRIPS the underline's end-cap — the constraint lands on
+    // LINE 2: shrink the punchline until its tail clears the host's
+    // envelope (right edge ≤ host body left − 130). Both stay pure.
     ctx.save();
     setFont(ctx, line2Size, 600, FONT_DISPLAY);
     while (ctx.measureText(lines[1]).width > 600 && line2Size > 44) {
@@ -97,7 +106,7 @@ export function bigTextScene(g: SceneCtx): void {
       setFont(ctx, line2Size, 600, FONT_DISPLAY);
     }
     const w2 = ctx.measureText(lines[1]).width;
-    hostX2 = Math.max(1360, Math.min(1430, W / 2 + w2 / 2 + 130));
+    hostX2 = Math.max(W * 0.72, blockCx + 490, Math.min(1430, blockCx + w2 / 2 + 130));
     ctx.restore();
   }
   // PHASE-0 VISUAL AUDIT (Fix 1 — CAPTION NO LONGER REPEATS THE STATEMENT):
@@ -160,12 +169,12 @@ export function bigTextScene(g: SceneCtx): void {
       // 0.30H (cap top ~0.21H); line 2 to 0.49H; underline 0.62H; host
       // 0.672H. Top gap ~0.21H < 20% bar. A statement beat starts high and
       // heavy — the top-heavy stack is also the correct editorial read.
-      ctx.translate(W / 2, H * 0.30 + i * 190);
+      ctx.translate(blockCx, H * 0.30 + i * 190);
       ctx.scale(scale, scale);
       if (i === 0) {
         setFont(ctx, size, 700, FONT_DISPLAY);
         let s2 = size;
-        while (ctx.measureText(ln).width > 1660 && s2 > 72) {
+        while (ctx.measureText(ln).width > fitW && s2 > 72) {
           s2 -= 2;
           setFont(ctx, s2, 700, FONT_DISPLAY);
         }
@@ -199,10 +208,10 @@ export function bigTextScene(g: SceneCtx): void {
   // AUDIT-2 / §10.4: the impact triple's visible members — ring + glow
   // (the micro-shake was applied at the top of the scene).
   // PHASE-0 (Fix 2): ring + glow pivot to the new statement center (0.40H).
-  impactRing(ctx, W / 2, H * 0.36, t, 340, 210, HERO.ringScale);
+  impactRing(ctx, blockCx, H * 0.36, t, 340, 210, HERO.ringScale);
   if (t >= 340 && t < 340 + 66) {
     // the double-radius glow frame — one beat of the number's own light
-    glowBlob(ctx, W / 2, H * 0.32, 640, PALETTE.goldDisplay, 0.30);
+    glowBlob(ctx, blockCx, H * 0.32, 640, PALETTE.goldDisplay, 0.30);
   }
   // supportive underline
   // PHASE-0 round 2: the underline sits at 0.62H between line 2 (0.50H)
@@ -229,11 +238,11 @@ export function bigTextScene(g: SceneCtx): void {
     // keeps the title readable while the fingertip kisses the rule's
     // end-cap.
     const w = 620 * easeOutCubic(up2);
-    const endX = W / 2 - 280 + w;
+    const endX = blockCx - 280 + w;
     const endY = H * 0.585 + sag;
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 280, H * 0.585);
-    ctx.quadraticCurveTo((W / 2 - 280 + endX) / 2, H * 0.585, endX, endY);
+    ctx.moveTo(blockCx - 280, H * 0.585);
+    ctx.quadraticCurveTo((blockCx - 280 + endX) / 2, H * 0.585, endX, endY);
     ctx.stroke();
     // the end-cap knob — the grip's physical anchor
     if (w > 560) {
@@ -259,11 +268,28 @@ export function bigTextScene(g: SceneCtx): void {
   // as part of the statement, never collides with the presenter.
   const sub = String(s.sub ?? '');
   if (sub && !payoff) {
-    // U1 (Visual Quality Review F1): the sub wraps to ≤2 MEASURED lines
-    // right-aligned inside the safe margins. S13: payoff beats render the
-    // sub inside the dot field's proven screen-space block instead (this
-    // standalone call rendered into a dead clip region on payoff frames).
-    drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, false);
+    // U-05 (F-12 — THE EMPTY BAND): the sub now lives INSIDE the underline's
+    // band — left-aligned at the rule's start, below the rule, above the
+    // caption zone. The lower band the layout never used carries its
+    // content, and the presenter (at the rule's END) is geometrically
+    // clear of it: no envelope math can collide.
+    const ssp = clamp01((t - 1000) / 600);
+    if (ssp > 0) {
+      ctx.save();
+      ctx.globalAlpha = 0.92 * ssp;
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.textAlign = 'left';
+      const subX = blockCx - 280;
+      const sLines = fitLines(ctx, sub, 660, 2, 30, 600, FONT_UI, 26);
+      const sy0 = captionSafeY(H * 0.585 + 52, 30);
+      sLines.forEach((ln, li) => ctx.fillText(ln, subX, sy0 + li * 36));
+      ctx.fillStyle = rgba(PALETTE.gold, 0.8);
+      roundRect(ctx, subX, sy0 + sLines.length * 36 + 6, 64, 5, 2.5);
+      ctx.fill();
+      registerFixed('bigText:sub', subX - 8, sy0 - 34, 676, 44 + (sLines.length - 1) * 36);
+      ctx.restore();
+    }
   }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — bigText lands the
   // film's loudest words, so it gets the film's loudest frame: a 2-frame
@@ -288,7 +314,7 @@ export function bigTextScene(g: SceneCtx): void {
   if (t > 3000 && t < 9000) {
     const u = ((t - 3000) / 3000) % 2; // one pass per line
     const ly = H * 0.30 + (u > 1 ? 190 : 0);
-    const sx = W / 2 - 700 + ((u % 1) * 1400);
+    const sx = blockCx - 700 + ((u % 1) * 1400);
     const g2 = ctx.createLinearGradient(sx - 160, 0, sx + 160, 0);
     g2.addColorStop(0, 'rgba(240,197,104,0)');
     g2.addColorStop(0.5, 'rgba(240,197,104,0.16)');
@@ -315,7 +341,7 @@ export function bigTextScene(g: SceneCtx): void {
     // no-payoff statement no longer ends on a bare lower band.
     drawStatementHostUpgraded(ctx, {
       W, H, t, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
-      capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
+      capX: blockCx - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
     });
   }
 }
@@ -513,9 +539,15 @@ export function stampCardScene(g: SceneCtx): void {
     // PHASE-0 (Fix 2): the sub moves from cy+160 (0.49H — left the band
     // below it dead) to cy+180 with its own fade-in clock — it fills the
     // pre-host gap; the checkmark keeps its position (outside the word).
-    setFont(ctx, 40, 600);
+    // F-24: the sub wraps INSIDE the plate's width (the old single full-
+    // width line ran under the presenter on long descriptors).
+    setFont(ctx, 34, 600);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(s.sub as string, cx, cy + 180);
+    const subTxt = String(s.sub ?? '');
+    if (subTxt) {
+      const subLines = fitLines(ctx, subTxt, Math.min(880, tw + 220), 2, 34, 600, FONT_UI, 28);
+      subLines.forEach((ln, li) => ctx.fillText(ln, cx, cy + 180 + li * 38));
+    }
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -589,7 +621,12 @@ export function stampCardScene(g: SceneCtx): void {
     // (body half-width 88 local × 1.3 rig ≈ 114px + 24px margin); the
     // floor keeps him inside the frame's left margin.
     const hostXs = Math.max(130, plateLeft - 114 - 24);
-    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32);
+    // F-30: the presenter BRACES the plate — fist contact on the plate's
+    // left edge at the stamp's mid-height (the mark is held, not decorated).
+    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, {
+      pose, alpha: hp, look: 0.6, parallax: true,
+      contact: { x: plateLeft + 26, y: H * 0.597 - 150, hand: 'fist' },
+    }, 32);
   }
 }
 
@@ -1384,9 +1421,11 @@ export function commentPromptScene(g: SceneCtx): void {
       960 + camDX + (dxLocal + pax - 960) * camS;
     const raw = W * 0.805 + 100;
     let adj = 0;
-    const overR = screenOf(raw + 95) - (1920 - 40);
+    // F-28: 40px of clearance read as clipped at the 320px feed twin — the
+    // held card keeps an 88px margin from both frame edges.
+    const overR = screenOf(raw + 95) - (1920 - 88);
     if (overR > 0) adj = -overR / camS;
-    const overL = 40 - screenOf(raw - 95 + adj);
+    const overL = 88 - screenOf(raw - 95 + adj);
     if (overL > 0) adj += overL / camS;
     var hcx = raw + adj, hcy = H * 0.635 - 100;
     // the HOST moves with the card (their relative offset is the design:
@@ -1785,18 +1824,22 @@ export function endScreenScene(g: SceneCtx): void {
         ["Moody's", 'Mar 2026'],
       ];
       let sx = bx + 2;
+      // F-29: the chip row drops BELOW the tagline band — the final camera
+      // push closed the gap and the tagline's tail touched the first chip
+      // (27:32). max() with the tagline's own bottom + 32px guarantees air.
+      const chipY = Math.max(by + bh + 14, H * 0.155 + 78);
       for (const [a, b2] of srcChips) {
         const label2 = `${a} · ${b2}`;
         const cw = ctx.measureText(label2).width + 30;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
-        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        roundRect(ctx, sx, chipY, cw, 40, 20);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        roundRect(ctx, sx, chipY, cw, 40, 20);
         ctx.stroke();
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(label2, sx + 15, by + bh + 41);
+        ctx.fillText(label2, sx + 15, chipY + 27);
         sx += cw + 16;
       }
       ctx.restore();

@@ -2128,7 +2128,7 @@ export function drawStickmanV2(
   // mass holds ~constant as a share of head mass at EVERY camera
   // distance — the Becker-grade standard the report prescribes — with no
   // visible register step at any staging. Pure function of scale.
-  const regT = easeInOutSine(clamp01((scale - 1.2) / 1.0));
+  const regT = easeInOutSine(clamp01((scale - 1.75) / 0.55)); // F-09 (U-01): the working register HOLDS to rig 1.75 — the film's most common side-host stagings (1.4-1.7) drew half-mass limbs under a full-mass torso; one taper per framing, then the blend
   const blendTaper = (w: [number, number, number], h: [number, number, number]): [number, number, number] =>
     [w[0] + (h[0] - w[0]) * regT, w[1] + (h[1] - w[1]) * regT, w[2] + (h[2] - w[2]) * regT];
   const IKr = {
@@ -2168,7 +2168,7 @@ export function drawStickmanV2(
     // dark tee); every extra warm band on the arms was a fourth gold that
     // blurred the silhouette into "hoodie with a bag" at 1080p and a tan
     // blob at 320px. Ink arms, clean shoulders.
-    handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand, grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale
+    handGlyph(ctx, farHand.ex, farHand.ey, farAL, 15, farInk, scale, pose.lHand ? pose.lHand : 'fist', grip); // PHASE-1: the far hand runs the same mitten glyph — one hand language at every scale; F-14: the far resting hand is the closed fist (the open glyph's separated fingers in occlusion ink read as a hollow ring at rest)
     // AUDIT-2 / 0.1: the far shoe steps with its limb (farInk) — depth,
     // not a second colour system.
     shoeWedge(farFoot, farInk, pose.lToe ?? 0);
@@ -2407,6 +2407,19 @@ export function drawStickmanV2(
       ctx.moveTo(knotX, knotY + 5);
       ctx.quadraticCurveTo((knotX + tipX) / 2, (knotY + tipY) / 2, tipX, tipY - 2);
       ctx.stroke();
+      // F-14 (U-03 — THE TIE IS CLOTH): silk edges along both sides of the
+      // blade. The old single wedge read as a flat gold triangle pinned to
+      // the chest on every close-up; two tapered edges + the crease give
+      // the blade its silk fold read.
+      ctx.strokeStyle = rgba(FIG.tieDeep, 0.5);
+      ctx.lineWidth = 1.3;
+      const blW0 = idFloor(7.4, 9);
+      ctx.beginPath();
+      ctx.moveTo(knotX - blW0 * 0.8, knotY + 6);
+      ctx.lineTo(tipX - 3.0, tipY - 2);
+      ctx.moveTo(knotX + blW0 * 0.8, knotY + 6);
+      ctx.lineTo(tipX + 3.0, tipY - 2);
+      ctx.stroke();
       // MARKET VISUAL REVIEW B1 — THE POCKET SQUARE: the third brand
       // anchor (gold band + wire glasses + square). A peaked gold square
       // in the jacket's FAR breast pocket (the near side is where the
@@ -2545,11 +2558,14 @@ export function drawStickmanV2(
     const flipS = r.flip ? -1 : 1;
     const tLx = ((r.contact.x - cx) / scale) * flipS;
     const tLy = (r.contact.y - groundY) / scale;
-    // P2 (KILL THE RUBBER ARM): clamp the target to 94% of skeletal reach —
-    // the elbow keeps a visible bend at every distance; full extension read
-    // as rubber on the chartTwin reach. (Root shift above already closed the
+    // P2 (KILL THE RUBBER ARM) + F-08 (U-01 — THE ELBOW FLOOR): clamp the
+    // target to 88% of skeletal reach. At 0.94 the solved shoulder angle
+    // collapsed to ~8° on far targets — the arm drew as one straight rod
+    // (leverageMath 13:07 read as a prop stick). 0.88 guarantees the
+    // interior shoulder angle ≥ ~28° (acos law for 58/54 segments) — a
+    // visible elbow at EVERY distance. (Root shift above already closed the
     // long-distance gap; this clamp is the local guarantee.)
-    const NATURAL = (U_ARM + L_ARM) * 0.94;
+    const NATURAL = (U_ARM + L_ARM) * 0.88;
     const rigDist = Math.hypot(tLx - shX2, tLy - shY2) || 1;
     let tLx2 = rigDist > NATURAL ? shX2 + ((tLx - shX2) / rigDist) * NATURAL : tLx;
     let tLy2 = rigDist > NATURAL ? shY2 + ((tLy - shY2) / rigDist) * NATURAL : tLy;
@@ -3441,19 +3457,24 @@ export function drawStickmanV2(
     // the side rigs too (hatS = the accumulated head transform scale).
     const hatS = Math.max(0.3, scale * (r.faceScale ?? 1.1) * HEAD_SHRINK);
     // the crown — hard felt riding the skull's upper arc
+    // F-14 (U-03): the crown widens 26 → 27 and the brim narrows to the
+    // skull's own half-width at brim height — crown, band and brim fuse
+    // into ONE felt silhouette. The old brim (rx 33) poked ~3 units past
+    // the skull's taper (half-width ≈30.3 at y −22) and read as two dark
+    // "ears" floating beside the head on every close-up.
     ctx.save();
     ctx.beginPath();
     ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
     ctx.clip();
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -33, 27, 19, 0, 0, Math.PI * 2);
     ctx.fill();
     // the crown's sheen — the key light's arc on the upper right
     ctx.strokeStyle = rgba('#FFFFFF', 0.20);
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
+    ctx.ellipse(0, -33, 27, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
     ctx.stroke();
     // U-11 (audit): below rig ~1.4 the crown's dark felt merged into the
     // head mass and the bowler read as "swept hair". The dome now carries
@@ -3462,7 +3483,7 @@ export function drawStickmanV2(
     ctx.strokeStyle = rgba('#F5F2E9', 0.4);
     ctx.lineWidth = Math.max(1.2, 2.2 / hatS);
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -33, 27, 19, 0, 0, Math.PI * 2);
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
     const bandH = Math.max(6, 8 / hatS);
@@ -3471,19 +3492,18 @@ export function drawStickmanV2(
     ctx.fillStyle = rgba('#FFFFFF', 0.18);
     ctx.fillRect(-23, -30, 46, Math.max(2, bandH * 0.3));
     ctx.restore();
-    // the brim — the stiff curled rim, just past the skull's width
-    // U-08 (F-08): the brim lifts to −22 and thins (ry 5) — with the crest
-    // retired, crown + band + brim reads as a bowler with a visible ivory
-    // forehead sliver between brim and brows.
+    // the brim — the stiff curled rim, fused to the skull's silhouette
+    // F-14: rx 31 = the skull's half-width at brim height (+0.5 felt lip) —
+    // the hat hugs the head instead of overhanging it.
     const brimRy = Math.max(5, 7 / hatS);
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, brimRy, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -22, 31, brimRy, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba('#FFFFFF', 0.16);
     ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.ellipse(0, -22, 31, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

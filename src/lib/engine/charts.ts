@@ -1643,7 +1643,11 @@ export function statCard(
   // its own gold rule at the accent slot), 'desk' = no plate (the rule below
   // spans the block), 'card' = the house card. Footprint identical.
   if (plane === 'card') {
-    card(ctx, x, y, w, H2, { r: opts.compact ? 22 : 30, tint: c });
+    // F-31 (R0 — ONE KIT PER ROW): the plate dropped its per-card tone tint
+    // — a teal plate beside a gold plate read as two different UI kits in
+    // one row. Every card now wears the house glass plate; the verdict
+    // tone lives in the numeral + accent line only.
+    card(ctx, x, y, w, H2, { r: opts.compact ? 22 : 30 });
   } else if (plane === 'room') {
     toneRoom(ctx, x, y, w, H2, tone, {
       ruleX: x + 34, ruleY: y + (opts.compact ? 22 : 26),

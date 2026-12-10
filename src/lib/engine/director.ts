@@ -6,7 +6,7 @@
  */
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
-import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
+import { PALETTE, paintBg, rgba, roundRect, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 // Visual Quality Review (U3): the quiet rail replaces the chip rows.
 import { drawRoomRailQuiet } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
@@ -1017,6 +1017,24 @@ export function drawFrame(
       console.warn(`[director] scene render error (${sceneId}):`, msg);
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
+    // F-32: the fallback frame is not a bare room — a small notice chip
+    // marks it ("SCENE UNAVAILABLE — frame skipped by the render guard")
+    // so a failed drawer is VISIBLE in the encode, not a silent 2-minute
+    // empty room shipped to YouTube.
+    ctx.save();
+    ctx.globalAlpha = 0.9;
+    ctx.fillStyle = 'rgba(5,9,26,0.72)';
+    roundRect(ctx, 96, 96, 620, 58, 29);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(224,91,91,0.7)';
+    ctx.lineWidth = 2.5;
+    roundRect(ctx, 96, 96, 620, 58, 29);
+    ctx.stroke();
+    ctx.font = '700 26px Inter, sans-serif';
+    ctx.fillStyle = '#F2EFE6';
+    ctx.textAlign = 'left';
+    ctx.fillText('SCENE UNAVAILABLE — render guard active', 128, 133);
+    ctx.restore();
   }
   // 100-JUDGE PANEL / Phase 3 item 1 — THE EMITTER PARTICLE LAYER (report
   // §6 Phase 3, p.17): world atmosphere between the scene drawer and the

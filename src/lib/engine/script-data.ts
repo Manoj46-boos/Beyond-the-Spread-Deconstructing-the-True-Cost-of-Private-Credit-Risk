@@ -83,11 +83,10 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "One number describes cash being distributed. The other describes how much capital the fund agreed to return at a particular exit window. Neither tells you, by itself, whether the underlying borrowers will ultimately repay their loans.",
         pauseAfter: 650,
         scene: P('statCards', 'c1-two-numbers', {
-          // PART-3 R1 (F-04/U-1): the presenter enters the data rooms —
-          // every data scene group stages the slot host with a CONTACT
-          // target on the scene's hero object (point/hold), the benchmark
-          // the genre is judged on.
-          hostSlot: 'right', hostTarget: [1505, 460],
+          // U-02: the lead card arrives INTO the presenter's hands (the
+          // two-hand hold verb) — the row reverses so the lead card sits
+          // at his grip, the fist wraps its edge (handsOn staging).
+          handsOn: true,
           cards: [
             { big: '9.2%', label: 'cash being distributed', tone: 'up' },
             { big: '5.0%', label: 'capital returned at one exit window', tone: 'gold' },
@@ -361,7 +360,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('defaultGrid', 'c4-grid', {
           mode: 'build',
           title: 'ILLUSTRATION — NOT A FORECAST',
-          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [258, 430],
+          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [234, 430], // F-19: the fingertip stops 24px clear of the grid tiles (the tip crossed onto the cells at 258),
           count: 100, defaults: 0, recovery: 60,
           // U-11 (F-17): the build frame shows the model's zero-default
           // baseline (100 loans × 10% coupon = 10.0 units; 0 defaults →
@@ -434,7 +433,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
         pauseAfter: 650,
         scene: P('defaultMix', 'c4-mix', {
-          hostSlot: 'right', hostX: 780, hostRig: 1.5, hostTarget: [640, 545],
+          hostSlot: 'right', hostX: 850, hostRig: 1.5, hostTarget: [800, 545], // F-19: the host steps clear of the grid; the fingertip stops at the tiles' right edge
           total: '6.2%',
           totalLabel: 'Fitch · US private credit · TTM Oct 2026',
           bars: [
@@ -537,7 +536,8 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
         pauseAfter: 700,
         scene: P('statCards', 'c5-dispersion', {
-          hostSlot: 'right', hostTarget: [1505, 460],
+          // U-02: the two-hand hold staging (lead card into the grip).
+          handsOn: true,
           kicker: 'Fitch · 2024 privately monitored ratings · exit path matters',
           cards: [
             { big: '8 / 11', label: 'bankruptcy or liquidation: first-lien recoveries below 25%', tone: 'down' },
@@ -624,13 +624,13 @@ export const SCRIPT: ChapterSpec[] = [
         // fill the center column and the note runs under every standing
         // slot — a presenter would plate both. The seam event carries the
         // content cadence here.)
-        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1520, hostRig: 1.45, hostTarget: [1240, 716] }), // F-08: the old [1110] target sat 490px out — the hand stopped 200px short and the arm read as a stick; the target is now the evidence panel's corner, within reach
       },
       {
         vo: 'If thirty of those earnings are assumed future savings rather than current operating earnings, a lender asking a more conservative question might compare the same debt with eighty. That is 6.25 times.',
         pauseAfter: 650,
         voStyle: 'reveal',
-        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1520, hostRig: 1.45, hostTarget: [1240, 716] }),
       },
       {
         vo: 'This is an illustration, not an allegation about a named company. Some adjustments are legitimate. The issue is whether projected improvements arrive—and whether the covenant gives the lender room to act when they do not.',
@@ -773,7 +773,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('maturityWall', 'c8-wall', {
           mode: 'build',
           title: 'The maturity schedule — one sample, not the market',
-          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600],
+          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [420, 585], // F-23: the target moves onto the first bar's edge — the presenter points at the data
           caption: '32 public BDCs · $112.2bn principal · as of 31 March 2026',
           bars: [
             { label: '2026', pct: 13, tone: 'gold' },
@@ -788,7 +788,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is a meaningful sample. It is not the whole market. And a maturity is not automatically a default.',
         pauseAfter: 600,
-        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600], title: '', caption: 'a meaningful sample — not the whole market' }),
+        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [420, 585], title: '', caption: 'a meaningful sample — not the whole market' }),
       },
       {
         vo: 'A healthy borrower may refinance normally. A weaker one may pay a higher spread. Another may need an extension, fresh sponsor equity or a more complicated restructuring. Only a subset may fail.',
@@ -823,7 +823,8 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c8-software', {
           kicker: 'the heterogeneous read',
-          hostSlot: 'right', hostTarget: [1505, 460],
+          // U-02: the two-hand hold staging (lead card into the grip).
+          handsOn: true,
           cards: [
             { big: '0.6%', label: 'Fitch · technology-software default rate', tone: 'up' },
             { big: 'GROWTH', label: 'Blackstone software holdings · avg earnings · 2026', tone: 'gold' },
@@ -1067,7 +1068,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'two',
           title: '',
           side: 'right',
-          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
+          hostSlot: 'right', hostX: 1640, hostRig: 1.3, hostHand: 'fist', hostTarget: [1600, 500], // F-03: 1700 put the host half off-frame under the ch11 push; the fist grips the card's clamped right edge
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -1089,7 +1090,7 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'four',
           title: '',
           side: 'right',
-          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
+          hostSlot: 'right', hostX: 1640, hostRig: 1.3, hostHand: 'fist', hostTarget: [1600, 500], // F-03: 1700 put the host half off-frame under the ch11 push; the fist grips the card's clamped right edge
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },

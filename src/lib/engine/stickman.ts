@@ -113,7 +113,12 @@ export const POSES: Record<string, Pose> = {
   // bearing (with pelvisTilt + it carries the weight), right leg easy,
   // head committing toward the content side. The figure now rests like
   // a person waits, not like a puppet hangs.
-  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -16, lAL: -34, rAU: 12, rAL: 40 },
+  // F-14 (U-03 — THE AMBIGUOUS ELBOW): idle's near arm re-keyed from the
+  // hip-crossing bend (rAU 12 / rAL 40 — the forearm crossed back toward
+  // the hip and the elbow read as dislocated INWARD at hero rigs). The
+  // rest is now a clean weighted hang: forearm near-aligned with the
+  // upper arm, hand beside the thigh, elbow soft and OUTWARD.
+  idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -16, lAL: -34, rAU: 16, rAL: 26 },
   // B13 (Visual Quality Audit — THE CAMERA DOES ALL THE ACTING): the
   // sentence-spring poses are the body's own voice — their gesture
   // register rises ~28% so the BODY carries the energy the camera

@@ -104,14 +104,21 @@ export function drawDotPayoffFixed(
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
     const hostScreen = toScreenX(hostBodyLeft, cam);
-    const right = Math.max(620, Math.min(1850, hostScreen - 40));
+    // R0/F-01: the host's REACHING ARM extends ~150·camS screen px past his
+    // body core (the +40 gap covered the core only). The label wraps short
+    // of the ARM envelope, not just the body.
+    const right = Math.max(620, Math.min(1850, hostScreen - 40 - 150 * cam.s));
     ctx.font = '700 34px Inter, sans-serif';
-    const numW = ctx.measureText(String(goldN)).width + 12;
+    // F-16: the count reads as an intentional "N of M" register, never a
+    // stray leading numeral ("5 of 10 — BCRED June 2026…").
+    const prefix = totalDots <= 100 ? `${goldN} of ${totalDots}` : String(goldN);
+    const numW = ctx.measureText(prefix).width + 12;
+    ctx.font = '700 34px Inter, sans-serif';
     const lines = fitLines(ctx, label, right - 70 - numW, 2, 34, 700, FONT_UI, 40);
     ctx.textAlign = 'left';
     const y0 = H - 312;
     ctx.fillStyle = PALETTE.goldDeep;
-    ctx.fillText(String(goldN), 70, y0);
+    ctx.fillText(prefix, 70, y0);
     ctx.fillStyle = PALETTE.inkSoft;
     lines.forEach((ln, i) => ctx.fillText(ln, 70 + numW, y0 + i * 40));
     ctx.restore();
@@ -125,7 +132,13 @@ export function drawDotPayoffFixed(
     const ssp = clamp01((t - 1000) / 600);
     if (ssp > 0) {
       const hostScreen = toScreenX(hostBodyLeft, camOf(ctx));
-      const right = Math.max(1340, Math.min(1850, hostScreen - 40));
+      // F-01: reserve the reaching-arm envelope (150·camS), not just the body.
+      // R1 fix (panel review): the old 1340 FLOOR re-introduced the collision
+      // under the statement camera's push — at camS 1.29 the margin math
+      // computed ~1037 but the floor forced the tail back under the host's
+      // legs. The floor drops to 620 (the label's own floor): the margin
+      // always wins.
+      const right = Math.max(620, Math.min(1850, hostScreen - 40 - 150 * camOf(ctx).s));
       // the column floor is 200px — under the statement camera's full push
       // the host's screen envelope squeezes the gap, so the type drops to
       // the 22px floor across 4 rows rather than ellipsizing mid-word.
@@ -172,7 +185,9 @@ export function drawStatementSubFixed(
   ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
   ctx.globalAlpha = sp;
   const hostScreen = toScreenX(hostBodyLeft, cam);
-  const right = Math.max(620, Math.min(1850, hostScreen - 40));
+  // F-01: the arm envelope (150·camS) is reserved — the sub's right edge
+  // clears the host's full reach, so the gesture can never plate the text.
+  const right = Math.max(620, Math.min(1850, hostScreen - 40 - 150 * cam.s));
   // S13 (audit R4 — ONE CERTIFIED SUB SLOT): payoff and non-payoff beats
   // share one placement — right-aligned in the gap between the statement
   // block (line 2 ≈ 0.50H) and the caption band, clear of the dot field

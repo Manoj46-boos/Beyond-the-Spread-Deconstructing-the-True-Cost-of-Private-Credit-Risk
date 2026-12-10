@@ -98,8 +98,14 @@ export function drawSlotHost(
     Stickman.poseAt(Math.max(0, gt - WALK_MS), { gesture: 'idle', speaking: false, seed }),
     rigF, seed);
   const x = entrance.walking ? entrance.x : opts.hostX;
-  const alpha = entrance.walking ? clamp01(gt / 260) : 1;
-  drawStickmanV2(ctx, x, groundY, rigF, gt, {
+  // F-13 (THE GHOST ENTRANCE): the 260ms uniform-alpha fade drew the whole
+  // figure as a translucent silhouette (the double-exposure read on paused
+  // frames). Ink arrives instead: a 150ms ramp to full alpha plus a 2.5%
+  // scale settle (0.975 → 1.0 over 220ms, easeOutCubic) — the figure
+  // CONDENSES, never dissolves.
+  const alpha = entrance.walking ? clamp01(gt / 150) : 1;
+  const settle = entrance.walking ? 0.975 + 0.025 * clamp01(gt / 220) : 1;
+  drawStickmanV2(ctx, x, groundY, rigF * settle, gt, {
     pose: entrance.walking ? entrance.pose : opts.pose,
     alpha,
     look: slot === 'left' ? 0.45 : -0.45,
