@@ -30,6 +30,33 @@ export interface ChapterSpec {
   beats: BeatSpec[];
 }
 
+// R2 (Premium Visual Audit — THE RETENTION CUT): an OPT-IN ~16-minute
+// assembly (the audit's retention quantum: a 16-minute video at a healthy
+// AVD beats the 27.6-minute master on watch time AND completion). The film
+// keeps its full 27.6-minute master by default (the Kaggle/HF contract:
+// same video length); `buildTimeline(m, fps, { cut: true })` — or
+// `kaggle-render --cut` — skips the beats below and every downstream
+// timing (chapter cards, captions, scene caps) re-derives automatically.
+// The list is the value-ranked drop set: the hook chapter, every chapter
+// opener, every bigText statement, the covenant compare, the waterfall
+// cushion, the checklist's first four questions, the comment prompt and
+// the end screen are protected; the drop set is the repeat-run
+// continuations, quote-host beats and second-tier reprises. Includes the
+// audit's named drops: '5-4' (the sparse S14 rail), '2-2' (loanTicket
+// reprise), '10-8' (chainFlow reprise), '10-4' (checklist cap at 4).
+export const CUT_DROP_BEATS = new Set([
+  '1-3', '1-5', '1-7', '1-9',
+  '2-1', '2-2', '2-3', '2-5', '2-6',
+  '3-2', '3-3', '3-6', '3-9',
+  '4-1', '4-2', '4-6',
+  '5-1', '5-2', '5-4', '5-6', '5-7', '5-9',
+  '6-2', '6-4', '6-5', '6-7',
+  '7-1', '7-2', '7-4', '7-6',
+  '8-1', '8-2', '8-4',
+  '9-2', '9-3', '9-4',
+  '10-1', '10-2', '10-3', '10-4', '10-5', '10-6', '10-8', '10-10',
+]);
+
 const P = (type: string, sceneKey: string, props: Record<string, unknown> = {}) => ({
   type,
   sceneKey,
@@ -87,7 +114,7 @@ export const SCRIPT: ChapterSpec[] = [
           // every data scene group stages the slot host with a CONTACT
           // target on the scene's hero object (point/hold), the benchmark
           // the genre is judged on.
-          hostSlot: 'right', hostTarget: [1505, 460],
+          hostSlot: 'right', hostTarget: [1452, 470],
           cards: [
             { big: '9.2%', label: 'cash being distributed', tone: 'up' },
             { big: '5.0%', label: 'capital returned at one exit window', tone: 'gold' },
@@ -152,7 +179,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c2-survey', {
           kicker: 'Campden Wealth · RBC 2025 · North America',
-          hostSlot: 'right', hostTarget: [1505, 460],
+          hostSlot: 'right', hostTarget: [1452, 470],
           cards: [
             { big: '48%', label: 'primary objective: improving liquidity', tone: 'gold' },
             { big: 'HIGH', label: 'nominal rates on sub-investment-grade credit', tone: 'up' },
@@ -307,18 +334,18 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'And a floating-rate loan does not remove interest-rate risk from the system. It transfers much of the immediate rate-reset exposure from the lender to the borrower.',
         pauseAfter: 600,
-        scene: P('seesaw', 'c3-seesaw', { mode: 'intro', title: 'Floating rate: the risk moves', hostSlot: 'left' }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'intro', title: 'Floating rate: the risk moves', hostSlot: 'left', hostX: 380, hostHand: 'fist', hostTarget: [548, 556] }),
       },
       {
         vo: 'When the reference rate rises, the lender\u2019s contractual coupon can rise. The borrower\u2019s cash interest bill rises too.',
         pauseAfter: 600,
-        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '', hostSlot: 'left', hostReact: { atMs: 1400, pose: 'leanIn' } }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'rise', title: '', hostSlot: 'left', hostX: 380, hostHand: 'fist', hostTarget: [548, 556], hostReact: { atMs: 1400, pose: 'leanIn' } }),
       },
       {
         vo: 'So the feature that can protect the investor\u2019s income can also weaken the company producing that income.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '', hostSlot: 'left', hostReact: { atMs: 1200, pose: 'serious' } }),
+        scene: P('seesaw', 'c3-seesaw', { mode: 'strain', title: '', hostSlot: 'left', hostX: 380, hostHand: 'fist', hostTarget: [548, 556], hostReact: { atMs: 1200, pose: 'serious' } }),
       },
       {
         vo: 'That is the first break point: the coupon becomes too expensive for the business.',
@@ -448,7 +475,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's Q3 2026 index, which tracks a different set of US senior-secured and unitranche loans, reported 2.41 percent. These numbers are not interchangeable estimates of one universal default rate. Their samples, periods and definitions differ.",
         pauseAfter: 650,
         scene: P('statCards', 'c4-indexes', {
-          hostSlot: 'right', hostTarget: [1505, 460],
+          hostSlot: 'right', hostTarget: [1452, 470],
           kicker: 'two indexes · two definitions',
           cards: [
             { big: '6.2%', label: 'Fitch · incl. PIK + extensions', tone: 'gold' },
@@ -498,7 +525,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         voStyle: 'calm',
         scene: P('capWaterfall', 'c5-waterfall', {
-          mode: 'build', hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458],
+          mode: 'build', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1528, 419],
           title: 'The capital-structure waterfall',
           layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'],
           highlight: 0,
@@ -507,7 +534,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1528, 419] }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -531,13 +558,13 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1650, hostRig: 1.45, hostTarget: [1500, 458] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1528, 419] }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
         pauseAfter: 700,
         scene: P('statCards', 'c5-dispersion', {
-          hostSlot: 'right', hostTarget: [1505, 460],
+          hostSlot: 'right', hostTarget: [1452, 470],
           kicker: 'Fitch · 2024 privately monitored ratings · exit path matters',
           cards: [
             { big: '8 / 11', label: 'bankruptcy or liquidation: first-lien recoveries below 25%', tone: 'down' },
@@ -582,13 +609,13 @@ export const SCRIPT: ChapterSpec[] = [
           mode2: 'maintenance',
           // S7/U-2 (presence law): the covenant room gets its presenter — the
           // scene shortens the lane track so the host's target stays certified.
-          hostSlot: 'right', hostX: 1660, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 454],
+          hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'point', hostTarget: [1373, 454],
         }),
       },
       {
         vo: 'The value is often timing. A useful covenant can bring the lender to the table before the borrower runs out of cash. A weak covenant can leave the lender waiting while the problem becomes more expensive.',
         pauseAfter: 650,
-        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare', hostSlot: 'right', hostX: 1660, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 454] }),
+        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'point', hostTarget: [1373, 454] }),
       },
       {
         vo: 'This is where competition can change the economics of private credit without changing the headline yield very much.',
@@ -599,7 +626,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's proprietary 2025 deal data found that covenant-lite structures reached 48 percent of transactions with borrower EBITDA above fifty million dollars, versus ten percent in 2023. That is a law firm's deal sample—not a census—and the pattern is concentrated in larger borrowers.",
         pauseAfter: 650,
         scene: P('covLiteShift', 'c6-covlite', {
-          hostSlot: 'right', hostX: 1420, hostRig: 1.5, hostTarget: [1275, 560],
+          hostSlot: 'right', hostX: 1420, hostRig: 1.5, hostTarget: [1146, 500],
           bars: [
             { label: '2023', pct: 10, tone: 'up' },
             { label: '2025', pct: 48, tone: 'gold' },
@@ -823,7 +850,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         scene: P('statCards', 'c8-software', {
           kicker: 'the heterogeneous read',
-          hostSlot: 'right', hostTarget: [1505, 460],
+          hostSlot: 'right', hostTarget: [1452, 470],
           cards: [
             { big: '0.6%', label: 'Fitch · technology-software default rate', tone: 'up' },
             { big: 'GROWTH', label: 'Blackstone software holdings · avg earnings · 2026', tone: 'gold' },

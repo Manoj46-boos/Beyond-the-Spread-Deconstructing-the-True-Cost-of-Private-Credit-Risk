@@ -129,21 +129,24 @@ export function drawDotPayoffFixed(
       // the column floor is 200px — under the statement camera's full push
       // the host's screen envelope squeezes the gap, so the type drops to
       // the 22px floor across 4 rows rather than ellipsizing mid-word.
-      const colW = Math.max(200, Math.min(330, right - 1170));
+      // S12 (Premium Visual Audit): the 26px register shipped UNDER the
+      // film's own 28px label floor — the descriptor rose to 30px and the
+      // column widens to keep the wrap at 3 rows.
+      const colW = Math.max(240, Math.min(360, right - 1170));
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 0.9 * ssp;
-      ctx.font = '600 26px Inter, sans-serif';
+      ctx.font = '600 30px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillStyle = PALETTE.inkSoft;
-      const sLines = fitLines(ctx, sub, colW, 4, 26, 600, FONT_UI, 22);
+      const sLines = fitLines(ctx, sub, colW, 4, 30, 600, FONT_UI, 24);
       const sy0 = H * 0.585 + 40;
-      sLines.forEach((ln, li) => ctx.fillText(ln, right, sy0 + li * 26));
+      sLines.forEach((ln, li) => ctx.fillText(ln, right, sy0 + li * 30));
       const sw = Math.max(...sLines.map((ln) => ctx.measureText(ln).width));
       ctx.fillStyle = rgba(PALETTE.gold, 0.75);
-      roundRect(ctx, right - sw, sy0 + sLines.length * 26 + 4, Math.min(72, sw), 5, 2.5);
+      roundRect(ctx, right - sw, sy0 + sLines.length * 30 + 4, Math.min(72, sw), 5, 2.5);
       ctx.fill();
-      registerFixed('bigText:sub', right - sw - 8, sy0 - 30, sw + 16, 40 + (sLines.length - 1) * 26);
+      registerFixed('bigText:sub', right - sw - 8, sy0 - 30, sw + 16, 40 + (sLines.length - 1) * 30);
       ctx.restore();
     }
   }

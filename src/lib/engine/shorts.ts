@@ -17,9 +17,23 @@ export interface ShortSpec {
   title: string;
   startMs: number;
   endMs: number;
-  /** the pick's intended duration in ms (capped at 45s). */
-  durMs: number;
+  /** the pick's intended duration in ms (capped at 45s). Derived from
+   *  start/end when omitted (the SHORT_CUTS manifest omits it). */
+  durMs?: number;
 }
+
+// R8 (Premium Visual Audit — THE SHORTS FUNNEL): five vertical-ready
+// windows cut at the film's own payoff seams — each a self-contained
+// payoff with a caption-burned punchline, rendered by the same drawFrame
+// through the 9:16 composer. Ids are stable CLI names (kaggle-render
+// --short <id>); marginal cost over the master is render time only.
+export const SHORT_CUTS: ShortSpec[] = [
+  { id: 'gate',       title: 'The gate — 10% asked, 5% returned',        startMs: 0,      endMs: 50_000 },
+  { id: 'seesaw',     title: 'The floating-rate seesaw',                 startMs: 353_000, endMs: 390_000 },
+  { id: 'defaults',   title: 'Same defaults — different outcomes',       startMs: 472_000, endMs: 495_000 },
+  { id: 'covenant',   title: 'The covenant clock',                       startMs: 720_000, endMs: 760_000 },
+  { id: 'netquestion',title: 'Does the net justify the risk?',           startMs: 1_425_000, endMs: 1_445_000 },
+];
 
 /** Rank the timeline's beats into Short-ready windows: dramatic drop-outs,
  *  urgent/reveal reads and chapter openers score highest; windows cap at

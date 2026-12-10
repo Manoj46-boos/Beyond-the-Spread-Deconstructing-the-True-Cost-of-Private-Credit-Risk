@@ -125,7 +125,7 @@ export const AMP = {
    *  register: a 1.3-1.4x push that reads as a close-up while the scene's
    *  content stays IN frame. The faceScale 1.4-1.8x + DOF + veil carry the
    *  close-up read — the camera supports them, it does not replace them. */
-  reactionAmp: { paradox: 0.34, fund: 0.4, three: 0.32 } as Record<string, number>,
+  reactionAmp: { paradox: 0.40, fund: 0.44, three: 0.40 } as Record<string, number>,
   /** The head-yaw cap, deg. */
   headYawDeg: 14,
   /** Brow-raise travel, px. PHASE-5 (report §11 Phase 5): 14 -> 21 (+50%)

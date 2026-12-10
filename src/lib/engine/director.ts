@@ -895,6 +895,14 @@ export function drawFrame(
   // including the 12s-cap re-split seams (the camera-only reframe class).
   const allGroups = groupsFor(tl);
   const groupIdx = allGroups.indexOf(group);
+  // R4a: the group's index within its own sceneKey sequence (same key,
+  // counting only the groups BEFORE this one) — the seam-mirroring key.
+  const sceneKeyStr = (group as unknown as { sceneKey?: string }).sceneKey
+    ?? (tl.beats[group.beatIdx].beat.scene as { sceneKey?: string }).sceneKey ?? '';
+  const seamIdx = allGroups.filter((g2, gi) =>
+    gi < groupIdx &&
+    ((tl.beats[g2.beatIdx].beat.scene as { sceneKey?: string }).sceneKey ?? '') === sceneKeyStr
+  ).length;
   const SEAM_EVENTS: Array<'host' | 'rule' | 'pulse'> = ['host', 'rule', 'pulse'];
   const g: SceneCtx = {
     ctx,
@@ -930,8 +938,10 @@ export function drawFrame(
     // 100-JUDGE PANEL / Phase 4 item 4.3: the beat's chapter index — the
     // value-plane rotation's key (theme.valuePlaneFor(g.chapterIdx)).
     chapterIdx: beat.chapter,
+    beatIdx: beat.beatIndex,
     // PART-3 R3: this group's seam-payload kind (see the note above).
     seamEvent: SEAM_EVENTS[((groupIdx % 3) + 3) % 3],
+    seamIdx,
   };
 
   // scale context for non-1080p targets (design grid is 1920×1080)
@@ -1052,10 +1062,47 @@ export function drawFrame(
     const sceneFirst = groupFirstBeat.beat.scene as Record<string, unknown>;
     const slotProps = slotPropsFor(sceneFirst, sceneNow);
     const slot = slotProps.hostSlot as string | undefined;
-    if (slot === 'left' || slot === 'right') {
+    // F5 (PREMIUM FIX PACK): pikToggle already draws its OWN presenter (the
+    // coin-stack balancer, right of the chart). The director's slot host
+    // stood in as a SECOND identical banker on the same frame — cast
+    // clutter with no interaction between the two figures. One presenter
+    // owns the beat: the slot host is skipped on pikToggle.
+    const skipSlot = sceneNow.type === 'pikToggle';
+    if ((slot === 'left' || slot === 'right') && !skipSlot) {
       const runT = t - tl.beats[group.beatIdx].startMs;
-      const hx = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
       const rig = slotRig(slotProps.hostRig as number | undefined);
+      // R4b (Premium Visual Audit — SIDE ROTATION): two wide-lane scenes
+      // (covLiteShift, valueLiquidity) flip the presenter's flank on
+      // alternating chapter/run parity, so the film's data rooms alternate
+      // left/right occupancy instead of parking him on one side for 27
+      // minutes. DESIGN CHOICE (certified clearance): covenantClock keeps
+      // its declared side (its lanes span the full width — the mirrored
+      // flank would plate the lane labels) and maturityWall keeps its
+      // declared side (the mirrored flank at 1920-300 lands INSIDE the
+      // 63% bar's band 1365-1565). The mirrored run also mirrors the
+      // contact target (design x flips around the frame centre) so the
+      // hand still LANDS on the hero mark.
+      const SIDE_ROTATE_TYPES = new Set(['covLiteShift', 'valueLiquidity']);
+      const rotateSide = SIDE_ROTATE_TYPES.has(String(sceneNow.type))
+        && (beat.chapter + seamIdx) % 2 === 1;
+      const slotEff = rotateSide ? (slot === 'left' ? 'right' : 'left') : slot;
+      const hostTarget0 = slotProps.hostTarget as [number, number] | undefined;
+      // the mirrored cov-lite flank presents the 2023 column — a shorter
+      // bar whose top sits ~145px lower than the 48% column's, so the
+      // mirrored target drops to that column's top (design y 645) instead
+      // of floating at the un-mirrored height.
+      const ROTATED_TARGET_Y: Record<string, number> = { covLiteShift: 645 };
+      const targetEff = rotateSide && hostTarget0
+        ? ([1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
+        : hostTarget0;
+      const hxRaw = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
+      // the mirrored cov-lite host seats at 640 (not the naive 1920-1420):
+      // 500 left his shoulder ~270px from the 2023 column top — out of the
+      // certified reach; 640 puts the palm 128px away, ON the column.
+      const ROTATED_HOST_X: Record<string, number> = { covLiteShift: 640 };
+      const hx = rotateSide
+        ? (ROTATED_HOST_X[String(sceneNow.type)] ?? 1920 - hxRaw)
+        : hxRaw;
       // PART-3 R6 (THE EVENT CLOCK): the presenter never holds one pose for
       // more than ~4s — on a deterministic 4s cadence he re-keys to the
       // wry attitude (a take-lite with brow + head tilt) for 900ms, then
@@ -1063,7 +1110,7 @@ export function drawFrame(
       // desync; pure function of gt (scrub-safe).
       const phase = ((gt + hashStr(String((sceneNow.sceneKey as string) ?? '')) * 4000) % 4000);
       const takeP = phase < 900 ? clamp01(phase / 260) * (1 - clamp01((phase - 700) / 200)) : 0;
-      const baseH = slot === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
+      const baseH = slotEff === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
       const poseH = takeP > 0 ? blendPose(baseH, POSES.wry, takeP * 0.6) : baseH;
       // U-03 (audit F-04/F-11 — THE ACTING PASS): a beat may arm
       // `hostReact: { atMs, pose }` — at beat-local time the presenter
@@ -1082,14 +1129,14 @@ export function drawFrame(
       // PART-3 R1 (CONTACT IS MANDATORY): `hostTarget: [x, y]` (design
       // space) + optional `hostHand` ('point' | 'fist') — the near arm
       // IK-solves so the hand LANDS on the scene's hero object.
-      const hostTarget = slotProps.hostTarget as [number, number] | undefined;
+      const hostTarget = targetEff;
       const hostHand = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
-        slot, hostX: hx, rig, pose: poseH2,
-        hostTarget, hostHand, briefcase: hostBriefcase,
+        slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH2,
+        hostTarget: targetEff, hostHand, briefcase: hostBriefcase,
       });
     }
   }
@@ -1199,10 +1246,14 @@ export function drawFrame(
       // veil; drawn BEFORE the veil so the value recede stacks on top.
       // PLAYBOOK D2: full close-up register — the clear disc to 420px so
       // the face zone stays sharp at the 0.9-1.1 push amplitudes.
-      dofPass(ctx, W, H, rP * 0.8, { x: cx, y: cy, r: 420 * (W / 1920) * k });
+      // F4 (PREMIUM FIX PACK): the 0.8 DOF + 0.22 white veil read as FOG on
+      // the film's loudest beats (the c4-question strip shows the serif
+      // dissolving under milk). The register halves: DOF 0.4, veil 0.10 —
+      // the close-up reads through focus + face scale, not through wash.
+      dofPass(ctx, W, H, rP * 0.4, { x: cx, y: cy, r: 420 * (W / 1920) * k });
       const veil = ctx.createRadialGradient(cx, cy, 340 * (W / 1920) * k, cx, cy, 1250 * (W / 1920) * k);
       veil.addColorStop(0, 'rgba(255,255,255,0)');
-      veil.addColorStop(1, rgba('#FFFFFF', 0.22 * rP));
+      veil.addColorStop(1, rgba('#FFFFFF', 0.10 * rP));
       ctx.fillStyle = veil;
       ctx.fillRect(0, 0, W, H);
     }
@@ -1478,7 +1529,11 @@ export function drawFrame(
   const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
   const veil = Math.max(fadeIn, fadeOut);
   if (veil > 0.001) {
-    ctx.fillStyle = rgba(PALETTE.ink, veil);
+    // S15 (Premium Visual Audit): the fade-out rode PALETTE.ink — ivory on
+    // this theme — so the film's last frame exited on a near-white plate
+    // against a midnight brand. The exit now fades to the brand's own
+    // deep navy (the fade-in still lands on the brand plate over it).
+    ctx.fillStyle = rgba(PALETTE.shadow, veil);
     ctx.fillRect(0, 0, W, H);
     if (fadeIn > 0.02) {
       // the brand plate — navy ground so the K and the title own frame 0

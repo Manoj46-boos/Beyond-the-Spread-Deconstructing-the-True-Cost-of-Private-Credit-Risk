@@ -3,7 +3,7 @@
  * edit decision list: beats, chapter cards, caption lines, VO intervals.
  */
 
-import { BeatSpec, ChapterSpec, SCRIPT } from './script-data';
+import { BeatSpec, ChapterSpec, SCRIPT, CUT_DROP_BEATS } from './script-data';
 import { CaptionLine } from './textfx';
 import { BeatRetention, beatRetention } from './analytics';
 import { splitSentences } from './easing'; // F-12: same splitter the TTS pipeline uses
@@ -99,7 +99,13 @@ export function gapAfter(sentence: string): number {
   return gap;
 }
 
-export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
+export function buildTimeline(
+  manifest: AudioManifest,
+  fps: number,
+  /** R2: { cut: true } assembles the opt-in retention cut (CUT_DROP_BEATS
+   *  skipped); the default full-length master is unchanged. */
+  opts: { cut?: boolean } = {}
+): Timeline {
   const beats: TimelineBeat[] = [];
   const chapterCards: Timeline['chapterCards'] = [];
   const captionLines: CaptionLine[] = [];
@@ -119,6 +125,7 @@ export function buildTimeline(manifest: AudioManifest, fps: number): Timeline {
       now += CHAPTER_CARD_DUR;
     }
     chapter.beats.forEach((beat: BeatSpec, bi: number) => {
+      if (opts.cut && CUT_DROP_BEATS.has(`${ci}-${bi}`)) return;
       const sentences: SentenceSeg[] = [];
       // v3 (panel P0-6): the split chunks were computed then discarded — they
       // align with sentIdxs (both come from the same upstream split that

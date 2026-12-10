@@ -57,12 +57,22 @@ export interface SceneCtx {
    *  material alternates with the chapter rhythm without per-beat script
    *  changes. */
   chapterIdx: number;
+  /** R4c (Premium Visual Audit): the beat index inside its chapter — the
+   *  value-plane rotation now keys to the BEAT (glass card / desk rule
+   *  alternate beat by beat) instead of chapter parity. */
+  beatIdx: number;
   /** PART-3 R3 (seam payload): a deterministic payload kind for THIS scene
    *  group — 'host' | 'rule' | 'pulse'. Every 12s-cap re-split group carries
    *  one, so a seam lands a CONTENT event (the presenter grips in / an
    *  annotation rule draws on / the hero pulses), not a camera-only reframe.
    *  Pure function of the group index. */
   seamEvent: 'host' | 'rule' | 'pulse';
+  /** R4a (Premium Visual Audit — BREAK THE STAGING MONOCULTURE): this
+   *  group's index within its own sceneKey sequence (0 = the run's first
+   *  12s-cap group). Scenes that repeat across a film (chain cascade,
+   *  loan ticket, fraud exhibits) mirror their content anchoring on odd
+   *  seams so frames minutes apart stop rendering as the same composition. */
+  seamIdx: number;
 }
 
 export type SceneDrawer = (g: SceneCtx) => void;

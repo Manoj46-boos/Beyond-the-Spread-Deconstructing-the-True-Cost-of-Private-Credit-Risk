@@ -69,14 +69,19 @@ export function drawThumbnail(
   ctx.fillText('BEYOND', 66, 614);
   ctx.fillText('THE SPREAD', 66, 692);
 
-  // the host — feed-legible scale (≥ 40% of frame height), right third
+  // the host — feed-legible scale (≥ 40% of frame height), right third.
+  // R7 (Premium Visual Audit — THE THUMBNAIL FORMULA): the mascot IS the
+  // channel's patent — the face register rises 1.35 -> 1.6 so the bowler-
+  // and-glasses head reads in a 168px feed cell; the numeral pair (one
+  // number vs one number), the <= 4-word kicker and the single gold accent
+  // rule stay as shipped (they already pass the formula).
   const pose =
     (POSES as unknown as Record<string, typeof POSES.idle | undefined>)[poseName] ?? POSES.idle;
   drawStickmanV2(ctx, W * 0.76, H * 0.94, 3.4, 900, {
     pose,
     alpha: 1,
     look: -0.55,
-    faceScale: 1.35,
+    faceScale: 1.6,
     hostBody: false,
   }, 12);
 

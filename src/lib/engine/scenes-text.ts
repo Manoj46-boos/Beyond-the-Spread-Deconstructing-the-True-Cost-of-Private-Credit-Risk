@@ -18,6 +18,8 @@ import { registerRect, registerText } from './collision';
 // and the statement-host presence upgrade.
 import { drawDotPayoffFixed, drawStatementSubFixed } from './upgrade-payoff-fix';
 import { drawStatementHostUpgraded } from './upgrade-statement-host';
+// F2 (PREMIUM FIX PACK): plate-safe stamp ink.
+import { stampInk } from './upgrade-premium-fixes';
 
 function bg(g: SceneCtx, seed: number, gold = 0.4, strength = 0.72, bokeh = 0.85, furniture = true): void {
   paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
@@ -450,7 +452,12 @@ export function stampCardScene(g: SceneCtx): void {
     ctx.lineWidth = 10;
     roundRect(ctx, -tw / 2 - 60, -110, tw + 120, line2 ? 218 : 170, 18);
     ctx.stroke();
-    ctx.fillStyle = TONE(verdict).main;
+    // F2 (PREMIUM FIX PACK): the word rides the verdict's PLATE-SAFE ink.
+    // The vivid/goldDisplay ramps measured 1.4-2.9:1 on the white knockout
+    // plate — the film's loudest verdicts shipped washed out. stampInk()
+    // returns the computed >=4.5:1 register per verdict; the frame border
+    // keeps the vivid brand ramp.
+    ctx.fillStyle = stampInk(verdict);
     // v8.1 root-cause fix: the word drew LEFT-anchored at local x=0 (the
     // frame/plate geometry assumes a centred word), so the stamp started at
     // the frame's centre line and overflowed right — the frame's edges cut
@@ -1771,33 +1778,29 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.beginPath();
       ctx.arc(bellX, bellY + 16, 4.5, 0, Math.PI * 2);
       ctx.stroke();
-      // U10 (audit R4 — THE SOURCE STRIP): the 24px "every source, linked
-      // below" promise line retired — the film's three primary sources now
-      // render as readable 26px chips in the same top band (under the
-      // subscribe plate, above the teaser card): the sourcing promise is a
-      // claim the viewer can verify, not small print. All three names are
-      // stated in the film's own script.
-      setFont(ctx, 26, 600);
+      // U10 (audit R4 — THE SOURCE STRIP) + S13 (Premium Visual Audit —
+      // THE TOP BAND): the dated 26px chips stacked lockup + subscribe +
+      // three wide pills into one heavy band. The chips keep the sourcing
+      // promise (every name is stated in the film's own script) but drop
+      // the date suffixes and set at the 22px register — the row halves in
+      // width, stays left of YouTube's reserved right-40% zone, and the
+      // band reads as one lockup + one click target + one quiet source line.
+      setFont(ctx, 20, 600);
       ctx.textAlign = 'left';
-      const srcChips: Array<[string, string]> = [
-        ['BCRED letter', 'Jun 2026'],
-        ['Fitch TTM', 'Oct 2026'],
-        ["Moody's", 'Mar 2026'],
-      ];
-      let sx = bx + 2;
-      for (const [a, b2] of srcChips) {
-        const label2 = `${a} · ${b2}`;
-        const cw = ctx.measureText(label2).width + 30;
+      // S13 final form: ONE quiet source strip — all three primary sources
+      // in a single chip, the band reads lockup + click target + one line.
+      const srcLabel = 'BCRED · Fitch · Moody\'s';
+      {
+        const cw = ctx.measureText(srcLabel).width + 18;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
-        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        roundRect(ctx, bx + 2, by + bh + 14, cw, 36, 18);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, sx, by + bh + 14, cw, 40, 20);
+        roundRect(ctx, bx + 2, by + bh + 14, cw, 36, 18);
         ctx.stroke();
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(label2, sx + 15, by + bh + 41);
-        sx += cw + 16;
+        ctx.fillText(srcLabel, bx + 11, by + bh + 36);
       }
       ctx.restore();
     }

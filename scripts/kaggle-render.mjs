@@ -75,6 +75,13 @@ let toS = Number(arg('to', 1e9));
 const crf = String(arg('crf', 20));
 const outPath = arg('out', 'beyond-the-spread.mp4');
 const chapter = arg('chapter');
+// R2 (retention cut): `--cut` assembles the opt-in 15-17 min cut
+// (CUT_DROP_BEATS skipped); the default master keeps the repo's length.
+const cut = process.argv.includes('--cut');
+// R10 (delivery gate): `--gate` samples frames during the render pass and
+// runs the feed check (320px twin: background share, luminance variance)
+// — a transcode/render regression fails the run with exit 1.
+const gate = process.argv.includes('--gate');
 
 // the voice manifest: real Edge-TTS word timings when provided, the
 // deterministic estimator otherwise (same as the QA harness).
@@ -103,7 +110,7 @@ if (arg('manifest')) {
   });
 }
 
-const tl = buildTimeline(manifest, FPS);
+const tl = buildTimeline(manifest, FPS, { cut });
 // --chapter N: render just that chapter (the parallel split for Kaggle)
 if (chapter !== undefined) {
   const ch = tl.chapters[Number(chapter)];
@@ -112,11 +119,34 @@ if (chapter !== undefined) {
   toS = ch.endMs / 1000;
   console.log(`chapter ${chapter} "${ch.title}": ${fromS.toFixed(1)}s → ${toS.toFixed(1)}s`);
 }
-console.log(`timeline: ${(tl.durationMs / 60000).toFixed(1)} min · ${tl.beats.length} beats · ${tl.totalFrames} frames`);
+console.log(`timeline: ${(tl.durationMs / 60000).toFixed(1)} min · ${tl.beats.length} beats · ${tl.totalFrames} frames${cut ? ' (CUT)' : ''}`);
 const W = 1920, H = 1080;
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingQuality = 'high';
+
+// R8 (shorts funnel): `--short <id>` renders one SHORT_CUTS window as a
+// 1080x1920 vertical — the 16:9 master fits the full width, the room's own
+// navy fills the bands, a hairline gold rule seals the seams (the same
+// composition the browser pipeline's renderShort uses; this path needs no
+// WebCodecs, so it runs on Kaggle).
+const shortId = arg('short');
+let shortMode = null;
+if (shortId) {
+  const { SHORT_CUTS } = require(path.join(BUILD, 'shorts.js'));
+  const spec = SHORT_CUTS.find((x) => x.id === shortId);
+  if (!spec) throw new Error(`no short '${shortId}' (ids: ${SHORT_CUTS.map((x) => x.id).join(', ')})`);
+  const startMs = Math.max(0, Math.min(spec.startMs, tl.durationMs - 1000));
+  const endMs = Math.min(spec.endMs, tl.durationMs);
+  shortMode = {
+    startMs,
+    frames: Math.max(1, Math.round(((endMs - startMs) / 1000) * FPS)),
+    vw: 1080, vh: 1920,
+  };
+  fromS = startMs / 1000;
+  toS = endMs / 1000;
+  console.log(`short '${spec.id}' "${spec.title}": ${fromS.toFixed(1)}s → ${toS.toFixed(1)}s (${shortMode.frames} frames, 1080x1920)`);
+}
 
 const OPTS = {
   captions: 'karaoke',
@@ -178,12 +208,66 @@ if (mode === 'pipe') {
     : `span-${f0}-${f1}`;
   const framesDir = arg('frames-dir', path.join(REPO, '.render-frames', spanTag));
   fs.mkdirSync(framesDir, { recursive: true });
+  // the vertical composer (R8): the master draws into an offscreen 16:9
+  // stage; the output frame is 1080x1920 with the room's navy bands.
+  let stage = null, sctx = null, vctx = null, bandTop = 0;
+  if (shortMode) {
+    canvas.width = 1920; canvas.height = 1080;
+    stage = createCanvas(1920, 1080);
+    sctx = stage.getContext('2d');
+    canvas.width = shortMode.vw; canvas.height = shortMode.vh;
+    vctx = ctx;
+    bandTop = Math.max(0, Math.round((shortMode.vh - (shortMode.vw * 9) / 16) / 2));
+  }
   let n = 0, skipped = 0;
   const t0 = Date.now();
+  // R10 gate sampling: 8 frames evenly across the span
+  const gateIdx = new Set(gate ? Array.from({ length: 8 }, (_, i) => f0 + Math.round(((i + 0.5) / 8) * (f1 - f0))) : []);
+  const gateStats = [];
+  const gSmall = gate ? createCanvas(320, 180) : null;
+  const gSmallCtx = gate ? gSmall.getContext('2d') : null;
   for (let f = f0; f <= f1; f++) {
     const fp = path.join(framesDir, `f_${String(f).padStart(6, '0')}.png`);
     if (resume && fs.existsSync(fp)) { skipped++; continue; }
-    drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
+    const tMs = shortMode
+      ? Math.round(shortMode.startMs + (f - f0) * (1000 / FPS))
+      : Math.round(f * 1000 / FPS);
+    if (shortMode) {
+      drawFrame(sctx, tl, tMs, OPTS);
+      const g = vctx.createLinearGradient(0, 0, 0, shortMode.vh);
+      g.addColorStop(0, '#0E1830');
+      g.addColorStop(1, '#24365E');
+      vctx.fillStyle = g;
+      vctx.fillRect(0, 0, shortMode.vw, shortMode.vh);
+      vctx.drawImage(stage, 0, bandTop, shortMode.vw, Math.round((shortMode.vw * 9) / 16));
+      vctx.fillStyle = 'rgba(217,169,60,0.55)';
+      vctx.fillRect(0, bandTop - 3, shortMode.vw, 3);
+      vctx.fillRect(0, bandTop + Math.round((shortMode.vw * 9) / 16), shortMode.vw, 3);
+    } else {
+      drawFrame(ctx, tl, tMs, OPTS);
+    }
+    // R10: the feed gate sample — the frame at the 320px twin must keep a
+    // structured foreground (>= 3% non-background pixels — calibrated: the
+    // film's darkest data rooms measure 5-8%) and real tonal range
+    // (luminance stddev >= 9); a blank/washed render fails the run.
+    if (gate && gateIdx.has(f)) {
+      gSmallCtx.drawImage(canvas, 0, 0, 320, 180);
+      const d = gSmallCtx.getImageData(0, 0, 320, 180).data;
+      let fg = 0, sum = 0, sum2 = 0;
+      const total = 320 * 180;
+      for (let i = 0; i < total; i++) {
+        const r = d[i * 4], g2 = d[i * 4 + 1], b = d[i * 4 + 2];
+        const lum = 0.2126 * r + 0.7152 * g2 + 0.0722 * b;
+        sum += lum; sum2 += lum * lum;
+        // background = the room's navy family (B < R and dark); content ink
+        // is ivory/gold/teal — brighter than the navy floor
+        if (lum > 70 && !(b > r && lum < 60)) fg++;
+      }
+      const mean = sum / total;
+      const std = Math.sqrt(Math.max(0, sum2 / total - mean * mean));
+      const fgPct = (100 * fg) / total;
+      gateStats.push({ f, fgPct, std });
+    }
     fs.writeFileSync(fp, canvas.toBuffer('image/png'));
     n++;
     if (n % 500 === 0) {
@@ -195,11 +279,20 @@ if (mode === 'pipe') {
   console.log(`frames written: ${n} · resumed/skipped: ${skipped} → ${framesDir}`);
   const totalMs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log(`frame pass: ${totalMs}s (${(n / Math.max(0.001, (Date.now() - t0) / 1000)).toFixed(2)} fps render)`);
+  if (gate) {
+    const worst = gateStats.reduce((a, b2) => (b2.fgPct < a.fgPct ? b2 : a), gateStats[0]);
+    const worstStd = gateStats.reduce((a, b2) => (b2.std < a.std ? b2 : a), gateStats[0]);
+    const pass = worst && worst.fgPct >= 3 && worstStd && worstStd.std >= 9;
+    console.log(`GATE ${pass ? 'PASS' : 'FAIL'}: min foreground ${worst ? worst.fgPct.toFixed(1) : '?'}% (frame ${worst?.f}), min lum-std ${worstStd ? worstStd.std.toFixed(1) : '?'} (frame ${worstStd?.f}) over ${gateStats.length} samples`);
+    if (!pass) process.exitCode = 1;
+  }
   // encode — image2 demuxer over the numbered files (start_number matches
   // the span so a mid-film chunk encodes with the right timestamps)
+  const vf = shortMode ? 'scale=1080:1920' : 'scale=1920:1080';
   const ff = spawn('ffmpeg', [
     '-y', '-framerate', String(FPS), '-start_number', String(f0),
     '-i', path.join(framesDir, 'f_%06d.png'),
+    '-vf', vf,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
     '-pix_fmt', 'yuv420p', outPath,
   ], { stdio: ['ignore', 'inherit', 'inherit'] });

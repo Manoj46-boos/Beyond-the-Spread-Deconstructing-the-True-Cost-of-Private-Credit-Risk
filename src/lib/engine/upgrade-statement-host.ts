@@ -48,6 +48,16 @@ export function drawStatementHostUpgraded(
   // the pose: count2 base; the reaction blends toward aha (the shipped mix)
   let pose = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
   if (rP > 0.02) pose = blendPose(pose, POSES.aha, Math.min(1, rP * 1.25) * 0.85);
+  // R5 (Premium Visual Audit — CLOSE-UP CRAFT AT THE PEAKS): one body
+  // action beat per window — the hero take fires AT the reaction window's
+  // start (rP 0.05..0.6): brow, shoulders and a visible lean, so the take
+  // is performed by the body, not only by the camera.
+  if (rP > 0.05 && rP < 0.6) {
+    const takeW = 1 - Math.abs(rP - 0.3) / 0.3; // 0..1..0 across the window start
+    const hero = Stickman.poseAt(t, { gesture: 'count2', speaking: false });
+    const taken = blendPose(hero, POSES.aha, 1);
+    pose = blendPose(pose, taken, 0.55 * Math.max(0, takeW));
+  }
 
   // the presence band: 1.55 rig on the quoteCard-certified ground
   const hostX = Math.max(W * 0.72, capX + 150);
@@ -57,7 +67,9 @@ export function drawStatementHostUpgraded(
     look: -0.6,
     gazeY: -0.6,
     squash,
-    faceScale: rP > 0.1 ? 1.5 : undefined,
+    // R5: the face carries the close-up — 1.5 -> 1.8 during the reaction
+    // window (the audit register), so the gasp reads at feed scale.
+    faceScale: rP > 0.1 ? 1.8 : undefined,
     jaw2x: rP > 0.3 ? 1.25 : undefined,   // the gasp register (capped by the rig)
     hostBody: true,
     parallax: true,

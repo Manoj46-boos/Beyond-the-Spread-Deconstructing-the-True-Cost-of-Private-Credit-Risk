@@ -90,68 +90,79 @@ export function drawWorkedExample(
   const ex = EXAMPLES[Math.min(Math.max(0, qIdx), EXAMPLES.length - 1)];
   const p = clamp01((t - 450) / 600);
   if (p <= 0) return;
+  // S10 (Premium Visual Audit — THE PANEL SCALES WITH ITS FLOORS): the
+  // panel shipped 20-22px labels and a pinned 380x194 body — the beat's
+  // own evidence printed under the film's 28px reading floor. The type
+  // now rides the floors (28px labels, 36px figures, 28px title) and the
+  // plate GROWS UPWARD from the caller's bottom edge to fit the measured
+  // content, so the checklist card below is never plated.
+  const TITLE_FS = 28, LABEL_FS = 28, VALUE_FS = 36, ROW_LEAD = 44;
+  const compact = h < 240;
+  const titleFs = compact ? 26 : TITLE_FS;
+  const labelFs = compact ? 26 : LABEL_FS;
+  const valueFs = compact ? 32 : VALUE_FS;
+  const rowLead = compact ? 40 : ROW_LEAD;
+  ctx.save();
+  ctx.font = `700 ${titleFs}px Inter, sans-serif`;
+  const titleLinesPre = (compact && ex.short ? ex.short : ex.title).split('\n');
+  const estRows = ex.rows.length;
+  const neededH = 20 + titleLinesPre.length * (titleFs + 4) + 12 + estRows * rowLead + (compact ? 14 : 40);
+  const hEff = Math.max(h, neededH);
+  const yEff = y + h - hEff; // grow UPWARD — the caller's bottom edge holds
+  const yy = yEff, hh = hEff;
   ctx.save();
   ctx.globalAlpha = p;
   ctx.translate((1 - easeOutCubic(p)) * 40, 0);
 
   // the plate — the film's glass card, one scale down
   ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
-  roundRect(ctx, x - 5, y + 9, w, h, 16);
+  roundRect(ctx, x - 5, yy + 9, w, hh, 16);
   ctx.fill();
   ctx.fillStyle = rgba(PALETTE.card, 0.97);
-  roundRect(ctx, x, y, w, h, 16);
+  roundRect(ctx, x, yy, w, hh, 16);
   ctx.fill();
   ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
   ctx.lineWidth = 2.5;
-  roundRect(ctx, x, y, w, h, 16);
+  roundRect(ctx, x, yy, w, hh, 16);
   ctx.stroke();
 
   // the header — the example's own name
   ctx.fillStyle = PALETTE.gold;
-  roundRect(ctx, x + 22, y + 20, 46, 6, 3);
+  roundRect(ctx, x + 22, yy + 20, 46, 6, 3);
   ctx.fill();
-  setFont(ctx, 22, 700, FONT_UI);
+  setFont(ctx, titleFs, 700, FONT_UI);
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.goldDisplay;
-  const titleLines = fitLines(ctx, (h < 240 && ex.short) ? ex.short : ex.title, w - 44, h < 240 ? 1 : 2, 22, 700, FONT_UI, 27);
-  titleLines.forEach((ln, i) => ctx.fillText(ln, x + 22, y + 58 + i * 27));
+  const titleLines = fitLines(ctx, (compact && ex.short) ? ex.short : ex.title, w - 44, compact ? 1 : 2, titleFs, 700, FONT_UI, 24);
+  titleLines.forEach((ln, i) => ctx.fillText(ln, x + 22, yy + 64 + i * (titleFs + 4)));
 
-  // the rows — label left, value right, tone-true. COMPACT mode (h < 240,
-  // the top-band staging): tighter leading and no verdict micro-line.
-  const compact = h < 240;
-  const rowLead = compact ? 26 : 34;
-  let ry = y + (compact ? 64 : 78) + titleLines.length * (compact ? 24 : 27);
+  // the rows — label left, value right, tone-true, at the film's reading
+  // floors (labels 26-28px, figures 32-36px). Labels wrap to ONE line with
+  // a 24px shrink floor; the plate has already grown to fit them.
+  let ry = yy + (compact ? 60 : 74) + titleLines.length * (titleFs + 4);
   ex.rows.forEach(([label, value, tone], i) => {
     const rp = springTo(0, 1, Math.min(Math.max(t - 700 - i * 220, 0), 420), SPRING_SOFT.settle, SPRING_SOFT.relax);
     ctx.save();
     ctx.globalAlpha = p * clamp01(rp);
     ctx.translate((1 - rp) * 18, 0);
-    setFont(ctx, 20, 600, FONT_UI);
+    setFont(ctx, labelFs, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    // F04 (panel hold): compact rows wrap to ONE shrunk line (floor 15) so
-    // three rows always fit the 194px plate — the 2-line wrap pushed the
-    // last row past the plate's bottom border.
-    // the row measures at the 22px type floor (setFont clamps), so the
-    // column gives it 280px — 'uncured payment default' fits one line.
-    const lns = fitLines(ctx, label, w - 100, 1, 20, 600, FONT_UI, 15);
-    lns.forEach((ln, li) => ctx.fillText(ln, x + 24, ry + 4 + li * 24));
-    setFont(ctx, 30, 700, FONT_DISPLAY);
+    const lns = fitLines(ctx, label, w - 130, 1, labelFs, 600, FONT_UI, 24);
+    lns.forEach((ln, li) => ctx.fillText(ln, x + 24, ry + 6 + li * 28));
+    setFont(ctx, valueFs, 700, FONT_DISPLAY);
     ctx.textAlign = 'right';
     ctx.fillStyle =
       tone === 'gold' ? PALETTE.goldDisplay : tone === 'up' ? PALETTE.upVivid : PALETTE.downVivid;
-    ctx.fillText(value, x + w - 24, ry + 6 + (lns.length - 1) * 24);
+    ctx.fillText(value, x + w - 24, ry + 8 + (lns.length - 1) * 28);
     ctx.textAlign = 'left';
     ctx.strokeStyle = rgba(PALETTE.grid, 0.7);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(x + 22, ry + 22 + (lns.length - 1) * 24);
-    ctx.lineTo(x + w - 22, ry + 22 + (lns.length - 1) * 24);
+    ctx.moveTo(x + 22, ry + 26 + (lns.length - 1) * 28);
+    ctx.lineTo(x + w - 22, ry + 26 + (lns.length - 1) * 28);
     ctx.stroke();
     ctx.restore();
-    // F04 (panel hold): the advance counts (lines-1) extra rows — with
-    // 1-line compact rows the pitch is exactly rowLead, so three rows fit
-    // the plate with ~45px of spare instead of landing on its border.
-    ry += rowLead + (lns.length - 1) * 24;
+    ry += rowLead + (lns.length - 1) * 28;
   });
 
   // the answer micro-line — the question's verdict, the panel's point
@@ -162,15 +173,15 @@ export function drawWorkedExample(
     ctx.globalAlpha = p * k;
     const scale = 0.8 + 0.2 * easeOutBack(k);
     ctx.save();
-    ctx.translate(x + w - 24, ry + 6);
+    ctx.translate(x + w - 24, ry + 8);
     ctx.scale(scale, scale);
-    setFont(ctx, 19, 700, FONT_UI);
+    setFont(ctx, 24, 700, FONT_UI);
     ctx.textAlign = 'right';
     ctx.fillStyle = PALETTE.goldInk;
-    const vLines = fitLines(ctx, 'the number behind the question', w - 40, 1, 19, 700, FONT_UI, 22);
+    const vLines = fitLines(ctx, 'the number behind the question', w - 40, 1, 24, 700, FONT_UI, 22);
     ctx.fillText(vLines[0] ?? '', 0, 0);
     ctx.restore();
   }
   ctx.restore();
-  registerRect('worked-example', x, y, w, h, 'content');
+  registerRect('worked-example', x, yEff, w, hEff, 'content');
 }

@@ -23,6 +23,8 @@ import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, declareHostContact } from './collision';
 import { frameContext } from './composition';
+// PREMIUM FIX PACK F1/F3: camera-safe quote span + camera-safe row origin.
+import { fitSpanToCamera } from './upgrade-premium-fixes';
 // Visual Quality Review (U4): the checklist question beats' worked example.
 import { drawWorkedExample } from './upgrade-checklist-example';
 
@@ -492,7 +494,12 @@ export function hostScene(g: SceneCtx): void {
   // the host's line — the serif pull-quote column
   if (quote) {
     const center = stance === 'center';
-    const qx = center ? 110 : 860, qy = center ? 300 : 330, qw = center ? 640 : 940;
+    const qx = center ? 110 : 860, qy = center ? 300 : 330;
+    // F1 (PREMIUM FIX PACK): the quote is READING text — its column width
+    // camera-compensates like sceneTitle/keepOnScreenX, so the last words
+    // can never crop off the frame edge under a push.
+    const qwRaw = center ? 640 : 940;
+    const qw = fitSpanToCamera(qx, qwRaw, 70);
     ctx.save();
     ctx.globalAlpha = clamp01((t - 500) / 500);
     setFont(ctx, 54, 700, FONT_DISPLAY);
@@ -757,9 +764,13 @@ export function letterRevealScene(g: SceneCtx): void {
     }
   }
   // the numbers — the big counter (gate: the LEFT column beside the letter;
-  // distribution: the original right column)
+  // distribution: the right column). S11 (Premium Visual Audit): the
+  // distribution numeral sat at 0.72W — its right glyph edge crossed the
+  // rig-2.0 host's certified envelope (1485) and the % printed behind his
+  // head. The column moves to 0.66W, whose right edge (~1437) clears the
+  // envelope by ~48px.
   const big = String(s.big ?? '');
-  const bx = mode === 'gate' ? W * 0.185 : W * 0.72, by = H * 0.42;
+  const bx = mode === 'gate' ? W * 0.185 : W * 0.66, by = H * 0.42;
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
   const bp = clamp01((t - (mode === 'gate' ? 2450 : 420)) / 700);
@@ -775,15 +786,23 @@ export function letterRevealScene(g: SceneCtx): void {
   setFont(ctx, 30, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = String(s.sub ?? '');
-  // MARKET REVIEW A2: the sub column caps at 460px so its left edge clears
-  // the host's body band (he stands on the numeral's right flank now).
-  // F13 (audit R4): centered at bx the 460px column still reached x≈1612 —
-  // 31px INTO the host's body band at the distribution beat (0:22, "Class I
-  // shares" behind his legs). The column narrows to 420px and shifts 50px
-  // left: the wrap now clears the host's certified envelope by ~49px.
-  wrapText(ctx, sub, 420, 30, 600).forEach((ln, i) => {
-    ctx.fillText(ln, bx - 50, by + 66 + i * 40);
-  });
+  // MARKET REVIEW A2 + F13: the sub column must clear the host's body band.
+  // S11 (Premium Visual Audit): the shipped 420px column at bx-50 STILL
+  // reached x≈1592 — 107px into the rig-2.0 envelope (left edge 1485), so
+  // 'Class I shares' printed behind his legs. The column now anchors to
+  // the measured envelope: its right edge is capped at envL - 26 and the
+  // column recenters on whatever width the wrap needs (never wider than
+  // 420, never crossing the numeral's left flank).
+  {
+    const hostXd2 = keepOnScreenX(1705, 110);
+    const envL2 = hostXd2 - 110 * 2.0;
+    const colW = 420;
+    const rightCap = envL2 - 26;
+    const cxCol = Math.min(bx - 50, rightCap - colW / 2);
+    wrapText(ctx, sub, colW, 30, 600).forEach((ln, i) => {
+      ctx.fillText(ln, cxCol, by + 66 + i * 40);
+    });
+  }
   ctx.restore();
 
   // the stamp — the gate closing
@@ -931,11 +950,16 @@ export function chainFlowScene(g: SceneCtx): void {
   const hostRigC = (s.hostRig as number | undefined) ?? 1.5;
   const cardW = 250, cardH = 226;
   let x0 = W / 2 - ((n - 1) * stepX) / 2;
-  if (hostXc != null) {
+  if (hostXc != null && g.seamIdx % 2 === 0) {
     const limit = hostXc - 110 * hostRigC - (n - 1) * stepX - cardW / 2 - 24;
     if (x0 > limit) x0 = Math.max(236, limit);
   }
   const y0 = H * 0.415;
+  // R4a (Premium Visual Audit — BREAK THE STAGING MONOCULTURE): the cascade
+  // mirrored on odd scene runs — it descends toward the LEFT, so the film's
+  // three chainFlow runs stop rendering as one composition three times.
+  const flipCF = g.seamIdx % 2 === 1;
+  const nodeX = (i: number): number => (flipCF ? W - (x0 + i * stepX) : x0 + i * stepX);
 
   if (title) {
     // the title card register — big serif center
@@ -963,9 +987,9 @@ export function chainFlowScene(g: SceneCtx): void {
 
   // connectors — diagonal, with traveling coins
   for (let i = 0; i < n - 1; i++) {
-    const ax = x0 + i * stepX + cardW / 2 + 12;
+    const ax = nodeX(i) + cardW / 2 + 12;
     const ay = y0 + i * stepY + 22;
-    const bx = x0 + (i + 1) * stepX - cardW / 2 - 12;
+    const bx = nodeX(i + 1) - cardW / 2 - 12;
     const by = y0 + (i + 1) * stepY + 22;
     const ap = clamp01((t - 500 - i * 240) / 500);
     if (ap <= 0) continue;
@@ -1005,7 +1029,7 @@ export function chainFlowScene(g: SceneCtx): void {
     if (np <= 0) return;
     const e = springTo(0, 1, Math.min(Math.max(t - 140 - i * 220, 0), 520), 190, 20);
     const isHi = highlight === i;
-    const cx = x0 + i * stepX;
+    const cx = nodeX(i);
     const cy = y0 + i * stepY + (1 - e) * 22;
     // the glow on the highlighted layer
     if (isHi) glowBlob(ctx, cx, cy, 260, PALETTE.gold, 0.24);
@@ -1092,13 +1116,15 @@ export function statCardsScene(g: SceneCtx): void {
     }
   }
 
-  // S9 (audit R4 — THE VALUE PLANE ROTATION): the material alternates with
-  // the chapter rhythm so consecutive statCards rooms stop rendering as the
-  // same frame twice. DESIGN CHOICE: the rotation uses the two CERTIFIED
-  // planes only (glass card / tone-room slab) — the third plane ('desk')
-  // drops the plate entirely and rendered the numbers as bare rules on the
-  // room at feed scale, so it stays reserved for its own scenes.
-  const plane = g.chapterIdx % 2 === 0 ? 'card' : ('room' as import('./theme').ValuePlane);
+  // S9/R4c (Premium Visual Audit — THE VALUE PLANE ROTATION, REWRITTEN):
+  // the shipped rotation keyed to CHAPTER parity, so odd chapters drew the
+  // whole row as the brown 'room' slab next to the teal/glass cards of even
+  // chapters — two design systems inside one film (flaw S8). The rotation
+  // now keys to the BEAT and the 'room' slab retires: glass 'card' and the
+  // 'desk' plane (the value on the room over one gold rule) alternate beat
+  // by beat, so consecutive statCards rooms differ while the material
+  // system stays one family.
+  const plane = (g.beatIdx % 2 === 0 ? 'card' : 'desk') as import('./theme').ValuePlane;
   cards.forEach((c, i) => {
     // U3 (dead-open law): the row builds fast — 120ms lead, 160ms stagger —
     // so every statCards beat shows its full number row inside ~0.6s.
@@ -1182,8 +1208,40 @@ export function chipsRowScene(g: SceneCtx): void {
   const envL = envX - 110 * envRig;
   const envR = envX + 110 * envRig;
   const hitsHost = (x0: number, w0: number): boolean => x0 < envR && x0 + w0 > envL;
+  // S9 (Premium Visual Audit — THE RAIL/PLATE COLLISION): a rail that wraps
+  // to row 2 plated the focus plate's top-left corner (row-2 chips at
+  // 0.42H+128 vs the plate top 0.515H). The wrap count is now PRE-MEASURED
+  // before drawing: when a focus plate shares the beat and the rail wraps,
+  // the whole rail lifts to 0.355H so row 2 clears the plate by ~9px+.
+  let simX = 110, simRow = 0;
+  chips.forEach((c) => {
+    let w: number;
+    if (c.length > 22) {
+      const words = c.split(' ');
+      let split = Math.ceil(words.length / 2);
+      let best = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const d = Math.abs(k - words.length / 2);
+        if (d < best) { best = d; split = k; }
+      }
+      setFont(ctx, 30, 600, FONT_UI);
+      w = Math.max(ctx.measureText(words.slice(0, split).join(' ')).width,
+        ctx.measureText(words.slice(split).join(' ')).width) + 86;
+    } else {
+      setFont(ctx, 34, 600, FONT_UI);
+      w = chipWidth(ctx, c, { size: 34, padX: 30, iconDot: true });
+    }
+    if (simX + w > W - 130 || hitsHost(simX, w)) { simRow++; simX = 110; }
+    simX += w + 26;
+  });
   let x = 110;
-  const y = H * 0.42;
+  const y = simRow >= 1 && focus ? H * 0.355 : H * 0.42;
+  // S14 (Premium Visual Audit — THE SPARSE RAIL): a rail of one or two
+  // chips read as a near-empty band. Sparse rails set their pills at the
+  // 44px register and run the tape to the full safe width, so the frame
+  // carries a real mid-band mass.
+  const sparse = chips.length <= 2;
+  const chipSize = sparse ? 44 : 34;
   let row = 0;
   const rowY = (): number => y + 128 * row;
   chips.forEach((c, i) => {
@@ -1194,7 +1252,9 @@ export function chipsRowScene(g: SceneCtx): void {
     ctx.globalAlpha = cp;
     ctx.translate(0, (1 - e) * 18);
     if (c.length > 22) {
-      // the two-line pill: wrap at the space nearest the label's midpoint
+      // the two-line pill: wrap at the space nearest the label's midpoint.
+      // S14: sparse rails set the two-line register at the 36px label floor
+      // (100px pill) so a two-chip band still carries real mid-band mass.
       const words = c.split(' ');
       let split = Math.ceil(words.length / 2);
       let best = Infinity;
@@ -1204,36 +1264,38 @@ export function chipsRowScene(g: SceneCtx): void {
       }
       const l1 = words.slice(0, split).join(' ');
       const l2 = words.slice(split).join(' ');
-      setFont(ctx, 30, 600, FONT_UI);
-      const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + 86;
+      const fs2 = sparse ? 36 : 30;
+      const ph2 = sparse ? 100 : 88;
+      setFont(ctx, fs2, 600, FONT_UI);
+      const w = Math.max(ctx.measureText(l1).width, ctx.measureText(l2).width) + (sparse ? 96 : 86);
       if (x + w > W - 130 || hitsHost(x, w)) { row++; x = 110; }
       const py = rowY();
       ctx.fillStyle = rgba(PALETTE.card, 0.92);
-      roundRect(ctx, x, py - 36, w, 88, 18);
+      roundRect(ctx, x, py - 36, w, ph2, 18);
       ctx.fill();
       ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.9);
       ctx.lineWidth = 2;
-      roundRect(ctx, x, py - 36, w, 88, 18);
+      roundRect(ctx, x, py - 36, w, ph2, 18);
       ctx.stroke();
       ctx.fillStyle = PALETTE.gold;
       ctx.beginPath();
       ctx.arc(x + 30, py + 4, 8, 0, Math.PI * 2);
       ctx.fill();
       ctx.textAlign = 'left';
-      setFont(ctx, 30, 600, FONT_UI);
+      setFont(ctx, fs2, 600, FONT_UI);
       ctx.fillStyle = roomInk().ink;
       ctx.fillText(l1, x + 52, py - 2);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(l2, x + 52, py + 34);
       x += w + 26;
     } else {
-      setFont(ctx, 34, 600, FONT_UI);
-      const w = chipWidth(ctx, c, { size: 34, padX: 30, iconDot: true });
+      setFont(ctx, chipSize, 600, FONT_UI);
+      const w = chipWidth(ctx, c, { size: chipSize, padX: 30, iconDot: true });
       // PART-3 R2 (F-05): the wrap RESETS x to the rail's left margin — the
       // first render kept the row-2 chip at the row-1 x (it still crossed
       // the frame edge, the exact defect the wrap exists to kill).
       if (x + w > W - 130 || hitsHost(x, w)) { row++; x = 110; }
-      chip(ctx, c, x, rowY(), { size: 34, padX: 30, padY: 16, iconDot: PALETTE.gold });
+      chip(ctx, c, x, rowY(), { size: chipSize, padX: 30, padY: 16, iconDot: PALETTE.gold });
       x += w + 26;
     }
     ctx.restore();
@@ -1251,7 +1313,7 @@ export function chipsRowScene(g: SceneCtx): void {
     if (rp > 0) {
       ctx.save();
       ctx.globalAlpha = rp * 0.8;
-      const railX1 = Math.min(x + 8, W - 110);
+      const railX1 = sparse ? W - 110 : Math.min(x + 8, W - 110);
       ctx.strokeStyle = rgba(PALETTE.gold, 0.4);
       ctx.lineWidth = 3;
       ctx.beginPath();
@@ -1270,11 +1332,12 @@ export function chipsRowScene(g: SceneCtx): void {
         ctx.lineTo(tx, railY + 14);
         ctx.stroke();
       }
-      // the end tab — the rail's own label
-      setFont(ctx, 20, 700, FONT_UI);
+      // the end tab — the rail's own label (sparse rails set it at the 28px
+      // label floor so the beat's own words carry the band)
+      setFont(ctx, sparse ? 28 : 20, 700, FONT_UI);
       ctx.textAlign = 'left';
-      ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText(String((s as { railLabel?: string }).railLabel ?? 'THE UNIVERSE'), 110, railY + 44);
+      ctx.fillStyle = sparse ? PALETTE.inkSoft : PALETTE.inkFaint;
+      ctx.fillText(String((s as { railLabel?: string }).railLabel ?? 'THE UNIVERSE'), 110, railY + (sparse ? 52 : 44));
       ctx.restore();
     }
   }
@@ -1333,9 +1396,12 @@ export function loanTicketScene(g: SceneCtx): void {
   const rows = (s.rows as string[]) ?? [];
   const highlight = (s.highlight as number) ?? -1;
 
-  // the ticket card
+  // the ticket card. R4a (seam mirroring): odd scene runs seat the ticket
+  // LEFT of center — the film's five loanTicket runs stop rendering as one
+  // composition five times while the declared right host slot keeps its
+  // certified clearance either way.
   const tw = 1080, th = 545;
-  const tx = W / 2 - tw / 2, ty = H * 0.46 - th / 2 + 16;
+  const tx = W / 2 - tw / 2 + (g.seamIdx % 2 === 1 ? -120 : 0), ty = H * 0.46 - th / 2 + 16;
   const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
   ctx.save();
   ctx.translate(tx + tw / 2, ty + th / 2);
@@ -1442,7 +1508,14 @@ export function upstreamFlowScene(g: SceneCtx): void {
   const n = stages.length;
   // U6: the row narrows so the fourth card clears the frame edge under
   // the chapter camera (the old 420 gap pushed THE INVESTOR off-frame)
-  const gap = 360;
+  // F3 (PREMIUM FIX PACK): the row's total span camera-compensates so the
+  // FIRST card can never clip off the left edge under the hero truck +
+  // drift (the "E BUSINESS" frame at 4:56): the design span shrinks by the
+  // camera overshoot on both edges, then re-centers.
+  const bw2 = 290;
+  const rawSpan = (n - 1) * 360 + bw2;
+  const spanEff = fitSpanToCamera((1920 - rawSpan) / 2, rawSpan, 60);
+  const gap = spanEff <= rawSpan ? Math.max(240, (spanEff - bw2) / (n - 1)) : 360;
   const x0 = W / 2 - ((n - 1) * gap) / 2;
   const y = H * 0.52;
   const bw = 290, bh = 170;
@@ -1684,7 +1757,14 @@ export function defaultGridScene(g: SceneCtx): void {
   // under the caption pill. The grid compresses to 380px at 0.40H and the
   // note + gauge ride directly under it, clear of the 742 pill top.
   const gw = 520, gh = 380;
-  const gx = W * 0.27 - gw / 2, gy = H * 0.40 - gh / 2;
+  // F6 (PREMIUM FIX PACK): when the beat stages a LEFT slot host, the grid
+  // shifts right of the host's certified body envelope — the presenter
+  // stops standing ON the leftmost cells (c4-grid 6:44-7:52).
+  const slotL = (s.hostSlot as string | undefined) === 'left';
+  const hostXL = (s.hostX as number | undefined) ?? (slotL ? 230 : 0);
+  const hostRigL = (s.hostRig as number | undefined) ?? 1.5;
+  const gridClear = slotL ? Math.max(0, hostXL + 110 * hostRigL + 26 - (W * 0.27 - gw / 2)) : 0;
+  const gx = W * 0.27 - gw / 2 + gridClear, gy = H * 0.40 - gh / 2;
   const cell = Math.min(gw / 10, gh / 10) - 8;
   for (let i = 0; i < 100; i++) {
     const cx = gx + (i % 10) * (gw / 10) + cell / 2 + 4;
@@ -2248,7 +2328,11 @@ export function covLiteShiftScene(g: SceneCtx): void {
     setFont(ctx, 26, 400, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(caption, W / 2, captionSafeY(H * 0.80, 26));
+    // R4b parity: on the mirrored run the presenter stands at the left
+    // flank — the source caption mirrors to the right half so his feet
+    // never plate the footer line.
+    const rotated = (g.chapterIdx + g.seamIdx) % 2 === 1;
+    ctx.fillText(caption, rotated ? W * 0.70 : W / 2, captionSafeY(H * 0.80, 26));
     ctx.restore();
   }
 }
@@ -2480,20 +2564,28 @@ export function fraudDocsScene(g: SceneCtx): void {
 
   headline(g, entity, 110, 190);
 
+  // R4a (Premium Visual Audit — BREAK THE STAGING MONOCULTURE): odd scene
+  // runs mirror the whole exhibit composition — the amount numeral moves to
+  // the LEFT column, the paper chain builds right-to-left, and the prof
+  // presents from the right flank. The film's fraudDocs runs stop rendering
+  // as one composition twice in a row.
+  const flipFD = g.seamIdx % 2 === 1;
+  const amtX = flipFD ? W * 0.24 : W * 0.76;
+
   // the amount — the hero numeral
   const ap = clamp01((t - 260) / 650);
   if (ap > 0) {
     ctx.save();
     ctx.globalAlpha = ap;
-    glowBlob(ctx, W * 0.76, H * 0.40, 300, PALETTE.down, 0.18);
+    glowBlob(ctx, amtX, H * 0.40, 300, PALETTE.down, 0.18);
     setFont(ctx, 130, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.downVivid;
-    ctx.fillText(amount, W * 0.76, H * 0.44);
+    ctx.fillText(amount, amtX, H * 0.44);
     setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     wrapText(ctx, amountLabel, 520, 26, 400).forEach((ln, i) => {
-      ctx.fillText(ln, W * 0.76, H * 0.50 + i * 36);
+      ctx.fillText(ln, amtX, H * 0.50 + i * 36);
     });
     ctx.restore();
   }
@@ -2510,6 +2602,8 @@ export function fraudDocsScene(g: SceneCtx): void {
   const n = chain.length;
   const gap = 360;
   const x0 = Math.max(W * 0.28 - ((n - 1) * gap) / 2, 380);
+  // the mirrored run anchors the chain from the RIGHT edge, building left
+  const docX = (i: number): number => (flipFD ? W - x0 - i * gap : x0 + i * gap);
   // MARKET VISUAL REVIEW D1 (THE TILE LABELS THE PILL CUT): the chain sat
   // at 0.66H with its labels at y+104 = 817 — under the caption pill. The
   // chain lifts to 0.60H and the labels move INSIDE the paper (D5).
@@ -2517,7 +2611,7 @@ export function fraudDocsScene(g: SceneCtx): void {
   chain.forEach((label, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
-    const cx = x0 + i * gap;
+    const cx = docX(i);
     ctx.save();
     ctx.translate(cx, y);
     ctx.scale(0.9 + 0.1 * e, 0.9 + 0.1 * e);
@@ -2572,8 +2666,13 @@ export function fraudDocsScene(g: SceneCtx): void {
         ctx.setLineDash([6, 12]);
         ctx.lineDashOffset = -t / 18;
         ctx.beginPath();
-        ctx.moveTo(cx + 128, y);
-        ctx.lineTo(cx + gap - 128, y);
+        if (flipFD) {
+          ctx.moveTo(cx - 128, y);
+          ctx.lineTo(cx - gap + 128, y);
+        } else {
+          ctx.moveTo(cx + 128, y);
+          ctx.lineTo(cx + gap - 128, y);
+        }
         ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
@@ -2594,10 +2693,10 @@ export function fraudDocsScene(g: SceneCtx): void {
     const profP = clamp01((t - 800) / 500);
     if (profP > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 800), { gesture: 'present', speaking: false, seed: 41 });
-      drawStickmanV2(ctx, W * 0.115, H * 0.66, 1.42, t, {
+      drawStickmanV2(ctx, flipFD ? W * 0.885 : W * 0.115, H * 0.66, 1.42, t, {
         pose,
         alpha: profP,
-        look: 0.6,
+        look: flipFD ? -0.6 : 0.6,
         gazeY: 0.25,
         variant: 'prof',
         hostBody: true,
@@ -2609,7 +2708,7 @@ export function fraudDocsScene(g: SceneCtx): void {
         // paper's face. The point now aims at the LEFT EDGE center — the arm
         // approaches alongside the exhibit and the fingertip presents it
         // (out-of-reach targets stop short by the U7 law; they never plate).
-        pointAt: { x: x0 - 24, y: y + 92, w: 280, h: 180, hand: 'point', strength: 0.8 },
+        pointAt: { x: flipFD ? W - x0 - 256 : x0 - 24, y: y + 92, w: 280, h: 180, hand: 'point', strength: 0.8 },
       }, 71);
     }
   }
@@ -2623,7 +2722,10 @@ export function fraudDocsScene(g: SceneCtx): void {
   if (sp > 0) {
     ctx.save();
     ctx.globalAlpha = sp * 0.92;
-    ctx.translate(W * 0.76, H * 0.60);
+    // R4a: the stamp anchors to the mirrored composition (the amount's
+    // column) — on mirrored runs it stamps BELOW the left-column amount,
+    // never over the right-anchored paper chain.
+    ctx.translate(amtX, H * 0.615);
     ctx.rotate(-0.09);
     const k = 1 + (1 - easeOutBack(sp)) * 0.5;
     ctx.scale(k, k);
