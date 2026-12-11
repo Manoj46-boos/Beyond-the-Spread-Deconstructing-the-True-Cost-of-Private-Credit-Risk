@@ -642,6 +642,14 @@ export class Stickman {
       pose = POSES.pointL;
     } else if (opts.speaking && gesture === 'think') {
       pose = POSES.think;
+    } else if (!opts.speaking && gesture && POSES[gesture]
+      && gesture !== 'idle' && gesture !== 'present' && gesture !== 'close' && gesture !== 'talkA') {
+      // A2/U2 (market visual audit — THE DEAD ACTING): the !speaking branch
+      // below swallowed every explicit gesture, so the cold open's authored
+      // `shock` → `think` performance rendered as the neutral idle pool.
+      // Authored acting keys now win whenever the caller passes one; the
+      // generic resting gestures still fall through to the idle pool.
+      pose = POSES[gesture];
     } else if (!opts.speaking) {
       // P1 U6 (KILL THE MANNEQUIN DEFAULT): between sentences the figure
       // settles into the ASYMMETRIC idle stance — weight leg, bent near

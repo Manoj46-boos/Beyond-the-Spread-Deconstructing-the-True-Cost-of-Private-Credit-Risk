@@ -125,22 +125,31 @@ export function drawDotPayoffFixed(
     const ssp = clamp01((t - 1000) / 600);
     if (ssp > 0) {
       const hostScreen = toScreenX(hostBodyLeft, camOf(ctx));
-      const right = Math.max(1340, Math.min(1850, hostScreen - 40));
+      // A10: the hard 1340 floor parked the column UNDER the host's
+      // reaching arm during the reaction push (the "4-row crumb behind the
+      // fist"). The column right-aligns 210px clear of the host's screen
+      // envelope, capped at 1290 — left of the arm sweep zone, on the band
+      // below the rule.
+      const right = Math.max(620, Math.min(1290, hostScreen - 210));
       // the column floor is 200px — under the statement camera's full push
       // the host's screen envelope squeezes the gap, so the type drops to
       // the 22px floor across 4 rows rather than ellipsizing mid-word.
       // S12 (Premium Visual Audit): the 26px register shipped UNDER the
       // film's own 28px label floor — the descriptor rose to 30px and the
       // column widens to keep the wrap at 3 rows.
-      const colW = Math.max(240, Math.min(360, right - 1170));
+      const colW = Math.max(260, Math.min(420, right - 1010));
       ctx.save();
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.globalAlpha = 0.9 * ssp;
       ctx.font = '600 30px Inter, sans-serif';
       ctx.textAlign = 'right';
       ctx.fillStyle = PALETTE.inkSoft;
-      const sLines = fitLines(ctx, sub, colW, 4, 30, 600, FONT_UI, 24);
-      const sy0 = H * 0.585 + 40;
+      // A10 (panel round 2): the sub sat at 0.585H+40 — the dot field's own
+      // label row prints in the same band and the earlier move put TEXT ON
+      // TEXT. The sub rises to just below statement line 2 (0.535H), above
+      // the whole payoff band; 2 rows max.
+      const sLines = fitLines(ctx, sub, colW, 2, 30, 600, FONT_UI, 24);
+      const sy0 = H * 0.535 + 10;
       sLines.forEach((ln, li) => ctx.fillText(ln, right, sy0 + li * 30));
       const sw = Math.max(...sLines.map((ln) => ctx.measureText(ln).width));
       ctx.fillStyle = rgba(PALETTE.gold, 0.75);
@@ -175,7 +184,9 @@ export function drawStatementSubFixed(
   ctx.setTransform(1, 0, 0, 1, 0, 0); // screen space
   ctx.globalAlpha = sp;
   const hostScreen = toScreenX(hostBodyLeft, cam);
-  const right = Math.max(620, Math.min(1850, hostScreen - 40));
+  // A10: same clearance as the payoff path — 210px off the host envelope,
+  // capped at 1290 so the sub never sits under the grip arm.
+  const right = Math.max(620, Math.min(1290, hostScreen - 210));
   // S13 (audit R4 — ONE CERTIFIED SUB SLOT): payoff and non-payoff beats
   // share one placement — right-aligned in the gap between the statement
   // block (line 2 ≈ 0.50H) and the caption band, clear of the dot field

@@ -2128,7 +2128,11 @@ export function drawStickmanV2(
   // mass holds ~constant as a share of head mass at EVERY camera
   // distance — the Becker-grade standard the report prescribes — with no
   // visible register step at any staging. Pure function of scale.
-  const regT = easeInOutSine(clamp01((scale - 1.2) / 1.0));
+  // A3/U3 (market visual audit): the taper never fully thins — at hero
+  // rigs the old blend reached pure INK and the limbs rendered as wires.
+  // The blend now floors at 35% Working mass so limb mass scales WITH
+  // the figure instead of against it.
+  const regT = 0.35 + 0.65 * easeInOutSine(clamp01((scale - 1.2) / 1.0));
   const blendTaper = (w: [number, number, number], h: [number, number, number]): [number, number, number] =>
     [w[0] + (h[0] - w[0]) * regT, w[1] + (h[1] - w[1]) * regT, w[2] + (h[2] - w[2]) * regT];
   const IKr = {
@@ -3284,8 +3288,12 @@ export function drawStickmanV2(
   // U6 (market review §3.1 — ONE STEP STOUTER): 0.71 → 0.78 — the face is
   // one step bigger inside the same egg silhouette; the screen-space
   // feature floors keep the feed safe and the head stays in the playbook's
-  // 4.5-5.2-head caricature band (the drawn stack is ~4.7 heads now).
-  const HEAD_SHRINK = 0.78;
+  // 4.5-5.2-head caricature band.
+  // A3/U3 (market visual audit — THE ~7-HEAD WIRE FIGURE): 0.78 → 0.92.
+  // The audit measured the drawn stack at ~7 heads with a 0.78 head — the
+  // render read as a matchstick, not the claimed 4.7-head caricature. 0.92
+  // puts the drawn stack in the 5.5-head premium band at every rig.
+  const HEAD_SHRINK = 0.92;
   ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
   // Panel round 2: the head outline yaws ±14° about the neck; the FACE
   // rotates an additional fraction of the same term about the head's own
@@ -3440,50 +3448,47 @@ export function drawStickmanV2(
     // floored in SCREEN units (≥8px band, ≥7px brim) so the hat reads at
     // the side rigs too (hatS = the accumulated head transform scale).
     const hatS = Math.max(0.3, scale * (r.faceScale ?? 1.1) * HEAD_SHRINK);
-    // the crown — hard felt riding the skull's upper arc
+    // A4/U4 (market visual audit — THE SWIM-CAP READ): the crown was
+    // CLIPPED to the skull ellipse, so the dome hugged the head and the
+    // whole hat rendered as a swim-cap/headband. The dome now draws
+    // UNCLIPPED — a real bowler crown rising ABOVE the skull with its own
+    // mass — and the brim stiffens (ry floor 6.5 + a heavier outline) so
+    // hat + band + brim pass the three-second silhouette test.
     ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
-    ctx.clip();
+    // the crown — hard felt ABOVE the skull's arc (no clip)
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -36, 27, 21, 0, 0, Math.PI * 2);
     ctx.fill();
     // the crown's sheen — the key light's arc on the upper right
     ctx.strokeStyle = rgba('#FFFFFF', 0.20);
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, Math.PI * 1.08, Math.PI * 1.52);
+    ctx.ellipse(0, -36, 27, 21, 0, Math.PI * 1.08, Math.PI * 1.52);
     ctx.stroke();
-    // U-11 (audit): below rig ~1.4 the crown's dark felt merged into the
-    // head mass and the bowler read as "swept hair". The dome now carries
-    // its own rim — an ivory edge floored to ≥1.2 screen px — so hat and
-    // skull separate at every side rig (the three-second silhouette test).
+    // the crown's ivory rim — hat and skull separate at every side rig
     ctx.strokeStyle = rgba('#F5F2E9', 0.4);
     ctx.lineWidth = Math.max(1.2, 2.2 / hatS);
     ctx.beginPath();
-    ctx.ellipse(0, -33, 26, 19, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -36, 27, 21, 0, 0, Math.PI * 2);
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
     const bandH = Math.max(6, 8 / hatS);
     ctx.fillStyle = FIG.tie;
-    ctx.fillRect(-23, -30, 46, bandH);
+    ctx.fillRect(-24, -26, 48, bandH);
     ctx.fillStyle = rgba('#FFFFFF', 0.18);
-    ctx.fillRect(-23, -30, 46, Math.max(2, bandH * 0.3));
+    ctx.fillRect(-24, -26, 48, Math.max(2, bandH * 0.3));
     ctx.restore();
     // the brim — the stiff curled rim, just past the skull's width
-    // U-08 (F-08): the brim lifts to −22 and thins (ry 5) — with the crest
-    // retired, crown + band + brim reads as a bowler with a visible ivory
-    // forehead sliver between brim and brows.
-    const brimRy = Math.max(5, 7 / hatS);
+    const brimRy = Math.max(6.5, 9 / hatS);
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, brimRy, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -19, 35, brimRy, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = rgba('#FFFFFF', 0.16);
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba('#FFFFFF', 0.18);
+    ctx.lineWidth = Math.max(2, 2.6 / hatS);
     ctx.beginPath();
-    ctx.ellipse(0, -22, 33, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.ellipse(0, -19, 35, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

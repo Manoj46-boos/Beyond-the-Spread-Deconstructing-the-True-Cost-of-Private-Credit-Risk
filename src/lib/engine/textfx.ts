@@ -608,51 +608,49 @@ export function drawChapterCard(
   const size = fitShrink(ctx, title, W - 400, 62, FONT_DISPLAY);
   void size;
   ctx.fillText(title, W / 2, H * 0.56);
-  // progress dots — v4 (audit P1-5): the active chapter dot is enlarged
-  // and ringed so the row reads as navigation, not decoration
-  // v10 (panel TYPE-5): dots became a RAIL — bigger dots (9px), a hairline
-  // connector between them, and the traveled span in gold. "Tiny low-
-  // contrast dots, nearly invisible on a phone" was the panel's read;
-  // a connected rail reads as progress even when the dots themselves blur.
-  const total = Math.max(2, totalChapters);
-  const dotR = 9;
-  const gap = 32;
-  const startX = W / 2 - ((total - 1) * gap) / 2;
-  // PHASE-0 round 2: the rail drops from 0.5H+96 (0.59H) to 0.63H — it
-  // now sits between the title (0.56H) and the signpost host (0.78H),
-  // keeping every band on the card occupied.
-  const dotY = H * 0.63;
-  // connector rail — the traveled span in gold, the rest in grid
-  if (total > 1) {
-    ctx.strokeStyle = rgba('#FFFFFF', 0.22);
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.moveTo(startX, dotY);
-    ctx.lineTo(startX + (total - 1) * gap, dotY);
-    ctx.stroke();
-    const activeX = startX + (index - 1) * gap;
-    ctx.strokeStyle = PALETTE.gold;
-    ctx.lineWidth = 3.5;
-    ctx.beginPath();
-    ctx.moveTo(startX, dotY);
-    ctx.lineTo(activeX, dotY);
-    ctx.stroke();
-  }
-  for (let i = 0; i < total; i++) {
-    const filled = i / (total - 1) <= progress;
-    const active = i === index - 1;
-    const x = startX + i * gap;
-    if (active) {
-      ctx.beginPath();
-      ctx.arc(x, dotY, dotR + 6, 0, Math.PI * 2);
-      ctx.strokeStyle = rgba(PALETTE.gold, 0.65);
-      ctx.lineWidth = 2.5;
-      ctx.stroke();
+  // A13 (market visual audit — THE FIVE-LAYER CARD): the dots rail is
+  // REMOVED — it repeated the chapter map's information a third time
+  // (numerals at 0.76H, the global progress bar, and this rail), and the
+  // card carried five stacked systems. The freed 0.63H band takes the
+  // open loop (below) — one line of forward pull, the retention device
+  // premium chapter transitions use. The film's position still reads from
+  // the chapter map + the progress bar.
+  void progress;
+  // U12 (market visual audit — OPEN LOOPS AT CHAPTER BOUNDARIES): the
+  // card carries a one-line promise of the NEXT chapter's question — the
+  // researched channels' highest-leverage boundary device ("in 40 seconds:
+  // the number that decides recovery"). One line, 30px, inkSoft, gold tick.
+  {
+    const CHAPTER_LOOPS = [
+      'next: why sophisticated investors accept the gate',
+      'next: follow one interest payment up the chain',
+      'next: default is not the same as loss',
+      'next: senior secured is protection, not immunity',
+      'next: the covenant is the early-warning system',
+      'next: when the statements are the risk',
+      'next: the maturity wall is a sequence',
+      'next: a stable mark is not a liquid asset',
+      'next: what the return evidence really supports',
+      'next: the five questions behind the yield',
+      'next: the five questions, answered',
+    ];
+    const loop = CHAPTER_LOOPS[Math.min(index, CHAPTER_LOOPS.length - 1)] ?? '';
+    if (loop) {
+      const lp = clamp01((t - 340) / 500) * a;
+      if (lp > 0) {
+        ctx.save();
+        ctx.globalAlpha = lp;
+        ctx.textAlign = 'center';
+        setFont(ctx, 30, 600);
+        ctx.fillStyle = PALETTE.inkSoft;
+        ctx.fillText(loop, W / 2, H * 0.63);
+        const lw2 = ctx.measureText(loop).width;
+        ctx.fillStyle = rgba(PALETTE.gold, 0.8);
+        roundRect(ctx, W / 2 - lw2 / 2, H * 0.63 + 18, 64, 5, 2.5);
+        ctx.fill();
+        ctx.restore();
+      }
     }
-    ctx.beginPath();
-    ctx.arc(x, dotY, active ? dotR + 3 : filled ? dotR : dotR * 0.62, 0, Math.PI * 2);
-    ctx.fillStyle = filled ? (active ? PALETTE.goldDeep : PALETTE.gold) : rgba(PALETTE.grid, 0.6);
-    ctx.fill();
   }
   // P3 (Verdict report — KILL THE WASHES): the card's right half — the 60%
   // the title band never owned — gains the brand K as a MID-GROUND layer:
@@ -731,8 +729,11 @@ export function drawChapterCard(
     // the host — walks in, settles into the point at the sign/title
     // P3 (Verdict report): a real walking entrance at 0.55 rig.
     const arrivePose = Stickman.poseAt(t, { gesture: 'pointR', speaking: false, seed: 3 });
-    const w = walkIn(t, -90, 150, 1250, arrivePose, 0.55, 3);
-    drawStickmanV2(ctx, w.x, sy + 58, 0.55, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
+    // A13: 0.55 → 0.85 — at 0.55 the guide rendered ~180px tall and read
+    // as a smudge at feed scale; 0.85 clears the feed's figure floor while
+    // keeping the left lane.
+    const w = walkIn(t, -90, 170, 1250, arrivePose, 0.85, 3);
+    drawStickmanV2(ctx, w.x, sy + 58, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }
   ctx.restore();

@@ -461,7 +461,11 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
         pauseAfter: 650,
         scene: P('defaultMix', 'c4-mix', {
-          hostSlot: 'right', hostX: 780, hostRig: 1.5, hostTarget: [640, 545],
+          // A6: the host at 780 stood ON the hero numeral's right glyph
+          // (the numeral spans ~172-710 at W*0.215). 920 keeps the body
+          // clear (envelope 755-1085) and the fingertip still lands on the
+          // numeral's edge zone.
+          hostSlot: 'right', hostX: 920, hostRig: 1.5, hostTarget: [665, 520],
           total: '6.2%',
           totalLabel: 'Fitch · US private credit · TTM Oct 2026',
           bars: [
@@ -1072,7 +1076,11 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('checklist', 'c11-check', {
           mode: 'intro',
           title: 'THE FIVE-QUESTION CHECKLIST',
-          hostSlot: 'right', hostX: 1550, hostRig: 1.4, hostHand: 'fist', hostTarget: [1416, 500],
+          // A6: the card spans 340-1580 at sideShift 0 — the host at 1550
+          // stood INSIDE it, plating the ghost rows' right column. 1734
+          // clears the card (envelope 1580-1888) and the fist still reaches
+          // the card's right edge.
+          hostSlot: 'right', hostX: 1734, hostRig: 1.4, hostHand: 'fist', hostTarget: [1560, 500],
           items: [] as string[],
         }),
       },
@@ -1094,7 +1102,10 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'two',
           title: '',
           side: 'right',
-          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
+          // A6: with the card pushed right (510-1750), the host flips to
+          // the card's LEFT edge — the old right-side seat at 1700 stood
+          // inside the card and crossed the checkbox rail.
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'fist', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -1116,7 +1127,10 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'four',
           title: '',
           side: 'right',
-          hostSlot: 'right', hostX: 1700, hostRig: 1.3, hostHand: 'fist', hostTarget: [1585, 500],
+          // A6: with the card pushed right (510-1750), the host flips to
+          // the card's LEFT edge — the old right-side seat at 1700 stood
+          // inside the card and crossed the checkbox rail.
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'fist', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },

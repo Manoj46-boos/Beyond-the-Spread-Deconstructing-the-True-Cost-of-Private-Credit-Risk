@@ -212,24 +212,23 @@ export const HERO = {
  *  (19/30 → 21/32) so the silhouette keeps its dark-mass band with the
  *  limbs out of the way. */
 export const INK = {
-  /** Near arm taper: shoulder → elbow → wrist (B1: 23.6/17.7/13 → 10/8/6).
-   *  U12 (market review §3.3): 10/8/6 → 12/9.5/7.5 — the subject's ink
-   *  mass rises with the deepened rooms (legNear rises too) so the figure
-   *  carries the frame at feed scale. */
-  armNear: [12, 9.5, 7.5] as [number, number, number],
-  /** Far arm taper (B1: 17.7/14.2/10.6 → 8/6.5/5). */
-  armFar: [8, 6.5, 5] as [number, number, number],
-  /** Near leg taper (B1: 29.5/22.4/16.5 → 13/10/7).
-   *  U12: 13/10/7 → 16/12.5/9 — the near leg is the silhouette's spine. */
-  legNear: [16, 12.5, 9] as [number, number, number],
-  /** Far leg taper (B1: 23.6/17.7/13 → 10.6/8.5/6.5). */
-  legFar: [10.6, 8.5, 6.5] as [number, number, number],
-  /** Torso taper: hips → shoulders (B1: 19/30 → 21/32 — the torso, not the
-   *  limbs, carries the figure's dark mass once the limbs are drawn ink). */
-  torso: [21, 32] as [number, number],
-  /** Head outline stroke (was 9). AUDIT-PHASE-2: 12 -> 14 — the face's
-   *  outline carries the head's identity at 320px (was 2.4px at feed,
-   *  now 2.8px). */
+  /** Near arm taper: shoulder → elbow → wrist.
+   *  A3/U3 (market visual audit — THE WIRE-FIGURE REGRESSION): the hero
+   *  register shipped 12/9.5/7.5 — at rig 2.4-3.0 the limbs rendered as
+   *  2-3px wires on a ~750px figure (a ~7-head matchstick, the exact
+   *  "generic stick man" penalty). The hero register lifts one step so
+   *  the limb mass scales WITH the figure (16/12.5/10 — a drawn arm that
+   *  reads as a limb, not a wire, at every rig). */
+  armNear: [16, 12.5, 10] as [number, number, number],
+  /** Far arm taper (keeps the film's 0.66 near/far ratio). */
+  armFar: [11, 9, 7] as [number, number, number],
+  /** Near leg taper — the silhouette's spine. */
+  legNear: [20, 16, 12] as [number, number, number],
+  /** Far leg taper. */
+  legFar: [13, 10.5, 8] as [number, number, number],
+  /** Torso taper: hips → shoulders — the torso carries the mass band. */
+  torso: [23, 36] as [number, number],
+  /** Head outline stroke. */
   headStroke: 14,
 };
 

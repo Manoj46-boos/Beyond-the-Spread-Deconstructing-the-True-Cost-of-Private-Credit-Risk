@@ -35,6 +35,9 @@ import {
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
   returnColumnsScene, checklistScene,
 } from './scenes-credit';
+// A5: the statCards row layout is shared — the scene draws from it and the
+// director computes the presenter's contact target from the same numbers.
+import { statCardsLayout } from './scenes-credit';
 import {
   bigTextScene, stampCardScene, quoteCardScene, takeawaysScene, commentPromptScene, endScreenScene,
 } from './scenes-text';
@@ -609,9 +612,17 @@ function cameraV2(
   const prX = camX, prY = camY, prS = camScale;
   if (rP > 0) {
     const spec = REACTIONS[sceneKey];
-    const rs = 1 + spec.amp * rP;
-    camX = camX * rs + (960 - spec.px) * (rs - 1);
-    camY = camY * rs + (540 - spec.py) * (rs - 1);
+    // A1/U1 (market visual audit — THE HOSTLESS PUSH): on statement beats
+    // the serif block IS the frame's content — a 1.44× push toward the
+    // host's chest cropped the type at the frame edges and DOF-washed the
+    // words. Statement reactions now take a capped, vertical-only push
+    // centered on the host's chest zone, so the character swells while the
+    // statement keeps its margins.
+    const isStmt = sceneType === 'bigText' || sceneType === 'stampCard';
+    const ampEff = isStmt ? Math.min(spec.amp, 0.12) : spec.amp;
+    const rs = 1 + ampEff * rP;
+    camX = camX * rs + (isStmt ? 0 : (960 - spec.px)) * (rs - 1);
+    camY = camY * rs + (540 - (isStmt ? 620 : spec.py)) * (rs - 1);
     camScale *= rs;
   }
   // P1-2 + PANEL-12/P2-2 (report §14.2): scene EXIT — a 4-GRAMMAR
@@ -1072,17 +1083,23 @@ export function drawFrame(
       const runT = t - tl.beats[group.beatIdx].startMs;
       const rig = slotRig(slotProps.hostRig as number | undefined);
       // R4b (Premium Visual Audit — SIDE ROTATION): two wide-lane scenes
-      // (covLiteShift, valueLiquidity) flip the presenter's flank on
-      // alternating chapter/run parity, so the film's data rooms alternate
-      // left/right occupancy instead of parking him on one side for 27
-      // minutes. DESIGN CHOICE (certified clearance): covenantClock keeps
+      // (covLiteShift) flip the presenter's flank on alternating chapter/run
+      // parity, so the film's data rooms alternate left/right occupancy
+      // instead of parking him on one side for 27 minutes.
+      // A6 (market visual audit — THE MIRRORED PLATE): valueLiquidity is
+      // REMOVED from the rotation — its panels span 323-1808 (the full
+      // width), so the mirrored flank at 1750 stood INSIDE the redemption
+      // queue panel and plated its title and dots row. It keeps its
+      // certified left lane (the same rule covenantClock and maturityWall
+      // already obey: no mirror where the mirror's seat is inside data).
+      // DESIGN CHOICE (certified clearance): covenantClock keeps
       // its declared side (its lanes span the full width — the mirrored
       // flank would plate the lane labels) and maturityWall keeps its
       // declared side (the mirrored flank at 1920-300 lands INSIDE the
       // 63% bar's band 1365-1565). The mirrored run also mirrors the
       // contact target (design x flips around the frame centre) so the
       // hand still LANDS on the hero mark.
-      const SIDE_ROTATE_TYPES = new Set(['covLiteShift', 'valueLiquidity']);
+      const SIDE_ROTATE_TYPES = new Set(['covLiteShift']);
       const rotateSide = SIDE_ROTATE_TYPES.has(String(sceneNow.type))
         && (beat.chapter + seamIdx) % 2 === 1;
       const slotEff = rotateSide ? (slot === 'left' ? 'right' : 'left') : slot;
@@ -1096,10 +1113,12 @@ export function drawFrame(
         ? ([1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
         : hostTarget0;
       const hxRaw = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
-      // the mirrored cov-lite host seats at 640 (not the naive 1920-1420):
-      // 500 left his shoulder ~270px from the 2023 column top — out of the
-      // certified reach; 640 puts the palm 128px away, ON the column.
-      const ROTATED_HOST_X: Record<string, number> = { covLiteShift: 640 };
+      // A6 (market visual audit): the mirrored cov-lite host seats at 420 —
+      // the old 640 put the host's body INSIDE the 2023 column's band
+      // (588-700) with the arm covering the "10%" numeral. 420 keeps the
+      // presenter clear of the column (envelope right edge 575 vs bar 588)
+      // while the solved fingertip still lands ON the column's edge.
+      const ROTATED_HOST_X: Record<string, number> = { covLiteShift: 420 };
       const hx = rotateSide
         ? (ROTATED_HOST_X[String(sceneNow.type)] ?? 1920 - hxRaw)
         : hxRaw;
@@ -1129,14 +1148,27 @@ export function drawFrame(
       // PART-3 R1 (CONTACT IS MANDATORY): `hostTarget: [x, y]` (design
       // space) + optional `hostHand` ('point' | 'fist') — the near arm
       // IK-solves so the hand LANDS on the scene's hero object.
-      const hostTarget = targetEff;
+      // A5 (market visual audit — THE AIR POINT): statCards beats shipped a
+      // FIXED script target [1452, 470] while the scene's row layout shifts
+      // left beside the presenter — the fingertip parked ~115px in empty
+      // air right of the last card on every statCards beat. The target is
+      // now COMPUTED from the scene's own measured layout (the same
+      // statCardsLayout the scene draws with): the fingertip aims at the
+      // last card's inner edge, inside the rig's reach envelope.
+      let hostTarget = targetEff;
+      if (String(sceneNow.type) === 'statCards') {
+        const lay = statCardsLayout(slotProps);
+        hostTarget = slotEff === 'left'
+          ? [lay.x0 + 40, lay.railY - 200]
+          : [Math.min(lay.envR - 55, lay.x0 + lay.rowW - 40), lay.railY - 200];
+      }
       const hostHand = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
         slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH2,
-        hostTarget: targetEff, hostHand, briefcase: hostBriefcase,
+        hostTarget, hostHand, briefcase: hostBriefcase,
       });
     }
   }

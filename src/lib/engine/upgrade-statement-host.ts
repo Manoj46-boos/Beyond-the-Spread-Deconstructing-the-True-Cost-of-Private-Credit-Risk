@@ -37,7 +37,11 @@ export function drawStatementHostUpgraded(
   }
 ): void {
   const { W, H, t, beatT, d, sceneKey, capX, capY, sag } = opts;
-  const hp = beatT < 900 ? 0 : 0.85 + 0.15 * Math.min(1, (beatT - 900) / 180);
+  // A1/U1: `t` now carries the GROUP clock (bigTextScene passes g.sceneT),
+  // so presence survives the beat boundary the reaction camera is already
+  // crossing — the hostless pushed frame is gone. The landing squash keeps
+  // the per-beat slam via beatT.
+  const hp = t < 900 ? 0 : 0.85 + 0.15 * Math.min(1, (t - 900) / 180);
   if (hp <= 0) return;
   const rP = reactionAt(sceneKey, t, d);
 

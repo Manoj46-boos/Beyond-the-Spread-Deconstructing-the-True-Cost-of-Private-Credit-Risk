@@ -907,7 +907,8 @@ export function paintBg(
   W: number,
   H: number,
   t = 0,
-  chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral'
+  chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
+  opts: { stage?: boolean } = {}
 ): void {
   // the base — a vertical navy gradient, never black
   const base = ctx.createLinearGradient(0, 0, 0, H);
@@ -958,7 +959,7 @@ export function paintBg(
     ctx.fillStyle = key;
     ctx.fillRect(-96, -96, W + 192, H + 192);
   }
-  drawStageWorld(ctx, W, H, t);
+  if (opts.stage !== false) drawStageWorld(ctx, W, H, t);
 }
 
 const driftY = (t: number): number => Math.sin(t / 5200) * 26;

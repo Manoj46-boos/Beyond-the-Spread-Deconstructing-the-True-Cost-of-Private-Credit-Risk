@@ -306,7 +306,14 @@ export function bigTextScene(g: SceneCtx): void {
   // arrives after the slam at full presence instead of condensing.
   // U-09 (F-12): arrival 2200 → 900ms — the presenter lands inside the
   // event bar instead of 2.2s after the words.
-  const hp = g.beatT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.beatT - 900) / 180);
+  // A1/U1 (market visual audit — THE HOSTLESS PUSH): the host's presence
+  // keyed to BEAT time, but the reaction camera runs on the GROUP clock —
+  // on a re-split statement beat the camera pushed while `beatT < 900`
+  // still faded the host OUT: the film's designed emotional peaks rendered
+  // as cropped, washed type with no character. The gate moves to the group
+  // clock (g.sceneT), matching the camera; the landing squash below keeps
+  // the per-beat slam.
+  const hp = g.sceneT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180);
   if (hp > 0) {
     // U5 (Visual Quality Review F11/F5): the statement host PERFORMS the
     // verdict — presence band 1.55 on the quoteCard-certified ground
@@ -316,7 +323,7 @@ export function bigTextScene(g: SceneCtx): void {
     // kept. The reaction window fills the frame's right column, so a
     // no-payoff statement no longer ends on a bare lower band.
     drawStatementHostUpgraded(ctx, {
-      W, H, t, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
+      W, H, t: g.sceneT, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
       capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
     });
   }
@@ -1306,7 +1313,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // presenter's envelope like every other resident.
   const rowX = [40, 40];
   comments.forEach((c, i) => {
-    const bp = clamp01((t - 600 - i * 500) / 800);
+    const bp = clamp01((t - 600 - i * 320) / 560);
     if (bp <= 0) return;
     setFont(ctx, 34, 600); // v9 (D-07): floor
     const tw = ctx.measureText(c).width;
@@ -1407,7 +1414,10 @@ export function commentPromptScene(g: SceneCtx): void {
   // FULL, never as "burned i…". And the card draws BEFORE the figure so
   // the grip hand sits ON the card's edge (the card used to print over
   // the fist — a held prop with no visible hold).
-  const hcw = 190, hch = 118;
+  // A6/U10: the card grows to 196x140 and the text indents 34px from the
+  // left edge — the grip fist wraps the card's edge and previously printed
+  // OVER the first word of every row. 24px type (was 20) rides the floor.
+  const hcw = 196, hch = 140;
   const hop = clamp01((t - 500) / 500);
   // MARKET REVIEW A3 (THE PLANE LAW): the held card rides the figure's own
   // parallax plane (camState × 0.4) — card and grip travel together under
@@ -1431,14 +1441,14 @@ export function commentPromptScene(g: SceneCtx): void {
     // the gold tab — the picked-comment mark (the avatar dot retires at
     // this width; the tab carries the "comment" grammar)
     ctx.fillStyle = toneCol;
-    roundRect(ctx, hcx - hcw / 2 + 14, hcy - hch / 2 + 12, 34, 5, 2.5);
+    roundRect(ctx, hcx - hcw / 2 + 34, hcy - hch / 2 + 14, 34, 5, 2.5);
     ctx.fill();
     // the comment text — shrink-then-fit across 4 rows (F-06: no ellipsis)
-    setFont(ctx, 20, 600);
+    setFont(ctx, 24, 600);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    fitLines(ctx, held, hcw - 28, 4, 20, 600, FONT_UI, 24).forEach((ln, i) => {
-      ctx.fillText(ln, hcx - hcw / 2 + 14, hcy - hch / 2 + 36 + i * 24);
+    fitLines(ctx, held, hcw - 64, 4, 24, 600, FONT_UI, 28).forEach((ln, i) => {
+      ctx.fillText(ln, hcx - hcw / 2 + 46, hcy - hch / 2 + 42 + i * 28);
     });
     ctx.restore();
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
@@ -1460,10 +1470,12 @@ export function commentPromptScene(g: SceneCtx): void {
 export function endScreenScene(g: SceneCtx): void {
   const { ctx, W, H, t, channelName, nextVideoTitle } = g;
   const showHints = (g as any).previewMode === true; // studio preview only
-  paintBg(ctx, W, H, t, g.chapterTone);
+  // A13: stage:false — the stage world's arc whisper read as render
+  // debris in the farewell frame's empty right column.
+  paintBg(ctx, W, H, t, g.chapterTone, { stage: false });
   // P1-2 (report §12.2): the farewell lands in the gold room — the last
   // frames of the film are no longer 80% near-white.
-  scenePlate(ctx, W, H, g.chapterTone ?? 'gold');
+  scenePlate(ctx, W, H, g.chapterTone ?? 'gold', 0.95, undefined, { furniture: false });
   kMotifs(ctx, W, H, t, 0);
   // P2-3 (audit Table 4 — "coins only where money moves"): the end
   // screen's five floating coins were the same "sprinkles doing zero
@@ -1791,16 +1803,21 @@ export function endScreenScene(g: SceneCtx): void {
       // in a single chip, the band reads lockup + click target + one line.
       const srcLabel = 'BCRED · Fitch · Moody\'s';
       {
+        // A13/U10: the chip sat at the TAGLINE's baseline band (~y 190-226)
+        // with only ~30px of air — the two read as one mashed line. It
+        // right-aligns under the subscribe box instead, ending at x 1056
+        // (the left-55% safe boundary): same channel-page pattern, real air.
         const cw = ctx.measureText(srcLabel).width + 18;
+        const chipX = 1056 - cw;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
-        roundRect(ctx, bx + 2, by + bh + 14, cw, 36, 18);
+        roundRect(ctx, chipX, by + bh + 14, cw, 36, 18);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, bx + 2, by + bh + 14, cw, 36, 18);
+        roundRect(ctx, chipX, by + bh + 14, cw, 36, 18);
         ctx.stroke();
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(srcLabel, bx + 11, by + bh + 36);
+        ctx.fillText(srcLabel, chipX + 9, by + bh + 36);
       }
       ctx.restore();
     }
