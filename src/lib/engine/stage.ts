@@ -197,10 +197,17 @@ export function drawStageWorld(
       const bw = W * (0.055 + hash01(b * 5.9 + 13) * 0.045);
       const bh = H * (0.16 + u * 0.22);
       const bx = W * (0.06 + (b / (nB - 1)) * 0.84) - bw / 2;
-      ctx.fillStyle = rgba(ink, 0.10 + hash01(b * 3.1) * 0.05);
+      // U-10 (F-15 — STRUCTURE, NOT MASS): the skyline bars sat at 0.10-0.15
+      // alpha and read as unloaded UI panels behind content. They halve into
+      // a whisper (0.05-0.08) and every building gains a key-light edge
+      // stroke — architecture by line, not by mass.
+      ctx.fillStyle = rgba(ink, 0.05 + hash01(b * 3.1) * 0.03);
       ctx.fillRect(bx, horizonY - bh, bw, bh + H * 0.01);
+      ctx.strokeStyle = rgba(warm, 0.05);
+      ctx.lineWidth = 2;
+      ctx.strokeRect(bx, horizonY - bh, bw, bh + H * 0.01);
       // the lit windows — two per building, the city awake
-      ctx.fillStyle = rgba(warm, 0.13);
+      ctx.fillStyle = rgba(warm, 0.09);
       for (let wd = 0; wd < 2; wd++) {
         const wu = hash01(b * 23.7 + wd * 9.1);
         const wx = bx + bw * (0.18 + wu * 0.55);

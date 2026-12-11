@@ -960,7 +960,7 @@ export const SCRIPT: ChapterSpec[] = [
           tone: 'gold',
           // U6: the gate in numbers — 10% requested, 5% repurchased (the
           // film's own gate beat). The exit window is the liquidity test.
-          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 5% repurchased within ~90 days' },
+          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days' },
         }),
       },
     ],

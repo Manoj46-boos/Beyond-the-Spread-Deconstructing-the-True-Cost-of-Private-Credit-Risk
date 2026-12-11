@@ -185,7 +185,10 @@ export function bigTextScene(g: SceneCtx): void {
       // rule (−4, 0) — the exact vector groundShadowV2, card()'s passes and
       // the caption pill all obey (the (−2, +4) hand-roll was a fourth
       // dialect of the same light).
-      ctx.fillStyle = rgba(PALETTE.shadow, 0.18);
+      // UPGRADE E (THE SMUDGE DIES): at 0.18 alpha the huge serif's shadow
+      // read as a grey smudge band parked behind line 1 at the dolly's
+      // deeper camera states. 0.09 keeps the lift, kills the band.
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.09);
       ctx.fillText(ln, dx - 4, 0);
       // U-02 (F-14): the punchline rides goldDisplay (#F0C568 ≈ 9:1 on the
       // navy room) — was goldDeep (#9A742B ≈ 2.6:1), the dimmest element on
@@ -287,17 +290,21 @@ export function bigTextScene(g: SceneCtx): void {
   // once (3s..9s), the statement's third and fourth events after the slam
   // and the underline/host. The market bar for a hold: a visible event
   // every 2.5–4s; this keeps the 12s statement windows alive.
+  // UPGRADE E2 (THE SMUDGE WAS THE SWEEP): the sweep filled a hard 320×140
+  // rect — its straight edges read as a grey smudge box parked behind the
+  // serif at every statement beat. The light is now a soft radial pass
+  // (no hard bounds), so the frame breathes without the artifact.
   if (t > 3000 && t < 9000) {
     const u = ((t - 3000) / 3000) % 2; // one pass per line
     const ly = H * 0.30 + (u > 1 ? 190 : 0);
     const sx = W / 2 - 700 + ((u % 1) * 1400);
-    const g2 = ctx.createLinearGradient(sx - 160, 0, sx + 160, 0);
-    g2.addColorStop(0, 'rgba(240,197,104,0)');
-    g2.addColorStop(0.5, 'rgba(240,197,104,0.16)');
+    const g2 = ctx.createRadialGradient(sx, ly - 20, 0, sx, ly - 20, 240);
+    g2.addColorStop(0, 'rgba(240,197,104,0.14)');
+    g2.addColorStop(0.55, 'rgba(240,197,104,0.07)');
     g2.addColorStop(1, 'rgba(240,197,104,0)');
     ctx.save();
     ctx.fillStyle = g2;
-    ctx.fillRect(sx - 160, ly - 90, 320, 140);
+    ctx.fillRect(sx - 260, ly - 260, 520, 420);
     ctx.restore();
   }
   // PHASE-4 (report §11 Phase 4) + Table 2 receipt 8: the count host's
@@ -322,9 +329,18 @@ export function bigTextScene(g: SceneCtx): void {
     // on wide punchlines), jaw2x drives the reaction gasp, landing squash
     // kept. The reaction window fills the frame's right column, so a
     // no-payoff statement no longer ends on a bare lower band.
+    // UPGRADE A (headline clearance): the punchline's measured rect rides
+    // with the host so the gesture hand flattens against its clearance
+    // band instead of landing ON the last letters (the fingertip-on-type
+    // defect at feed scale on wide line-2 statements).
+    setFont(ctx, line2Size, 600, FONT_DISPLAY);
+    const w2m = ctx.measureText(lines[1] ?? '').width;
     drawStatementHostUpgraded(ctx, {
       W, H, t: g.sceneT, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
       capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
+      textRect: lines.length > 1
+        ? { x: W / 2 - w2m / 2, y: H * 0.30 + 190 - 52, w: w2m, h: 104 }
+        : undefined,
     });
   }
 }
@@ -603,7 +619,24 @@ export function stampCardScene(g: SceneCtx): void {
     // (body half-width 88 local × 1.3 rig ≈ 114px + 24px margin); the
     // floor keeps him inside the frame's left margin.
     const hostXs = Math.max(130, plateLeft - 114 - 24);
-    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, { pose, alpha: hp, look: 0.6, parallax: true }, 32);
+    // U-07/U-08 (F-11 — THE VERDICT IS HELD): the presenter grips the
+    // stamp plate's left edge when it sits inside natural reach; on wide
+    // plates (host parked at the frame margin) the arm extends INTO a
+    // pointAt verb aimed at the plate — either way the hands are ON the
+    // verdict, never idle at the sides.
+    // F-08 (GHOST-FRAME LAW): alpha floors at 0.85 the moment he appears.
+    const reachStamp = 112 * 1.3; // (U_ARM + L_ARM) at the 1.3 rig
+    const gripDx = plateLeft - 6 - hostXs;
+    const gripOk = gripDx <= reachStamp * 0.92;
+    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, {
+      pose,
+      alpha: hp > 0 ? Math.max(0.85, hp) : 0,
+      look: 0.6,
+      parallax: true,
+      ...(gripOk
+        ? { contact: { x: plateLeft - 6, y: cy + 40, hand: 'fist', easeAt: 700 } }
+        : { pointAt: { x: plateLeft + 40, y: cy + 30, w: 120, h: 140, hand: 'point' } }),
+    }, 32);
   }
 }
 
@@ -854,7 +887,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // presence band (1.55, ground H*0.72) — a full column figure presenting
     // beside the K mark, palm still ON the foot rule's end (contact verb
     // preserved; the guard sweep re-arbitrates the wider envelope).
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: hp, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
   }
 }
 
@@ -1455,7 +1488,8 @@ export function commentPromptScene(g: SceneCtx): void {
   }
   const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
   drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.25, t, {
-    pose, alpha: clamp01(t / 700), look: -0.5, parallax: true,
+    // F-08 (GHOST-FRAME LAW): the entrance floors at 0.85 alpha.
+    pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01(t / 700)), look: -0.5, parallax: true,
     contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
   }, 36);
 }
@@ -1646,7 +1680,7 @@ export function endScreenScene(g: SceneCtx): void {
   // joins the SAME plane (parallax 0.45) so grip and card travel together
   // under the camera (reach check: shoulder (849, 463) → (806, 500) =
   // 58px, inside the 145px envelope).
-    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: clamp01((t - 800) / 600), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
+    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially

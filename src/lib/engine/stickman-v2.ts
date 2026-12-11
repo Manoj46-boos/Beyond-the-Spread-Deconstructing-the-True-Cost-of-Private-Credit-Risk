@@ -1807,7 +1807,10 @@ export function drawStickmanV2(
     // BODY CORE (56 rig units — the drawn torso half-width + outline); the
     // reaching arm stays accounted for by the contact rect, as the comment
     // below always said.
-    const envHalf = r.contact ? 56 : 88;
+    // U-06 (F-07): the guard envelope widens with the U-06 torso (+15%) —
+    // the certified host band must cover the wider body or the guard's
+    // host-vs-content check under-covers by ~8px per side.
+    const envHalf = r.contact ? 62 : 96;
     // PANEL ACCEPTANCE (audit FIX 2 — THE TOP-EDGE RULE): the envelope is
     // TWO BANDS, true to the drawn silhouette. ONE tall rect's top corners
     // were empty air — at the 0.65 ground they grazed the 405px watermark
@@ -2132,7 +2135,11 @@ export function drawStickmanV2(
   // rigs the old blend reached pure INK and the limbs rendered as wires.
   // The blend now floors at 35% Working mass so limb mass scales WITH
   // the figure instead of against it.
-  const regT = 0.35 + 0.65 * easeInOutSine(clamp01((scale - 1.2) / 1.0));
+  // U-06 (F-07 — THE WORKING-RIG MASS FLOOR): 0.35 left the working rigs
+  // (1.3–1.55, where the film spends most of its runtime) with pipe-cleaner
+  // limbs that dissolved at the 320px twin. The floor rises to 0.55 —
+  // limbs regain their mass while hero rigs keep the same silhouette.
+  const regT = 0.55 + 0.45 * easeInOutSine(clamp01((scale - 1.2) / 1.0));
   const blendTaper = (w: [number, number, number], h: [number, number, number]): [number, number, number] =>
     [w[0] + (h[0] - w[0]) * regT, w[1] + (h[1] - w[1]) * regT, w[2] + (h[2] - w[2]) * regT];
   const IKr = {
@@ -2301,8 +2308,14 @@ export function drawStickmanV2(
     // 1.12 × wC — the suit's shoulder line), HIPS flattened below the waist
     // (wH ≈ 0.95 × wW — trouser mass, not a dress hem). The prof/worker
     // widen with the same ratios so the cast keeps one tailoring language.
-    const wH = prof ? 14.9 : worker ? 14.0 : 12.4, wW = prof ? 15.3 : worker ? 14.5 : 13;
-    const wC = (prof ? 28.3 : worker ? 27.0 : 26) * chestBreathe, wS = (prof ? 31.7 : worker ? 30.2 : 29.1) * chestBreathe;
+    // U-06 (F-07 — THE CHEST BEATS THE HEAD): at the working rigs the
+    // shipped capsule (chest 26 ≈ 80px) was NARROWER than the head
+    // (~150px) — a bobblehead-on-a-stick read the close-ups kept exposing.
+    // The host's masses widen one tailoring step (chest 30, shoulders
+    // 33.4, waist 14.6, hips 13.8); the prof/worker widen with the same
+    // +15% so the cast keeps one tailoring language.
+    const wH = prof ? 17.1 : worker ? 16.1 : 13.8, wW = prof ? 17.6 : worker ? 16.7 : 14.6;
+    const wC = (prof ? 32.5 : worker ? 31.1 : 30) * chestBreathe, wS = (prof ? 36.5 : worker ? 34.7 : 33.4) * chestBreathe;
     const rX = (h: number, w: number) => tdx * h + tnx * w;
     const rY = (h: number, w: number) => ty0 + tdy * h + tny * w;
     const lX = (h: number, w: number) => tdx * h - tnx * w;

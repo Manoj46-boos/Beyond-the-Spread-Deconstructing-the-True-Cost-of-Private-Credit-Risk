@@ -13,7 +13,7 @@ import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamSta
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
 import { Timeline, beatAt } from './timeline';
-import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup } from './scene-context';
+import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup, getDeclaredHeadlineText } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
@@ -1036,6 +1036,7 @@ export function drawFrame(
       const msg = err instanceof Error ? err.message : String(err);
       sceneRenderErrors.push({ scene: sceneId, message: msg });
       console.warn(`[director] scene render error (${sceneId}):`, msg);
+      if (process.env.SCENE_ERR_STACK) console.warn(err instanceof Error ? err.stack : err);
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
   }
@@ -1158,9 +1159,13 @@ export function drawFrame(
       let hostTarget = targetEff;
       if (String(sceneNow.type) === 'statCards') {
         const lay = statCardsLayout(slotProps);
+        // F-12 (THE FINGERTIP LEAVES THE LABEL): the computed target sat
+        // 40-55px INSIDE the end card — on its label text. The aim moves to
+        // the card's EDGE zone (4px inside the border, at mid-height): the
+        // touch lands on the card frame, never on the type.
         hostTarget = slotEff === 'left'
-          ? [lay.x0 + 40, lay.railY - 200]
-          : [Math.min(lay.envR - 55, lay.x0 + lay.rowW - 40), lay.railY - 200];
+          ? [lay.x0 + 4, lay.railY - 160]
+          : [lay.x0 + lay.rowW - 4, lay.railY - 160];
       }
       const hostHand = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
@@ -1302,6 +1307,9 @@ export function drawFrame(
   // K-wipe rotation) still runs — motion, not veils, closes scenes.
   // ARRIVALS keep a 140ms breath at 0.10 — enough to soften the cut's
   // jaggies, small enough to read as a hard cut.
+  // U-09 (F-14): the exit-veil magnitude, published for the transition
+  // content floor below (the block scopes its own `white`).
+  let exitWhitePub = 0;
   {
     const groups = groupsFor(tl);
     const gIdx = groups.indexOf(group);
@@ -1357,6 +1365,7 @@ export function drawFrame(
     }
     const enterP = clamp01(gt / 140);
     white = Math.max(white, 0.10 * (1 - enterP));
+    exitWhitePub = white;
     if (white > 0.004) {
       ctx.save();
       ctx.globalAlpha = white;
@@ -1377,6 +1386,29 @@ export function drawFrame(
     if (firstBeatOfChapter && t < firstBeatOfChapter.startMs + 520) {
       chapterEntry(ctx, W, H, t - firstBeatOfChapter.startMs, beat.chapter);
     }
+  }
+  const inExitWindow = exitWhitePub > 0.02;
+  // U-09 (F-14 — TRANSITION CONTENT FLOOR): during the chapter-entry veil
+  // and the exit white-out/K-wipe, the veil may out-alpha the scene's own
+  // serif — several sweep frames read as near-blank dark plates. The frame
+  // now GUARANTEES one readable element: the declared scene headline
+  // re-draws above the veil at its camera-mapped position, full alpha.
+  const inEntryWindow = (() => {
+    const fb = tl.beats.find((b) => b.chapter === beat.chapter);
+    return !!(fb && t < fb.startMs + 520);
+  })();
+  const headTxt = getDeclaredHeadlineText();
+  if ((inEntryWindow || inExitWindow) && headTxt) {
+    const cs = camState.scale || 1;
+    const hsx = 960 + camState.dx + (110 - 960) * cs;
+    const hsy = 540 + camState.dy + (190 - 540) * cs;
+    ctx.save();
+    ctx.globalAlpha = 0.96;
+    ctx.font = `700 ${Math.round(54 * cs)}px Fraunces`;
+    ctx.fillStyle = PALETTE.ink;
+    ctx.textAlign = 'left';
+    ctx.fillText(headTxt, hsx, hsy);
+    ctx.restore();
   }
   // P1-2: publish the exact camera so the guard asserts against what the
   // pixels actually received (hero moves included)

@@ -86,6 +86,11 @@ export type SceneDrawer = (g: SceneCtx) => void;
 const DEDUP_THRESHOLD = 0.6; // ≥60% of the window's words on screen = duplicate
 
 let headlineWords: string[] = [];
+// U-09 (F-14 — TRANSITION CONTENT FLOOR): the director re-draws the
+// declared serif headline above the entry/exit veils, so every transition
+// frame carries at least one readable element. The raw text (not just the
+// normalized words) is needed for that re-draw.
+let headlineText = '';
 
 const normWord = (w: string): string => w.toLowerCase().replace(/[^a-z0-9%]/g, '');
 
@@ -94,8 +99,15 @@ export function resetHeadlineDedup(): void {
 }
 
 export function declareOnScreenHeadline(text: string): void {
+  headlineText = text;
   const words = text.split(/\s+/).map(normWord).filter(Boolean);
   if (words.length) headlineWords = words;
+}
+
+/** U-09 (F-14): the scene headline's raw text, for the director's
+ *  transition-content floor. Empty when the frame declares none. */
+export function getDeclaredHeadlineText(): string {
+  return headlineText;
 }
 
 export function captionDuplicatesHeadline(windowWords: string[]): boolean {

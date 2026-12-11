@@ -57,7 +57,7 @@ const EXAMPLES: Array<{ title: string; short?: string; rows: Array<[string, stri
     short: 'RECOVERY DISPERSION · 2024',
     rows: [
       ['near-par recoveries', '22/53', 'up'],
-      ['first-lien < 25% (bankruptcy)', '8/11', 'down'],
+      ['first-lien below 25%', '8/11', 'down'],
     ],
   },
   {
@@ -145,9 +145,15 @@ export function drawWorkedExample(
     ctx.save();
     ctx.globalAlpha = p * clamp01(rp);
     ctx.translate((1 - rp) * 18, 0);
+    // PANEL FIX (THE LABEL/VALUE GAP): the label zone was a fixed w-130 —
+    // with a wide value ("22/53" at 36px) the label's measured tail fused
+    // into the value with no air. The zone now subtracts the VALUE's own
+    // measured width + an 18px gap, so label and value can never touch.
+    setFont(ctx, valueFs, 700, FONT_DISPLAY);
+    const valueW = ctx.measureText(value).width;
     setFont(ctx, labelFs, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    const lns = fitLines(ctx, label, w - 130, 1, labelFs, 600, FONT_UI, 24);
+    const lns = fitLines(ctx, label, w - 48 - valueW - 18, 1, labelFs, 600, FONT_UI, 24);
     lns.forEach((ln, li) => ctx.fillText(ln, x + 24, ry + 6 + li * 28));
     setFont(ctx, valueFs, 700, FONT_DISPLAY);
     ctx.textAlign = 'right';

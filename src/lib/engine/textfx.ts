@@ -411,8 +411,11 @@ export function drawCaptions(
         ctx.restore();
       } else {
         // U-07: duplicate-of-headline words dim to 0.35 (see the dedup note)
-        const dimW = dimWords?.has(w.w) ? 0.35 : 1;
-        ctx.fillStyle = spoken ? rgba(PALETTE.ink, dimW) : rgba('#8B93A9', 0.85 * dimW);
+        // F-13 (THE DIM ROW READS): duplicate-of-headline words dimmed to
+        // 0.35 read momentarily as a broken caption row; 0.5 keeps them
+        // clearly secondary but never broken.
+        const dimW = dimWords?.has(w.w) ? 0.5 : 1;
+        ctx.fillStyle = spoken ? rgba(PALETTE.ink, dimW) : rgba('#9FA9C0', 0.92 * dimW);
         ctx.fillText(w.w, x, y);
       }
       if (style.mode === 'karaoke' && activeW) {

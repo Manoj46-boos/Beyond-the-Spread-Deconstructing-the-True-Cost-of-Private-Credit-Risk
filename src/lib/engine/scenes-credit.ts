@@ -21,7 +21,7 @@ import { Stickman, POSES, walkIn, accentPulse, nodPulse, blendPose } from './sti
 import { drawStickmanV2, talkAt } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
-import { registerRect, declareHostContact } from './collision';
+import { registerRect, registerFixed, declareHostContact } from './collision';
 import { frameContext } from './composition';
 // PREMIUM FIX PACK F1/F3: camera-safe quote span + camera-safe row origin.
 import { fitSpanToCamera } from './upgrade-premium-fixes';
@@ -39,9 +39,19 @@ function bg(g: SceneCtx, tone: Tone = 'neutral', lab = false): void {
   scenePlate(g.ctx, g.W, g.H, tone, 0.95, chapterFamily(g.chapterIdx) ?? null);
 }
 
-/** The scene's serif headline (top-left, rotating gold accent). */
+/** The scene's serif headline (top-left, rotating gold accent).
+ *  U-02 (THE GENERALIZED FIXED-CHROME LAW): the title rides the camera;
+ *  when the camera envelope lifts its cap band into the FIXED watermark's
+ *  band (the top 92px), the design y compensates downward — every scene
+ *  headline keeps 24px of air below the watermark at every camera state,
+ *  not just fraudDocs' screen-space masthead. */
 function headline(g: SceneCtx, text: string, x = 110, y = 190, maxW = 1500): void {
-  sceneTitle(g.ctx, text, x, y, clamp01(g.t / 420), maxW);
+  const camS = camState.scale || 1;
+  const camDY = camState.dy || 0;
+  const capTopScreen = 540 + camDY + (y - 54 - 540) * camS;
+  let yEff = y;
+  if (capTopScreen < 92) yEff = y + (92 - capTopScreen) / camS;
+  sceneTitle(g.ctx, text, x, yEff, clamp01(g.t / 420), maxW);
   declareOnScreenHeadline(text);
 }
 
@@ -288,6 +298,33 @@ export function hostScene(g: SceneCtx): void {
   // and a default-mix board for the risk chapters.
   const chIdxB = frameContext().chapterIdx ?? 0;
   const boardKind = chIdxB === 5 || chIdxB === 6 ? 'pik' : chIdxB === 3 || chIdxB === 7 ? 'mix' : 'gate';
+  // UPGRADE C (THE BOARD MONOCULTURE DIES): fourteen no-numeral host beats
+  // shipped the SAME gate-dip sparkline — the audit's named repeat. The
+  // board's series now rotates through three per-kind shapes keyed to the
+  // run's own sceneKey hash, so consecutive host beats present different
+  // data shapes (the label keeps its truthful chapter semantics).
+  // FIX (THE FRACTIONAL-HASH CRASH): hashStr returns a FLOAT in [0,1) —
+  // `hashStr(...) % 3` stayed fractional, SERIES[fraction] was undefined,
+  // and the swallowed scene exception blanked EVERY no-numeral host beat
+  // past its first second (ch3/ch8 host frames). Floor the bucket.
+  const boardVar = Math.floor(hashStr(String(g.beat.scene.sceneKey ?? 'host')) * 3) % 3;
+  const SERIES: Record<string, number[][]> = {
+    gate: [
+      [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88], // rise, gate dip, recover
+      [0.22, 0.30, 0.46, 0.58, 0.70, 0.78, 0.60, 0.66, 0.84], // stair up, double dip
+      [0.55, 0.48, 0.40, 0.34, 0.42, 0.52, 0.60, 0.76, 0.92], // valley, recover
+    ],
+    pik: [
+      [0.10, 0.16, 0.26, 0.40, 0.58, 0.74, 0.88, 0.96, 1.0], // the accrual knee
+      [0.12, 0.20, 0.30, 0.44, 0.62, 0.80, 0.94, 1.0, 1.0],  // early toggle
+      [0.08, 0.12, 0.20, 0.24, 0.42, 0.66, 0.86, 0.98, 1.0], // late knee
+    ],
+    mix: [
+      [0.62, 0.34, 0.12],
+      [0.48, 0.52, 0.20],
+      [0.72, 0.22, 0.16],
+    ],
+  };
   // U-04 (per-chapter stance): with no declared gesture, the presenter's
   // rest attitude follows the chapter — the covenant chapters lean IN
   // (the material is cautionary), the risk chapters stand serious.
@@ -357,10 +394,9 @@ export function hostScene(g: SceneCtx): void {
     ctx.lineTo(consoleX + consoleW - 20, baseY);
     ctx.stroke();
     // U-04: the board's own data — accrual knee (PIK chapters), mini-bars
-    // (risk chapters) or the gate dip (market chapters)
-    const vals = boardKind === 'pik'
-      ? [0.10, 0.16, 0.26, 0.40, 0.58, 0.74, 0.88, 0.96, 1.0] // the accrual knee
-      : [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88]; // rise, GATE dip, recover
+    // (risk chapters) or the gate dip (market chapters); UPGRADE C: three
+    // shapes per kind, picked by the run's sceneKey hash.
+    const vals = (SERIES[boardKind] ?? SERIES.gate)[boardVar];
     const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
     const pyTop = consoleY + 58, pyBase = baseY - 8;
     // MARKET VISUAL REVIEW U7 (THE HAND-DRAWN CHART): the sparkline no
@@ -409,14 +445,15 @@ export function hostScene(g: SceneCtx): void {
       ctx.fill();
     }
     // U-04 mix variant: three mini-bars (senior recoveries gold, junior
-    // teal, equity red) drawing up in sequence — the board's own story
+    // teal, equity red) drawing up in sequence — the board's own story.
+    // UPGRADE C: the bar heights ride the run's own series (vals).
     if (boardKind === 'mix') {
-      const bars: Array<[number, string]> = [[0.62, PALETTE.gold], [0.34, PALETTE.up], [0.12, PALETTE.down]];
+      const barCols = [PALETTE.gold, PALETTE.up, PALETTE.down];
       const bw2 = 44;
-      bars.forEach(([v, col], i) => {
+      vals.forEach((v, i) => {
         const bx2 = px0 + 26 + i * ((px1 - px0 - 40) / 3);
         const bh2 = (pyBase - pyTop) * v * drawP;
-        ctx.fillStyle = col;
+        ctx.fillStyle = barCols[i % 3];
         roundRect(ctx, bx2, pyBase - bh2, bw2, bh2, 6);
         ctx.fill();
       });
@@ -438,7 +475,10 @@ export function hostScene(g: SceneCtx): void {
   }
   drawStickmanV2(ctx, x, groundY, rig, t, {
     pose,
-    alpha: clamp01(t / 260),
+    // F-08 (GHOST-FRAME LAW): the entrance floors at 0.85 alpha and keys to
+    // the RUN clock (sceneT) — a 12s-cap re-split seam resets the group
+    // clock but never re-fades the presenter mid-scene.
+    alpha: Math.min(1, 0.85 + 0.15 * clamp01(g.sceneT / 650)),
     look: stance === 'center' ? 0.15 : 0.75,
     // U-01: the board/card the host grips sits at chest height — a slight
     // down-gaze at the held object instead of a stare-ahead
@@ -589,11 +629,18 @@ export function letterRevealScene(g: SceneCtx): void {
   }
 
   // the letter — a paper card on the dark desk
-  const lw = 600, lh = 510;
+  // UPGRADE D (THE LETTER STOPS PLATING THE BANKER): the gate two-shot
+  // popped the 600px letter at W*0.60 while the rig-3.0 banker stood at
+  // 1560 — the paper's right edge (1452) crossed his body envelope (1230)
+  // by 222px, and the crash frames printed the card OVER his chin and
+  // torso. The letter narrows to 540 and seats at W*0.48: right edge 1189,
+  // 41px of certified air before the banker — the two-shot reads as two
+  // subjects, never as a collage.
+  const lw = 540, lh = 490;
   // PART-3 R5: the letter's home depends on the staging — gate mode moves
   // it to the CENTER (between the left numeral column and the right host),
   // distribution keeps the original left placement.
-  const letterCx = mode === 'gate' ? W * 0.60 : W * 0.30;
+  const letterCx = mode === 'gate' ? W * 0.48 : W * 0.30;
   // U6/U8: the letter bottoms at ~730 — clear of the 742 two-row pill
   // top — and the card REGISTERS so the guard owns it (it drew un-
   // registered before: the pill could plate its bottom edge unseen).
@@ -784,7 +831,9 @@ export function letterRevealScene(g: SceneCtx): void {
       const hostXd = keepOnScreenX(1705, 110);
       drawStickmanV2(ctx, hostXd, H * 0.66, 2.0, t, {
         pose,
-        alpha: hp,
+        // F-08 (GHOST-FRAME LAW): the presenter never draws below 0.85
+        // alpha — the fade ramp reads as a broken render at feed scale.
+        alpha: hp > 0 ? Math.max(0.85, hp) : 0,
         look: -0.7,
         scarf: true,
         hostBody: true,
@@ -794,7 +843,12 @@ export function letterRevealScene(g: SceneCtx): void {
         parallax: false,
         subject: true,
         figureTag: 'host',
-        contact: { x: bx + halfBig + 14, y: by + 6, hand: 'fist', bend: 1 },
+        // F-05 (THE NUMERAL KEEPS ITS GLYPHS): the fist's glyph mass sat ON
+        // the "%" — the press center was 14px off the glyph edge but the
+        // fist spans ±38px. The brace moves 44px right of the glyph edge
+        // with a POINT hand (fingertip, ~10px mass): the palm presents the
+        // number's flank and every glyph stays readable.
+        contact: { x: bx + halfBig + 44, y: by + 2, hand: 'point', bend: 1 },
       }, 21);
       declareHostContact('gate-numeral');
     }
@@ -1060,6 +1114,9 @@ export function chainFlowScene(g: SceneCtx): void {
   // the node cards — the descending cascade. Screen-coord draw (the card
   // helper registers its raw x/y — a translate wrapper would register
   // off-screen rects); the entrance is the house rise-in.
+  // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the highlighted layer
+  // ZOOMS 1.18x with a spring — the beat's own node owns the frame instead
+  // of three near-identical cascades differing by a glow.
   nodes.forEach((label, i) => {
     const np = stagger(t, i, 220, 520, 140);
     if (np <= 0) return;
@@ -1067,16 +1124,26 @@ export function chainFlowScene(g: SceneCtx): void {
     const isHi = highlight === i;
     const cx = nodeX(i);
     const cy = y0 + i * stepY + (1 - e) * 22;
+    // U-04: the beat's node zooms — deterministic spring, scrub-safe.
+    const zoom = isHi ? 1 + 0.18 * springTo(0, 1, Math.min(Math.max(t - 260, 0), 520), 190, 18) : 1;
+    const zw = cardW * zoom, zh = cardH * zoom;
     // the glow on the highlighted layer
-    if (isHi) glowBlob(ctx, cx, cy, 260, PALETTE.gold, 0.24);
-    card(ctx, cx - cardW / 2, cy - cardH / 2, cardW, cardH, {
+    if (isHi) glowBlob(ctx, cx, cy, 260 * zoom, PALETTE.gold, 0.24);
+    card(ctx, cx - zw / 2, cy - zh / 2, zw, zh, {
       r: 20,
       alpha: np,
       glow: isHi ? rgba(PALETTE.gold, 0.35) : undefined,
+      register: false,
     });
-    // the layer number chip — the cascade's step count
+    registerRect(`chain-node-${i}`, cx - zw / 2, cy - zh / 2, zw, zh, 'content');
+    // the layer number chip — the cascade's step count (rides the zoom)
     ctx.save();
     ctx.globalAlpha = np;
+    if (zoom !== 1) {
+      ctx.translate(cx, cy);
+      ctx.scale(zoom, zoom);
+      ctx.translate(-cx, -cy);
+    }
     ctx.fillStyle = rgba(PALETTE.gold, 0.16);
     roundRect(ctx, cx - cardW / 2 + 14, cy - cardH / 2 + 14, 52, 30, 8);
     ctx.fill();
@@ -1580,20 +1647,25 @@ export function upstreamFlowScene(g: SceneCtx): void {
     if (e <= 0.01) return;
     const cx = x0 + i * gap;
     const isHi = highlight === i;
+    // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the beat's stage
+    // ZOOMS 1.25x and its caption lifts to the gold register — three ops
+    // beats stop rendering as one composition.
+    const zoom = isHi ? 1 + 0.25 * springTo(0, 1, Math.min(Math.max(t - 420, 0), 520), 185, 16) : 1;
     ctx.save();
     ctx.translate(cx, y);
-    ctx.scale(0.92 + 0.08 * e, 0.92 + 0.08 * e);
+    ctx.scale((0.92 + 0.08 * e) * zoom, (0.92 + 0.08 * e) * zoom);
     if (isHi) glowBlob(ctx, 0, 0, 250, PALETTE.gold, 0.22);
     card(ctx, -bw / 2, -bh / 2, bw, bh, { r: 20, glow: isHi ? rgba(PALETTE.gold, 0.3) : undefined, register: false });
     // U6: register in SCREEN coords — the local rect put all four stage
-    // cards at (-150,-85), invisible to the guard (four phantom twins)
-    registerRect(`flow-card-${i}`, cx - bw / 2, y - bh / 2, bw, bh, 'content');
+    // cards at (-150,-85), invisible to the guard (four phantom twins).
+    // U-04: the registration widens with the zoom so the guard stays exact.
+    registerRect(`flow-card-${i}`, cx - (bw * zoom) / 2, y - (bh * zoom) / 2, bw * zoom, bh * zoom, 'content');
     setFont(ctx, 30, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = isHi ? PALETTE.goldDisplay : roomInk().ink;
     ctx.fillText(st.label, 0, -14);
     setFont(ctx, 24, 400, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
+    ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
     ctx.fillText(st.sub, 0, 30);
     ctx.restore();
     // the flow coins
@@ -2085,6 +2157,16 @@ export function capWaterfallScene(g: SceneCtx): void {
       r: 16,
       glow: isHi ? rgba(PALETTE.gold, 0.32) : undefined,
     });
+    // U-04 (F-09): the beat's row carries a gold seniority bar on its left
+    // edge — a visible per-beat delta beyond the glow, no new content.
+    if (isHi) {
+      ctx.save();
+      ctx.globalAlpha = clamp01((t - 420) / 400);
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, bx + (bw - w) / 2 - 14, y + 8, 7, bh - 16, 3.5);
+      ctx.fill();
+      ctx.restore();
+    }
     setFont(ctx, 34, 700, FONT_UI);
     ctx.textAlign = 'left';
     ctx.fillStyle = isHi ? PALETTE.goldDisplay : roomInk().ink;
@@ -2100,12 +2182,12 @@ export function capWaterfallScene(g: SceneCtx): void {
     const subFits = ctx.measureText(subs[i]).width <= w - 88 - labelW - 40;
     if (subFits) {
       setFont(ctx, 28, 400, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'right';
       ctx.fillText(subs[i], bx + (bw - w) / 2 + w - 44, y + bh / 2 + 4);
     } else {
       setFont(ctx, 28, 400, FONT_UI);
-      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'left';
       ctx.fillText(subs[i], subX0, y + bh / 2 + 27);
     }
@@ -2601,7 +2683,8 @@ export function pikToggleScene(g: SceneCtx): void {
       // live act on the frame's right column.
       drawStickmanV2(ctx, W * 0.80, H * 0.76, 1.6, t, {
         pose,
-        alpha: pp,
+        // F-08 (GHOST-FRAME LAW): no translucent-presenter frames.
+        alpha: pp > 0 ? Math.max(0.85, pp) : 0,
         look: -0.7,
         gazeY: -0.35,
         prop: 'coinStack',
@@ -2626,7 +2709,30 @@ export function fraudDocsScene(g: SceneCtx): void {
   const flags = (s.flags as string[]) ?? [];
   const alleged = String(s.mode ?? '') === 'alleged';
 
-  headline(g, entity, 110, 190);
+  // UPGRADE B (THE MASTHEAD LEAVES THE WATERMARK'S BAND): the entity title
+  // rode the camera at design y 190 — under the fraud chapters' hero push
+  // its cap band crossed the FIXED watermark's band (the TRICOLOR frame
+  // printed the two lockups on top of each other). The masthead now draws
+  // in SCREEN space, directly under the watermark (y 118) like sourceTag:
+  // fixed furniture never collides with fixed furniture, and the camera
+  // envelope cannot re-introduce the overlap.
+  {
+    ctx.save();
+    // screen-space masthead: undo the scene camera, keep the design-grid scale
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.scale(W / 1920, H / 1080);
+    setFont(ctx, 56, 700, FONT_DISPLAY);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = roomInk().ink;
+    ctx.fillText(entity, 96, 122);
+    const etw = ctx.measureText(entity).width;
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, 96, 138, etw * easeOutCubic(clamp01(t / 420)), 7, 3.5);
+    ctx.fill();
+    registerFixed('fraud-masthead', 96, 76, Math.max(240, etw), 72);
+    ctx.restore();
+    declareOnScreenHeadline(entity);
+  }
 
   // R4a (Premium Visual Audit — BREAK THE STAGING MONOCULTURE): odd scene
   // runs mirror the whole exhibit composition — the amount numeral moves to
@@ -2712,6 +2818,32 @@ export function fraudDocsScene(g: SceneCtx): void {
       ctx.lineTo(30, dy);
       ctx.stroke();
     }
+    // U-08 (THE PAPER CARRIES ITS OWN BODY): the exhibits shipped as blank
+    // skeletons — the accusation beat showed three gray strokes. Each paper
+    // now carries a letterhead band (header rule + tab) and ONE crimson
+    // markup tick per flag the beat names, drawn OVER the suspect lines
+    // (the red count IS the accusation — visual texture, no invented text,
+    // and the label zone at the paper's foot stays clear).
+    ctx.strokeStyle = 'rgba(31, 41, 66, 0.75)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(-70, -56);
+    ctx.lineTo(62, -56);
+    ctx.stroke();
+    ctx.fillStyle = 'rgba(31, 41, 66, 0.32)';
+    roundRect(ctx, -70, -64, 46, 6, 3);
+    ctx.fill();
+    const tickYs = [-34, -8, 18];
+    const tickN = Math.max(1, Math.min(3, flags.length || 1));
+    for (let tk = 0; tk < tickN; tk++) {
+      const ty = tickYs[tk];
+      ctx.strokeStyle = rgba(PALETTE.down, 0.85);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(-70, ty);
+      ctx.lineTo(30, ty);
+      ctx.stroke();
+    }
     // U-08: the label fits the paper's inner width (two lines, floor 22)
     ctx.textAlign = 'center';
     ctx.fillStyle = '#141B2E';
@@ -2759,7 +2891,8 @@ export function fraudDocsScene(g: SceneCtx): void {
       const pose = Stickman.poseAt(Math.max(0, t - 800), { gesture: 'present', speaking: false, seed: 41 });
       drawStickmanV2(ctx, flipFD ? W * 0.885 : W * 0.115, H * 0.66, 1.42, t, {
         pose,
-        alpha: profP,
+        // F-08 (GHOST-FRAME LAW): no translucent-presenter frames.
+        alpha: profP > 0 ? Math.max(0.85, profP) : 0,
         look: flipFD ? -0.6 : 0.6,
         gazeY: 0.25,
         variant: 'prof',
@@ -2812,8 +2945,12 @@ export function fraudDocsScene(g: SceneCtx): void {
   {
     // A8: the flag chips lift to the 28px register (they are the beat's
     // sourcing furniture and shipped under the label floor).
+    // UPGRADE B2 (THE LEFT-EDGE FLAG CLIP): the row's origin was a fixed
+    // design 110 — under the fraud chapters' hero push + negative drift the
+    // first chip's left edge crossed the frame ("nflated invoices"). The
+    // origin camera-compensates with the house keepOnScreenX law.
     setFont(ctx, 30, 600, FONT_UI);
-    let fx = 110, fy = 252;
+    let fx = keepOnScreenX(110, 90), fy = 252;
     flags.forEach((f, i) => {
       const fp = stagger(t, i, 240, 440, 900);
       if (fp <= 0) return;
@@ -2977,7 +3114,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
   // on the left margin; the declared hostTarget re-aims at the panel's
   // left-top area (script-side) so the point lands ON the curve.
   const lw = 640, lh = mode === 'stats' ? 330 : 420;
-  const lx = W * 0.335 - lw / 2;
+  let lx = W * 0.335 - lw / 2;
   const ly = mode === 'stats' ? 445 : H * 0.50 - lh / 2 + 10;
   const e1 = springTo(0, 1, Math.min(Math.max(t - 150, 0), 560), 175, 20);
   ctx.save();
@@ -3063,8 +3200,17 @@ export function valueLiquidityScene(g: SceneCtx): void {
 
   // RIGHT — the redemption queue card (F-04: compressed in stats mode, see left)
   const rw = 640, rh = mode === 'stats' ? 330 : 420;
-  const rx = W * 0.775 - rw / 2;
+  let rx = W * 0.775 - rw / 2;
   const ry = mode === 'stats' ? 445 : H * 0.50 - rh / 2 + 10;
+  // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the panel ORDER flips
+  // per mode — on gate/cap beats without a left-seated presenter, VALUATION
+  // seats right and the QUEUE left, so the five-mode run shows more than
+  // one composition. (Left-host beats keep the certified order: the script
+  // declares their hostTarget at the left panel, and a flip would strand
+  // the point across the frame.)
+  if ((mode === 'gate' || mode === 'cap') && (s.hostSlot as string | undefined) !== 'left') {
+    const tx = lx; lx = rx; rx = tx;
+  }
   // F-04: scale the queue's fixed vertical rhythm with the shorter card
   const qk = mode === 'stats' ? 330 / 420 : 1;
   const e2 = springTo(0, 1, Math.min(Math.max(t - 350, 0), 560), 175, 20);
@@ -3424,8 +3570,21 @@ export function checklistScene(g: SceneCtx): void {
     ctx.lineWidth = 3;
     roundRect(ctx, cbx - 22, iy - 34, 44, 44, 10);
     ctx.stroke();
-    const check = i < items.length - 1 ? clamp01(ip * 1.3 - 0.3) : 0;
+    // U-04 (F-09): the NEWEST item's box pops its gold check in the beat's
+    // last 18% — the checklist visibly advances into the next beat instead
+    // of holding one state for ~7s (the retention-pacing delta).
+    const newestPop = i === items.length - 1 && ip > 0.82 ? clamp01((ip - 0.82) / 0.18) : 0;
+    const check = i < items.length - 1 ? clamp01(ip * 1.3 - 0.3) : newestPop;
     if (check > 0) {
+      if (newestPop > 0 && check >= newestPop) {
+        // the one-beat gold ring on the newest box (the handoff event)
+        const hr = 1 - newestPop;
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.85 * hr);
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.arc(cbx, iy - 12, 34 + 18 * (1 - hr), 0, Math.PI * 2);
+        ctx.stroke();
+      }
       ctx.strokeStyle = PALETTE.goldDisplay;
       ctx.lineWidth = 5;
       ctx.lineCap = 'round';

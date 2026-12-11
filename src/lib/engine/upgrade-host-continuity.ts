@@ -98,7 +98,9 @@ export function drawSlotHost(
     Stickman.poseAt(Math.max(0, gt - WALK_MS), { gesture: 'idle', speaking: false, seed }),
     rigF, seed);
   const x = entrance.walking ? entrance.x : opts.hostX;
-  const alpha = entrance.walking ? clamp01(gt / 260) : 1;
+  // F-08 (GHOST-FRAME LAW): the walk entrance floors at 0.85 alpha —
+  // the translucent-walker frames read as broken renders at feed scale.
+  const alpha = entrance.walking ? Math.min(1, 0.85 + 0.15 * clamp01(gt / 650)) : 1;
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
     pose: entrance.walking ? entrance.pose : opts.pose,
     alpha,

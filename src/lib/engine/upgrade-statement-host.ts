@@ -34,9 +34,15 @@ export function drawStatementHostUpgraded(
     capX: number;
     capY: number;
     sag: number;
+    /** UPGRADE A (headline clearance): the measured line-2 text rect — the
+     *  fingertip must never enter it. Enforce-mode pointAt parks the
+     *  gesture hand on the rect's expanded boundary (40-60px clearance)
+     *  ONLY when the pose's own hand would cross it; the gesture stays
+     *  free otherwise. Pass undefined to keep the legacy free arm. */
+    textRect?: { x: number; y: number; w: number; h: number };
   }
 ): void {
-  const { W, H, t, beatT, d, sceneKey, capX, capY, sag } = opts;
+  const { W, H, t, beatT, d, sceneKey, capX, capY, sag, textRect } = opts;
   // A1/U1: `t` now carries the GROUP clock (bigTextScene passes g.sceneT),
   // so presence survives the beat boundary the reaction camera is already
   // crossing — the hostless pushed frame is gone. The landing squash keeps
@@ -62,6 +68,19 @@ export function drawStatementHostUpgraded(
     const taken = blendPose(hero, POSES.aha, 1);
     pose = blendPose(pose, taken, 0.55 * Math.max(0, takeW));
   }
+  // UPGRADE A (headline clearance — the far arm): the near arm is owned by
+  // the fist grip on the underline's end-cap, so the offending hand on the
+  // punchline is the FAR arm's gesture excursion. While a statement text
+  // rect is present, the far arm eases 75% toward its tucked rest angles —
+  // the fingertip can no longer reach the letters (the gesture keep-alive
+  // rides the near arm's accent strikes), and the body still breathes.
+  if (textRect) {
+    pose = {
+      ...pose,
+      lAU: 16 + (pose.lAU - 16) * 0.25,
+      lAL: -8 + (pose.lAL + 8) * 0.25,
+    };
+  }
 
   // the presence band: 1.55 rig on the quoteCard-certified ground
   const hostX = Math.max(W * 0.72, capX + 150);
@@ -78,5 +97,12 @@ export function drawStatementHostUpgraded(
     hostBody: true,
     parallax: true,
     contact: { x: capX, y: capY + 1 + sag, hand: 'fist', easeAt: 1100 },
+    // UPGRADE A: the gesture hand never enters the punchline's letters —
+    // enforce-mode pointAt flattens the hand against the expanded text
+    // rect's boundary only when it would cross (the engine's own
+    // 40-60px clearance band). Off-statement callers stay unchanged.
+    ...(textRect
+      ? { pointAt: { x: textRect.x - 60, y: textRect.y - 36, w: textRect.w + 120, h: textRect.h + 72, hand: 'point' as const, enforce: true } }
+      : {}),
   }, 31);
 }
