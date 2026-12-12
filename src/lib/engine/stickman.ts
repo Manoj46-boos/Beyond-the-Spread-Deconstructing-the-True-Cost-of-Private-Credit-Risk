@@ -124,9 +124,12 @@ export const POSES: Record<string, Pose> = {
   // PHASE-1 (100-judge report §11 Phase 1): pointR/pointL raise the dedicated
   // POINT glyph — the mitten with one extended index finger; present presents
   // with the plain mitten (the splay-fan palm is retired).
-  pointR: { ...base(), rAU: 78, rAL: 96, lAU: -8, lAL: -6, headTilt: -3, lean: 3, lLU: -8, rLU: 9, rLL: 5, rHand: 'point' },
-  pointL: { ...base(), lAU: -78, lAL: -96, rAU: 8, rAL: 6, headTilt: 3, lean: -2, lLU: -7, rLU: 9, rLL: 5, lHand: 'point' },
-  present: { ...base(), lAU: -26, lAL: -32, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1: the mitten presents
+  // F11 (V17 review — THE DOUBLE POINT): the free arm mirrored the strike
+  // direction on screen — both arms extended, a mechanical read. The free
+  // arm now hangs in a visible counterbalance (contralateral weight).
+  pointR: { ...base(), rAU: 78, rAL: 96, lAU: -20, lAL: -16, headTilt: -3, lean: 3, lLU: -8, rLU: 9, rLL: 5, rHand: 'point' },
+  pointL: { ...base(), lAU: -78, lAL: -96, rAU: 20, rAL: 16, headTilt: 3, lean: -2, lLU: -7, rLU: 9, rLL: 5, lHand: 'point' },
+  present: { ...base(), lAU: -14, lAL: -10, rAU: 54, rAL: 76, smile: 0.5, lean: 2, lLU: -8, rLU: 9, rLL: 6 }, // PHASE-1 mitten present; F11: far arm hangs, not mirrors
   think: { ...base(), rAU: 14, rAL: 150, lAU: -14, lAL: -10, headTilt: 5, browRaise: 0.35 },
   shrug: { ...base(), lAU: -66, lAL: -132, rAU: 68, rAL: 128, headTilt: 6, browRaise: 0.6, smile: 0.15 },
   wave: { ...base(), rAU: 104, rAL: 152, lAU: -8, lAL: -6, smile: 0.7, browRaise: 0.4 },
@@ -423,12 +426,12 @@ export class Stickman {
         if (opts.wordTimes && opts.words) {
           for (let wi = 0; wi < opts.wordTimes.length; wi++) {
             const d = opts.wordTimes[wi] - t;
-            if (d > 0 && d <= 200 && accentFire(opts.words[wi] ?? '')) {
+            if (d > 0 && d <= 260 && accentFire(opts.words[wi] ?? '')) { // F12/U6: the windup window widens 200 -> 260ms
               holdD = holdD === null ? d : Math.min(holdD, d);
             }
           }
         }
-        const stEff = holdD !== null ? st - (200 - holdD) : st;
+        const stEff = holdD !== null ? st - (260 - holdD) : st; // F12/U6: matches the widened window
         const anti = stEff < 150 ? Math.sin((stEff / 150) * Math.PI) * 0.45 : 0;
         const sT = Math.max(0, stEff - 150);
         // P1 — the same spring sampled 105ms late: the torso's lean delayed
@@ -520,13 +523,18 @@ export class Stickman {
         if (holdD !== null) {
           const dArmR2 = Math.abs(cyc.rAU - prevPose.rAU) + Math.abs(cyc.rAL - prevPose.rAL);
           const away = (dArmR2 >= Math.abs(cyc.lAU - prevPose.lAU) + Math.abs(cyc.lAL - prevPose.lAL)) ? -1 : 1;
-          const loadK = clamp01((200 - holdD) / 200) * 0.35;
+          // F12/U6 (V17 review — THE INVISIBLE WINDUP): the load rode 9
+          // degrees at 0.35 — ~3 degrees of counter-rotation, sub-pixel at
+          // the feed twin. The report's spec (-14 deg backswing) now ships:
+          // the load amplifies and the window widens, so the arm visibly
+          // draws BACK before every accent strike.
+          const loadK = clamp01((260 - holdD) / 260) * 0.9;
           pose = {
             ...pose,
-            lean: pose.lean + away * 5 * loadK,
-            rAU: pose.rAU + away * 9 * loadK,
-            lAU: pose.lAU - away * 9 * loadK,
-            rootY: pose.rootY + 2.5 * loadK,
+            lean: pose.lean + away * 8 * loadK,
+            rAU: pose.rAU + away * 14 * loadK,
+            lAU: pose.lAU - away * 14 * loadK,
+            rootY: pose.rootY + 3.5 * loadK,
           };
         }
         // beat-accent: a decaying forearm pulse on each word onset — the

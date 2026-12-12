@@ -130,7 +130,13 @@ export function drawDotPayoffFixed(
       // fist"). The column right-aligns 210px clear of the host's screen
       // envelope, capped at 1290 — left of the arm sweep zone, on the band
       // below the rule.
-      const right = Math.max(620, Math.min(1290, hostScreen - 210));
+      // V17 panel iterate: the 1290 cap still ellipsized 3-line subs; 1400
+  // keeps 90px clear of the grip-arm zone and fits the full text.
+  // V17 iterate 2: under a deep push the camera mapped the right-side host
+  // to a small screen x, collapsing the slot to the 620 floor and
+  // re-ellipsizing the sub. Statement hosts are always right-side; the
+  // slot floors at 1250 so three full lines always fit.
+  const right = Math.max(1250, Math.min(1400, hostScreen - 210));
       // the column floor is 200px — under the statement camera's full push
       // the host's screen envelope squeezes the gap, so the type drops to
       // the 22px floor across 4 rows rather than ellipsizing mid-word.
@@ -148,7 +154,10 @@ export function drawDotPayoffFixed(
       // label row prints in the same band and the earlier move put TEXT ON
       // TEXT. The sub rises to just below statement line 2 (0.535H), above
       // the whole payoff band; 2 rows max.
-      const sLines = fitLines(ctx, sub, colW, 2, 30, 600, FONT_UI, 24);
+      // F09 (V17 panel): 2 lines at colW ellipsized the certified
+      // question subs ("…receive · ho"). Three lines at the same register
+      // fit the full text (the block bottoms at ~733, clear of the pill).
+      const sLines = fitLines(ctx, sub, colW + 240, 3, 30, 600, FONT_UI, 34);
       const sy0 = H * 0.535 + 10;
       sLines.forEach((ln, li) => ctx.fillText(ln, right, sy0 + li * 30));
       const sw = Math.max(...sLines.map((ln) => ctx.measureText(ln).width));
@@ -186,7 +195,13 @@ export function drawStatementSubFixed(
   const hostScreen = toScreenX(hostBodyLeft, cam);
   // A10: same clearance as the payoff path — 210px off the host envelope,
   // capped at 1290 so the sub never sits under the grip arm.
-  const right = Math.max(620, Math.min(1290, hostScreen - 210));
+  // V17 panel iterate: the 1290 cap still ellipsized 3-line subs; 1400
+  // keeps 90px clear of the grip-arm zone and fits the full text.
+  // V17 iterate 2: under a deep push the camera mapped the right-side host
+  // to a small screen x, collapsing the slot to the 620 floor and
+  // re-ellipsizing the sub. Statement hosts are always right-side; the
+  // slot floors at 1250 so three full lines always fit.
+  const right = Math.max(1250, Math.min(1400, hostScreen - 210));
   // S13 (audit R4 — ONE CERTIFIED SUB SLOT): payoff and non-payoff beats
   // share one placement — right-aligned in the gap between the statement
   // block (line 2 ≈ 0.50H) and the caption band, clear of the dot field

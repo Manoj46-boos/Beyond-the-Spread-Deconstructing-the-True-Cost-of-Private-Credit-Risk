@@ -543,7 +543,15 @@ export function stampCardScene(g: SceneCtx): void {
     // PHASE-0 (Fix 2): the sub moves from cy+160 (0.49H — left the band
     // below it dead) to cy+180 with its own fade-in clock — it fills the
     // pre-host gap; the checkmark keeps its position (outside the word).
+    // F41 (V17 review): the sub drew at a fixed 40px with no measure — a
+    // long sub overflows the frame symmetrically. Shrink-to-fit (floor 26),
+    // matching the statement sub's law.
     setFont(ctx, 40, 600);
+    let subFs = 40;
+    while ((s.sub as string) && ctx.measureText(s.sub as string).width > W - 220 && subFs > 26) {
+      subFs -= 2;
+      setFont(ctx, subFs, 600);
+    }
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText(s.sub as string, cx, cy + 180);
     ctx.restore();
@@ -1070,7 +1078,10 @@ export function takeawaysScene(g: SceneCtx): void {
     const pts = (s.points as string[]) || [];
     const dn = s.dataNumber as { big: string; sub: string } | undefined;
     const titleLines = wrapText(ctx, s.title as string, cw - 260, 44, 700);
-    const pointLines = pts.map((pt) => wrapText(ctx, pt, cw - 260, 30, 600));
+    // F40 (V17 review): points wrapped measuring 30px but drew at 34px —
+    // drawn lines ran ~13% wider than measured and could spill ~69px past
+    // the card edge. Measure and draw at the SAME size.
+    const pointLines = pts.map((pt) => wrapText(ctx, pt, cw - 260, 34, 600));
     let ptGap = 36;
     let lineStep = 40;
     const stackH = (gap: number, step: number): number =>
@@ -1450,7 +1461,13 @@ export function commentPromptScene(g: SceneCtx): void {
   // A6/U10: the card grows to 196x140 and the text indents 34px from the
   // left edge — the grip fist wraps the card's edge and previously printed
   // OVER the first word of every row. 24px type (was 20) rides the floor.
-  const hcw = 196, hch = 140;
+  // F43 (V17 review): 24px rows on a 196px card rendered as texture at
+  // any scale. The card widens to 216x146 and the type starts at 28px —
+  // shrink-then-fit still guarantees the full comment fits.
+  const hcw = 216, hch = 146;
+  // V17 panel iterate: the card rides the host's hand at the right flank —
+  // clamp its center so the card never crosses the safe margin.
+  hcx = Math.min(hcx, 1860 - hcw / 2 - 10);
   const hop = clamp01((t - 500) / 500);
   // MARKET REVIEW A3 (THE PLANE LAW): the held card rides the figure's own
   // parallax plane (camState × 0.4) — card and grip travel together under
@@ -1477,11 +1494,11 @@ export function commentPromptScene(g: SceneCtx): void {
     roundRect(ctx, hcx - hcw / 2 + 34, hcy - hch / 2 + 14, 34, 5, 2.5);
     ctx.fill();
     // the comment text — shrink-then-fit across 4 rows (F-06: no ellipsis)
-    setFont(ctx, 24, 600);
+    setFont(ctx, 28, 600);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    fitLines(ctx, held, hcw - 64, 4, 24, 600, FONT_UI, 28).forEach((ln, i) => {
-      ctx.fillText(ln, hcx - hcw / 2 + 46, hcy - hch / 2 + 42 + i * 28);
+    fitLines(ctx, held, hcw - 60, 4, 28, 600, FONT_UI, 30).forEach((ln, i) => {
+      ctx.fillText(ln, hcx - hcw / 2 + 44, hcy - hch / 2 + 44 + i * 30);
     });
     ctx.restore();
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
@@ -1769,7 +1786,10 @@ export function endScreenScene(g: SceneCtx): void {
       // 137-225 — the box at x 730 clears it horizontally) and above the
       // teaser card (y 270). The standard channel-page pattern — subscribe
       // element beside the channel identity — and structurally unplatable.
-      const bx = 728, by = 92, bw = 430, bh = 84;
+      // F42 (V17 review): the box spanned x 728-1158 — 102px past the
+      // left-55% law this scene declares. It moves to x 626 so its right
+      // edge lands exactly ON the 55% line (1056).
+      const bx = 676, by = 92, bw = 380, bh = 84; // V17 iterate: clears the lockup, still ends on the 55% line
       registerRect('endScreen:subscribe', bx - 6, by, bw + 6, bh + 14);
       // PANEL-12 / P3-3: one-light rule — the box's shadow falls
       // lower-left like the CTA chip's.

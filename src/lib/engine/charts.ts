@@ -137,6 +137,10 @@ function yBounds(opts: LineChartOpts): [number, number] {
       if (v > max) max = v;
     }
   }
+  // F52 (V17 review): an empty series left min/max at Infinity — every
+  // downstream path scaled NaN and the chart drew nothing or garbage.
+  // Empty data renders an honest flat unit range instead.
+  if (!Number.isFinite(min) || !Number.isFinite(max)) return [0, 1];
   if (opts.band) {
     min = Math.min(min, opts.band.from);
     max = Math.max(max, opts.band.to);
@@ -266,7 +270,10 @@ export function lineChart(ctx: CanvasRenderingContext2D, opts: LineChartOpts): v
   if (!ticks.length) ticks.push(Math.round((yMin + yMax) / 2));
   for (const v of ticks) {
     const gy = y + h - ((v - yMin) / span) * h;
-    const isBase = v === ticks[ticks.length - 1];
+    // F51 (V17 review): the 'solid baseline' marked ticks[LAST] — the TOP
+    // tick (yMax), so the plot's floor floated dashed with no anchor. The
+    // base is the FLOOR tick (index 0); the top stays dashed.
+    const isBase = v === ticks[0];
     // V1 FIX: gridlines 0.35 → 0.5 — the plot's structural ink rises with
     // the register pass; grids read as drawn structure, not a smudge.
     ctx.strokeStyle = rgba(PALETTE.grid, 0.5);
@@ -1153,9 +1160,13 @@ export function pieChart(
     setFont(ctx, Math.round(r * 0.52), 700);
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(opts.centerBig, cx, cy - 6);
-    setFont(ctx, Math.round(r * 0.13), 600);
+    // F46 (V17 review): the subtitle scaled to r*0.13 — ~23px at the
+    // film's pie radii, dead at the feed. A 30px floor with a measured
+    // shrink so it never outruns the donut hole.
+    const subFs = Math.max(30, Math.round(r * 0.13));
+    setFont(ctx, subFs, 600);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('of the whole', cx, cy + r * 0.26);
+    ctx.fillText('of the whole', cx, cy + Math.min(r * 0.26, r - subFs * 0.8));
     ctx.restore();
   }
   void t;
@@ -1227,7 +1238,9 @@ export function barRow(
   // crisp ink edge on every row, not just the muted ones.
   // F-15: a ~0 value drew a 30px stub — the bar lied by 30px. Near-zero
   // values now draw no bar at all (the track alone reads as "zero").
-  const bwEff = bw <= Math.max(2, maxV * 0.01) ? 0 : Math.max(30, bw);
+  // F52 (V17 review): the spring's overshoot pushed the fill ~0.6% past
+  // the track. The fill caps at the track width.
+  const bwEff = bw <= Math.max(2, maxV * 0.01) ? 0 : Math.min(w, Math.max(30, bw));
   ctx.fillStyle = cFill;
   if (bwEff > 0) {
     roundRect(ctx, x, by, bwEff, 30, 15);
@@ -1244,21 +1257,24 @@ export function barRow(
     impactRing(ctx, x + (value / maxV) * w, by + 15, opts.t as number, opts.landT as number, 60, 1, c);
   }
   // value text
+  // F46/F47 (V17 review): the 26px numeral sat under the file's own 34px
+  // floor (dead 34px block above it, overwritten immediately) and the '+'
+  // prefix was hardcoded — a declining value printed "+-3%". ONE 34px
+  // sign-aware numeral: '+' positive, '\u2212' negative, bare at zero.
   const isGold = tone === 'gold';
+  const sign = value > 0 ? '+' : value < 0 ? '\u2212' : '';
   setFont(ctx, 34, 700);
-  ctx.fillStyle = isGold ? PALETTE.goldDeep : muted ? PALETTE.ink : c;
+  ctx.fillStyle = roomInk().ink;
   ctx.textAlign = 'left';
   // F-15b: at ~full bars the value numeral used to overrun the track/card.
   // Long bars draw the numeral INSIDE the cap (right-aligned); short bars
   // keep it right of the cap.
-  setFont(ctx, 26, 700);
-  ctx.fillStyle = roomInk().ink;
   if (bwEff > w * 0.86) {
     ctx.textAlign = 'right';
-    ctx.fillText(`+${value}${suffix}`, x + bwEff - 14, by + 25);
+    ctx.fillText(`${sign}${Math.abs(value)}${suffix}`, x + bwEff - 14, by + 26);
     ctx.textAlign = 'left';
   } else {
-    ctx.fillText(`+${value}${suffix}`, x + bwEff + 18, by + 25);
+    ctx.fillText(`${sign}${Math.abs(value)}${suffix}`, x + bwEff + 18, by + 26);
   }
   // optional tag chip
   if (opts.tag) {
@@ -1292,8 +1308,11 @@ export function barRow(
       ctx.fillStyle = PALETTE.goldWash;
       roundRect(ctx, chipX, chipY, chipW, 34, 17);
       ctx.fill();
-      // F-06: goldDeep on goldWash measured ~1.7:1 — darkened token reads ≥ 4.5:1.
-      ctx.fillStyle = '#7A5A12';
+      // F49 (V17 review): the darkened token #7A5A12 was tuned for a LIGHT
+      // wash — goldWash is the NAVY #31406B, so this measured ~1.6:1. The
+      // chip ink rides goldDisplay (~7:1 on the navy wash), the house chip
+      // grammar everywhere else in the film.
+      ctx.fillStyle = PALETTE.goldDisplay;
       ctx.fillText(opts.tag, chipX + 15, chipY + 24);
       ctx.globalAlpha = 1;
     }
@@ -1466,7 +1485,7 @@ export function gauge(
   // End labels now sit at r+58; mid labels keep r+34 (they sit between
   // ticks, clear of the ring).
   setFont(ctx, TYPE_FLOOR, 600); // v9 (D-07): 24→28 floor
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillStyle = roomInk().inkFaint; // F50: room-aware ink
   ctx.textAlign = 'center';
   for (let v = 0; v <= 100; v += 25) {
     const a = lerp(a0, a1, v / 100);
@@ -1683,7 +1702,11 @@ export function statCard(
   ctx.textAlign = 'left';
   ctx.textBaseline = 'alphabetic';
   let bigText = big;
-  if (opts.bigIsNumber) {
+  // F48 (V17 review): the digit-strip parse concatenated RANGE strings —
+  // "$700\u2013730B" parsed to 700730 and the card counted up printing
+  // garbage. Ranges (digit-digit separator) count as TEXT, never numbers.
+  const isRangeStr = /\d\s*[\u2013\u2014-]\s*\d|\d\s+to\s+\d/i.test(big);
+  if (opts.bigIsNumber && !isRangeStr) {
     const v = parseFloat(big.replace(/[^0-9.\-]/g, ''));
     if (!Number.isNaN(v)) {
       const decimals = opts.decimals ?? (String(v).includes('.') ? 1 : 0);
@@ -1790,7 +1813,7 @@ export function sourceTag(
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalAlpha = alpha;
   setFont(ctx, TYPE_FLOOR, 400);
-  ctx.fillStyle = PALETTE.inkFaint;
+  ctx.fillStyle = roomInk().inkFaint; // F50: room-aware ink, not the hardcoded global
   ctx.textAlign = 'right';
   const txt = `Source: ${source}`;
   const tw = ctx.measureText(txt).width;

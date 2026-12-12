@@ -13,6 +13,7 @@
 import { clamp01, hash01, hashRange, drift } from './easing';
 import { PALETTE, rgba } from './theme';
 import { camState } from './effects';
+import { guardRects } from './collision';
 
 export const PARTICLE_CAP = 120;
 
@@ -134,10 +135,19 @@ export function drawParticles(
   if (kind === 'none') return;
   const budget = kind === 'dust' ? 64 : kind === 'heat' ? 48 : kind === 'gold' ? 56 : 44;
   const n = Math.min(budget, PARTICLE_CAP);
+  // F15b (V17 review): the layer's own header promises “under every
+  // reading surface”, but the draw call sits OVER the data panels. The
+  // motes now skip the frame's registered content rects (the panels,
+  // cards and pills — 12px pad) so atmosphere textures the ROOM, never
+  // the data.
+  const rects = guardRects().filter((r) => r.cls !== 'host' && r.cls !== 'contact');
+  const overContent = (x: number, y: number): boolean =>
+    rects.some((r) => x > r.x - 12 && x < r.x + r.w + 12 && y > r.y - 12 && y < r.y + r.h + 12);
   ctx.save();
   for (let i = 0; i < n; i++) {
     const p = particle(i, t, W, H, kind, seed);
     if (!p || p.alpha < 0.01) continue;
+    if (overContent(p.x, p.y)) continue;
     // on the dark room every mote is LIT: a soft glow under the disc
     ctx.fillStyle = rgba(p.color, p.alpha * 0.35);
     ctx.beginPath();

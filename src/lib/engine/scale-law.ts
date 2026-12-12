@@ -43,9 +43,12 @@ export const HOST_SCALE_TIERS: Record<ScaleTier, TierRule> = {
 };
 
 /**
- * The rig's natural height in LOCAL units: legs (U_LEG 54 + L_LEG 50) +
- * torso 78 + neck-to-crown (head centre 40 above the torso top + head
- * ry 42 + chin 4). Kept in one place so scenes convert rig → px honestly.
+ * The rig's natural height in LOCAL units. F59 (V17 review): the derivation
+ * cited legs "54 + 50" and torso 78 — stale values contradicting the drawn
+ * rig (stickman-v2.ts: U_LEG 50 + L_LEG 46, TORSO 84). The parts now read
+ * from the actual rig: 50 + 46 + 84 + neck-to-crown 78 = 258 (the total was
+ * always correct; only the cited segments were stale). One source of truth
+ * so scenes convert rig → px honestly.
  */
 export const STICK_BASE_HEIGHT = 258;
 

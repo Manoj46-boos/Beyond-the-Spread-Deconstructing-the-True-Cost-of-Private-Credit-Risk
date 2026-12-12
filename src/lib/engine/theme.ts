@@ -166,18 +166,25 @@ export function fitLines(
   leading: number,
 ): string[] {
   let s = size;
-  while (s >= 18) {
+  // F51 (V17 review): the loop floored at 18px while setFont clamps at the
+  // 22px TYPE_FLOOR — measured widths never matched drawn widths. The
+  // measure floor now matches the render floor.
+  while (s >= 22) {
     setFont(ctx, s, weight, family);
     const ls = wrapTextLocal(ctx, text, maxW);
     if (ls.length <= maxLines) return ls;
     s -= 2;
   }
-  setFont(ctx, 18, weight, family);
+  setFont(ctx, 22, weight, family);
   const ls = wrapTextLocal(ctx, text, maxW);
   if (ls.length <= maxLines) return ls;
   const out = ls.slice(0, maxLines);
+  // F09/U1 (V17 review): the fallback sliced mid-word — a statement frame
+  // once rendered "what changed · what did the lender receive · ho…". The
+  // break lands on the last whole WORD of the final line instead.
   const last = out[maxLines - 1];
-  out[maxLines - 1] = last.length > 4 ? last.slice(0, last.length - 1) + '…' : last + '…';
+  const cutAt = last.lastIndexOf(' ');
+  out[maxLines - 1] = (cutAt > 4 ? last.slice(0, cutAt) : last).trimEnd() + ' …';
   return out;
 }
 
@@ -859,17 +866,19 @@ export function drawRoomRail(
     ];
     chips.forEach(([fx, label, col]) => {
       const tx = W * fx;
+      // F10 (V17 review): 22px numerals in the odds rail — below the film's
+      // own floors and dead at the feed twin. 28px in a wider chip.
       ctx.fillStyle = rgba(PALETTE.chipBg, 0.9);
-      roundRect(ctx, tx, fy - 10, 118, 36, 9);
+      roundRect(ctx, tx, fy - 13, 138, 42, 10);
       ctx.fill();
       ctx.strokeStyle = rgba(col, 0.7);
       ctx.lineWidth = 2.5;
-      roundRect(ctx, tx, fy - 10, 118, 36, 9);
+      roundRect(ctx, tx, fy - 13, 138, 42, 10);
       ctx.stroke();
       ctx.fillStyle = col;
-      setFont(ctx, 22, 700, FONT_UI);
+      setFont(ctx, 28, 700, FONT_UI);
       ctx.textAlign = 'center';
-      ctx.fillText(label, tx + 59, fy + 15);
+      ctx.fillText(label, tx + 69, fy + 18);
     });
   }
 

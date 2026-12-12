@@ -51,6 +51,27 @@ export const SCENE_PROPS: Record<string, string[]> = {
   endScreen: [],
   recapSplit: ['motto'],
   paradoxResolve: [],
+  // F58 (V17 review): the table covered 6 of the 24 shipped scene types —
+  // the validator reported "(unknown scene type)" for most of the film.
+  // The credit-film types join with the props their scenes actually read.
+  letterReveal: ['mode', 'big', 'sub', 'cap', 'stamp', 'opening'],
+  chainFlow: ['mode', 'title', 'nodes', 'highlight', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostHand', 'hostChips'],
+  loanTicket: ['mode', 'title', 'highlight', 'hostSlot', 'hostX', 'hostRig', 'hostHand', 'hostTarget', 'hostChips'],
+  upstreamFlow: ['mode', 'title', 'highlight', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  seesaw: ['mode', 'title', 'hostSlot', 'hostX', 'hostHand', 'hostTarget', 'hostReact', 'hostChips'],
+  defaultGrid: ['mode', 'title', 'count', 'defaults', 'recovery', 'counters', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  defaultMix: ['mode', 'title', 'total', 'totalLabel', 'bars', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  capWaterfall: ['mode', 'title', 'layers', 'highlight', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  covenantClock: ['mode', 'mode2', 'title', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  covLiteShift: ['mode', 'title', 'bars', 'caption', 'hostSlot', 'hostX', 'hostTarget', 'hostChips'],
+  leverageMath: ['mode', 'title', 'hostSlot', 'hostX', 'hostTarget', 'hostChips'],
+  pikToggle: ['mode', 'title', 'hostSlot', 'hostX', 'hostTarget', 'hostChips'],
+  fraudDocs: ['mode', 'entity', 'amount', 'amountLabel', 'chain', 'flags', 'hostSlot', 'hostX', 'hostTarget', 'hostChips'],
+  maturityWall: ['bars', 'caption', 'big', 'bigLabel', 'title', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  valueLiquidity: ['mode', 'title', 'stats', 'gate', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  returnColumns: ['mode', 'title', 'cols', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
+  checklist: ['mode', 'title', 'focus', 'items', 'hostSlot', 'hostX', 'hostTarget', 'hostChips'],
+  chipsRow: ['title', 'kicker', 'chips', 'focus', 'hostSlot', 'hostX', 'hostRig', 'hostTarget', 'hostChips'],
 };
 
 /**

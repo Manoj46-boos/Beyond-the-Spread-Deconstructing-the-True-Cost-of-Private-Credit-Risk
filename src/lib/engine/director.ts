@@ -456,8 +456,9 @@ function cameraV2(
   if (gt < 300) {
     const dir = groupIdx % 2 === 0 ? 1 : -1;
     const whip = 1 - easeOutCubic(clamp01(gt / 300));
-    // BLUEPRINT Phase 5 (report §11): the whip-truck doubles 40 -> 90px
-    // (AMP.whipPx) — scene entries land as an operator's settle, paired
+    // F56 (V17 review): the old comment claimed a 90px whip; the code
+    // ships AMP.whipPx = 40. Comment now states the real value: a 40px
+    // whip-truck — scene entries land as an operator's settle, paired
     // with the Phase-4 smear on the slam cuts.
     camX += dir * AMP.whipPx * whip;
     camY += 4 * whip;
@@ -586,10 +587,18 @@ function cameraV2(
   // function of the current scale, and sits BEFORE the reaction push (the
   // reaction is a guard-exempt close-up beat that may crop by design).
   {
-    const edge = 960 - 900 * camScale;
-    if (edge > 0) {
-      if (camX > edge) camX = edge;
-      if (camX < -edge) camX = -edge;
+    // F53 (V17 review): the clamp skipped entirely once 960 - 900*scale
+    // went non-positive (scale > 1.0667) — deep pushes had NO edge
+    // protection (the “onceptual…” defect class). The bounds now come
+    // from the real content extremes (design 110..1810, 20px margin);
+    // when both cannot clear, the title side keeps its protection.
+    const lo = 850 * camScale - 940;
+    const hi = 940 - 850 * camScale;
+    if (lo > hi) {
+      if (camX < lo) camX = lo;
+    } else {
+      if (camX > hi) camX = hi;
+      if (camX < lo) camX = lo;
     }
   }
   // PANEL-12 / P2-6 (report §14.6): THE REACTION SHOT — a held-expression
@@ -1209,7 +1218,11 @@ export function drawFrame(
   // it stops competing by fading to HALF ALPHA. The occupancy metric reads
   // the frame's own registered rects (the chrome registers separately, so
   // it never measures itself).
-  const chromeA = registeredAreaFraction(1920, 1080) < 0.18 ? 0.5 : 1;
+  // F04/U9 (V17 review): the chrome alpha STEPPED 1 -> 0.5 in one frame at
+  // every dense-to-sparse cut — a recurring flicker on the watermark and
+  // progress bar. It now eases over ~250ms; a frame-time jump > 400ms (a
+  // scrub or a seek) snaps instead of easing, so determinism survives.
+  const chromeA = smoothChrome(registeredAreaFraction(1920, 1080) < 0.18 ? 0.5 : 1, t);
   {
     const rf = getRoomFamily();
     if (rf) {
@@ -1286,6 +1299,8 @@ export function drawFrame(
       // F4 (PREMIUM FIX PACK): the 0.8 DOF + 0.22 white veil read as FOG on
       // the film's loudest beats (the c4-question strip shows the serif
       // dissolving under milk). The register halves: DOF 0.4, veil 0.10 —
+      // (F56: the veil is NAVY #0B1326, not ivory as an older comment
+      // claimed; the values below are the shipped truth.)
       // the close-up reads through focus + face scale, not through wash.
       dofPass(ctx, W, H, rP * 0.4, { x: cx, y: cy, r: 420 * (W / 1920) * k });
       const veil = ctx.createRadialGradient(cx, cy, 340 * (W / 1920) * k, cx, cy, 1250 * (W / 1920) * k);
@@ -1414,102 +1429,6 @@ export function drawFrame(
   // pixels actually received (hero moves included)
   if (collisionGuard.enabled) setGuardCamera(guardCamState.dx, guardCamState.dy, guardCamState.scale);
 
-  // chapter card overlay (before captions so captions stay readable on top)
-  for (const cc of tl.chapterCards) {
-    if (t >= cc.startMs && t < cc.endMs) {
-      // chapter cards intentionally cover the frame — the guard must not
-      // read the covered scene content as a collision (P0-1)
-      setGuardOverlay(true);
-      const cct = t - cc.startMs;
-      const overall = clamp01(t / tl.durationMs);
-      // v8: the K-WIPE — the brand's own transition. A giant soft K sweeps
-      // across the frame behind the card content for the first 420ms of
-      // every chapter card: an owned piece of motion grammar that no
-      // template video has. Cheap (one clipped drawK), deterministic.
-      kWipe(ctx, W, H, cct);
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
-    }
-  }
-
-  // chapter label (first seconds of each chapter, except during chapter card)
-  const chIdx = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);
-  if (chIdx >= 0) {
-    const chT = t - tl.chapters[chIdx].startMs;
-    const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
-    if (!inCard && chT < 5000 && chIdx > 0) {
-      // C3 FIX: the chapter label rides the sparse-frame chrome fade.
-      if (chromeA < 1) {
-        ctx.save();
-        ctx.globalAlpha = chromeA;
-        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
-        ctx.restore();
-      } else {
-        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
-      }
-    }
-  }
-
-  // captions
-  // v9 (report P0-2): host scenes draw a ONE-ROW pill (6-word window) — the
-  // host figure lives in the lower third and a 2-row pill's top edge at
-  // y≈796 used to plate his feet (defect D-02, now also prevented by the
-  // raised host grounds and asserted by the collision guard).
-  // PLAYBOOK D3 follow-up: splitNumbers joins the 1-row class — its
-  // statement chip band (rect bottom 804) sat inside the 2-row pill's
-  // camera envelope (776) on wide-caption frames; a single 6-word row
-  // (top 864) clears the chip by 60px.
-  const isHostScene = beat.beat.scene.type === 'host';
-  // PHASE-6 (report Table 2 receipt 7): the end screen joins the 1-row
-  // caption class — its SUBSCRIBE strip owns the below-pill band, and a
-  // 2-row caption pill descended into it (the audit frame caught both
-  // texts fighting). One row keeps the pill high; the strip keeps its band.
-  const isOneRowScene =
-    isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
-  drawCaptions(ctx, W, H, t, tl.captionLines, {
-    mode: opts.captions,
-    maxRows: isOneRowScene ? 1 : 2,
-    maxWords: isOneRowScene ? 6 : 8,
-    // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
-    // dedup — while a scene's serif headline is on screen, the karaoke
-    // pill stands down for windows that repeat its words.
-    dedup: true,
-  });
-
-  // watermark — PANEL-10 (guard v2): drawn BEFORE collectViolations so its
-  // registerFixed() band is part of this frame's obstacle set (the old
-  // order collected first, so the watermark could never be checked). The
-  // watermark sits top-left; nothing else paints over it, so the reorder
-  // has no visual effect.
-  // C3 FIX: the watermark and progress bar ride the same sparse-frame fade
-  // (half alpha below the 18% content floor).
-  if (opts.watermark) {
-    if (chromeA < 1) {
-      ctx.save();
-      ctx.globalAlpha = chromeA;
-      drawWatermark(ctx, W, opts.channelName);
-      ctx.restore();
-    } else {
-      drawWatermark(ctx, W, opts.channelName);
-    }
-  }
-
-  // progress bar + chapter ticks
-  if (opts.progressBar) {
-    const fracs = tl.chapters.slice(1).map((c) => c.startMs / tl.durationMs);
-    if (chromeA < 1) {
-      ctx.save();
-      ctx.globalAlpha = chromeA;
-      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
-      ctx.restore();
-    } else {
-      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
-    }
-  }
-
-  // v9 (P0-1): stash this frame's violations for the harness to read
-  // (pill + fixed furniture + frame edges — guard v2, PANEL-10)
-  if (collisionGuard.enabled) collectViolations();
-
   // v8 finishing: grain (film texture, not noise) and a bright vignette.
   // AUDIT-ROUND-2 (fix 25 — GRAIN REGISTER): the one-size 0.85 grain on
   // character frames fought the small type (the panel: "grain stops
@@ -1571,6 +1490,110 @@ export function drawFrame(
   // gradient survives the post stack and the brand's blue-black reads.
   lightVignette(ctx, W, H, [0, 1, 4, 5, 6, 7].includes(beat.chapter) ? 0.13 : 0.17);
 
+  // F55 (V17 review): captions drew ON TOP of the chapter card — the
+  // outgoing beat's karaoke pill plating the interstitial. Captions now
+  // draw BEFORE the card so the card owns its 900ms window.
+  // captions
+  // v9 (report P0-2): host scenes draw a ONE-ROW pill (6-word window) — the
+  // host figure lives in the lower third and a 2-row pill's top edge at
+  // y≈796 used to plate his feet (defect D-02, now also prevented by the
+  // raised host grounds and asserted by the collision guard).
+  // PLAYBOOK D3 follow-up: splitNumbers joins the 1-row class — its
+  // statement chip band (rect bottom 804) sat inside the 2-row pill's
+  // camera envelope (776) on wide-caption frames; a single 6-word row
+  // (top 864) clears the chip by 60px.
+  const isHostScene = beat.beat.scene.type === 'host';
+  // PHASE-6 (report Table 2 receipt 7): the end screen joins the 1-row
+  // caption class — its SUBSCRIBE strip owns the below-pill band, and a
+  // 2-row caption pill descended into it (the audit frame caught both
+  // texts fighting). One row keeps the pill high; the strip keeps its band.
+  const isOneRowScene =
+    isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
+  drawCaptions(ctx, W, H, t, tl.captionLines, {
+    mode: opts.captions,
+    maxRows: isOneRowScene ? 1 : 2,
+    maxWords: isOneRowScene ? 6 : 8,
+    // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
+    // dedup — while a scene's serif headline is on screen, the karaoke
+    // pill stands down for windows that repeat its words.
+    dedup: true,
+  });
+
+  // chapter card overlay (after captions — the card covers its window)
+  for (const cc of tl.chapterCards) {
+    if (t >= cc.startMs && t < cc.endMs) {
+      // chapter cards intentionally cover the frame — the guard must not
+      // read the covered scene content as a collision (P0-1)
+      setGuardOverlay(true);
+      const cct = t - cc.startMs;
+      const overall = clamp01(t / tl.durationMs);
+      // v8: the K-WIPE — the brand's own transition. A giant soft K sweeps
+      // across the frame behind the card content for the first 420ms of
+      // every chapter card: an owned piece of motion grammar that no
+      // template video has. Cheap (one clipped drawK), deterministic.
+      kWipe(ctx, W, H, cct);
+      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+    }
+  }
+
+  // chapter label (first seconds of each chapter, except during chapter card)
+  const chIdx = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);
+  if (chIdx >= 0) {
+    const chT = t - tl.chapters[chIdx].startMs;
+    const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
+    if (!inCard && chT < 5000 && chIdx > 0) {
+      // C3 FIX: the chapter label rides the sparse-frame chrome fade.
+      if (chromeA < 1) {
+        ctx.save();
+        ctx.globalAlpha = chromeA;
+        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
+        ctx.restore();
+      } else {
+        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
+      }
+    }
+  }
+
+  // watermark — PANEL-10 (guard v2): drawn BEFORE collectViolations so its
+  // registerFixed() band is part of this frame's obstacle set (the old
+  // order collected first, so the watermark could never be checked). The
+  // watermark sits top-left; nothing else paints over it, so the reorder
+  // has no visual effect.
+  // C3 FIX: the watermark and progress bar ride the same sparse-frame fade
+  // (half alpha below the 18% content floor).
+  if (opts.watermark) {
+    if (chromeA < 1) {
+      ctx.save();
+      ctx.globalAlpha = chromeA;
+      drawWatermark(ctx, W, opts.channelName);
+      ctx.restore();
+    } else {
+      drawWatermark(ctx, W, opts.channelName);
+    }
+  }
+
+  // progress bar + chapter ticks
+  if (opts.progressBar) {
+    const fracs = tl.chapters.slice(1).map((c) => c.startMs / tl.durationMs);
+    if (chromeA < 1) {
+      ctx.save();
+      ctx.globalAlpha = chromeA;
+      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
+      ctx.restore();
+    } else {
+      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
+    }
+  }
+
+  // v9 (P0-1): stash this frame's violations for the harness to read
+  // (pill + fixed furniture + frame edges — guard v2, PANEL-10)
+  if (collisionGuard.enabled) collectViolations();
+
+  // (F54: the grain + vignette pass moved ABOVE the reading surfaces —
+  // it used to composite over captions, watermark, progress bar and
+  // chapter cards. Atmosphere textures the ROOM; the reading surfaces
+  // stay clean.)
+
   // global fades: from ink at start, to ink at end
   // P1-8 (report §12.8): the cold-open white fade 600ms → 180ms. The 600ms
   // fade held the frame at half-white while the K was already trying to
@@ -1589,8 +1612,15 @@ export function drawFrame(
   // read as a blank light slide with a small logo on a midnight brand.
   // Frame 0 is now the brand plate itself: full-bleed navy, a 300px K
   // lockup, the serif channel title and the film's promise line.
-  const fadeIn = 1 - clamp01(t / 320);
-  const fadeOut = clamp01((t - (tl.durationMs - 1100)) / 1100);
+  // F57/U12 (V17 review): the plate cleared at 320ms — the brand mark
+  // never got a hold. It holds 900ms; the first scene's entrance runs
+  // under it (the U-07a backdating already supports this).
+  const fadeIn = 1 - clamp01(t / 900);
+  // F14/U12 (V17 review): the global fade-out blanked the end screen's
+  // final 1.1s to a near-black plate — the film's strongest CTA surface
+  // thrown away. The end-screen beat no longer fades; it owns its exit.
+  const inEndScreen = beat?.beat.scene.type === 'endScreen';
+  const fadeOut = inEndScreen ? 0 : clamp01((t - (tl.durationMs - 1100)) / 1100);
   const veil = Math.max(fadeIn, fadeOut);
   if (veil > 0.001) {
     // S15 (Premium Visual Audit): the fade-out rode PALETTE.ink — ivory on
@@ -1617,6 +1647,16 @@ export function drawFrame(
     }
   }
   ctx.restore();
+}
+
+// F04: eased fixed-chrome alpha — forward playback eases, seeks snap.
+let chromeEase = { t: -1e9, v: 1 };
+function smoothChrome(target: number, tMs: number): number {
+  const dt = tMs - chromeEase.t;
+  if (dt < 0 || dt > 400) { chromeEase = { t: tMs, v: target }; return target; }
+  const k = 1 - Math.pow(0.0025, dt / 250);
+  chromeEase = { t: tMs, v: chromeEase.v + (target - chromeEase.v) * k };
+  return chromeEase.v;
 }
 
 /** Draws a nice idle frame for the UI preview before timeline exists. */

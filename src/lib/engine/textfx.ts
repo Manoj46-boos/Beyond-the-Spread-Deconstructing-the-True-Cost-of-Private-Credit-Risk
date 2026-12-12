@@ -236,8 +236,10 @@ export function drawCaptions(
     if (dups.length >= 2) dimWords = new Set(dups);
   }
 
-  const rowH = fontSize + 22;
-  const totalH = rows.length * rowH + 24;
+  // F44 (V17 review): rowH fontSize+22 put the 2-row pill's top at 796 —
+  // 4px above the 800 caption-zone line the scenes reserve. Tightened.
+  const rowH = fontSize + 16;
+  const totalH = rows.length * rowH + 20;
   const baseY = style.baseY ?? H - 128; // clear of the 8px progress bar + safe margin
   // PANEL-10: first row carries the leading mark, last row the trailing one
   // (a single row can carry both).
@@ -736,7 +738,9 @@ export function drawChapterCard(
     // as a smudge at feed scale; 0.85 clears the feed's figure floor while
     // keeping the left lane.
     const w = walkIn(t, -90, 170, 1250, arrivePose, 0.85, 3);
-    drawStickmanV2(ctx, w.x, sy + 58, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
+    // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
+    // guide on the card's lower lane, clear of the reserved zone.
+    drawStickmanV2(ctx, w.x, sy + 30, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }
   ctx.restore();

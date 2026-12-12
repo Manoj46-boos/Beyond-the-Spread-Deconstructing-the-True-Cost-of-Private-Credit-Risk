@@ -125,7 +125,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'This is where a lot of the private-credit debate goes wrong.',
         pauseAfter: 550,
-        scene: P('host', 'c1-host', { stance: 'center' }),
+        scene: P('host', 'c1-host', { hostChips: [{ big: '10% / 5%', label: 'requested vs repurchased', tone: 'gold' }], stance: 'center' }),
       },
       {
         vo: 'The sales pitch compresses everything into one attractive word: yield. The alarmist version compresses everything into another word: collapse.',
@@ -172,7 +172,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "Family offices do not need to be told that a higher number is attractive. The more interesting question is why this particular source of income has become difficult to ignore.",
         pauseAfter: 600,
-        scene: P('host', 'c2-host', { stance: 'left' }),
+        scene: P('host', 'c2-host', { hostChips: [{ big: '48%', label: 'Campden/RBC priority: liquidity', tone: 'up' }, { big: 'HIGH', label: 'sub-IG share of the book', tone: 'gold' }], stance: 'left' }),
       },
       {
         vo: "Campden Wealth and RBC's 2025 North American family-office research described private credit as attractive because sub-investment-grade borrowers were prepared to offer high nominal interest rates. In that same survey, improving liquidity was a primary investment objective for 48 percent of respondents.",
@@ -237,7 +237,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is not a marketing invention. It is a genuine financing service.',
         pauseAfter: 550,
-        scene: P('host', 'c2-host2', { stance: 'center' }),
+        scene: P('host', 'c2-host2', { hostChips: [{ big: '8.6%', label: 'illustrative all-in coupon', tone: 'gold' }], stance: 'center' }),
       },
       {
         vo: "But the borrower's reasons for paying more are also the investor's reasons for demanding more.",
@@ -253,7 +253,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'The premium is not evidence that the lender has discovered free money. It is evidence that someone is willing to pay for a particular kind of capital—and that the capital is accepting risks, constraints or work that another lender may not want.',
         pauseAfter: 750,
         dropOut: true,
-        scene: P('host', 'c2-host3', { stance: 'center' }),
+        scene: P('host', 'c2-host3', { hostChips: [{ big: 'SOFR+spread', label: 'the premium pays a service', tone: 'up' }], stance: 'center' }),
       },
     ],
   },
@@ -287,23 +287,23 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'These are economic explanations of the pricing. They are not separate bonuses that can simply be added together without double-counting.',
         pauseAfter: 550,
-        scene: P('host', 'c3-host', { stance: 'center' }),
+        scene: P('host', 'c3-host', { hostChips: [{ big: 'SOFR + spread', label: 'reference + compensation', tone: 'up' }], stance: 'center' }),
       },
       {
         vo: 'Now follow the payment upstream. A business sells a product or service. It pays employees, suppliers, rent and operating costs. It funds necessary investment and working capital. What remains helps service debt.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 230, hostRig: 1.5, hostTarget: [275, 562] }),
       },
       {
         vo: 'That is the ultimate source of sustainable cash interest: the borrower\u2019s ability to generate cash.',
         pauseAfter: 600,
         voStyle: 'reveal',
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 1, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5, hostTarget: [635, 562] }),
       },
       {
         vo: 'If the loan pays in cash, the fund receives that cash. The fund then pays its own financing costs, management fees and other expenses. What remains can support distributions and changes in the investor\u2019s net asset value.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5 }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 2, title: '', hostSlot: 'left', hostX: 230, hostRig: 1.5, hostTarget: [995, 562] }),
       },
       {
         vo: 'This is why distribution yield and total return are not interchangeable.',
@@ -455,7 +455,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "This is not a forecast or a model of any actual fund. It ignores timing, reinvestment, leverage and the possibility of repeated defaults. Its only purpose is to show why default frequency without recovery assumptions is an incomplete risk measure.",
         pauseAfter: 600,
-        scene: P('host', 'c4-host', { stance: 'left', note: 'ILLUSTRATION — NOT A FORECAST' }),
+        scene: P('host', 'c4-host', { hostChips: [{ big: '9.4', label: 'defaults per 100 loans', tone: 'down' }, { big: '60%', label: 'recovery on default', tone: 'gold' }], stance: 'left', note: 'ILLUSTRATION — NOT A FORECAST' }),
       },
       {
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
@@ -491,7 +491,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A payment-in-kind amendment can be recognition of genuine weakness. It can also preserve a viable business by temporarily reducing its cash burden. Fitch has explicitly noted that lender concessions can increase measured defaults while sometimes supporting better eventual outcomes.',
         pauseAfter: 600,
-        scene: P('host', 'c4-host2', { stance: 'center' }),
+        scene: P('host', 'c4-host2', { hostChips: [{ big: '6.2% / 2.41%', label: 'two indexes, two definitions', tone: 'down' }], stance: 'center' }),
       },
       {
         vo: "The correct question is not simply: 'Did it default?'",
@@ -543,7 +543,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
         pauseAfter: 550,
-        scene: P('host', 'c5-host', { stance: 'left' }),
+        scene: P('host', 'c5-host', { hostChips: [{ big: '8 / 11', label: 'liquidation recoveries < 25%', tone: 'down' }, { big: '22 / 53', label: 'recovered near par', tone: 'up' }], stance: 'left' }),
       },
       {
         vo: "But 'senior secured' is not a guarantee of full repayment.",
@@ -580,7 +580,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is a small, selected dataset, not a market-wide recovery forecast. It nevertheless shows why the exit path matters: a negotiated restructuring and a liquidation can produce very different results.',
         pauseAfter: 600,
-        scene: P('host', 'c5-host2', { stance: 'center' }),
+        scene: P('host', 'c5-host2', { hostChips: [{ big: '30 / 100', label: 'assumed future savings', tone: 'down' }], stance: 'center' }),
       },
       {
         vo: "So the second break point is not merely that a borrower gets into trouble. It is that the lender's protection turns out to be weaker, or the recoverable value smaller, than the underwriting assumed.",
@@ -624,7 +624,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'This is where competition can change the economics of private credit without changing the headline yield very much.',
         pauseAfter: 550,
-        scene: P('host', 'c6-host', { stance: 'left' }),
+        scene: P('host', 'c6-host', { hostChips: [{ big: '3mo', label: 'maintenance head-start', tone: 'up' }], stance: 'left' }),
       },
       {
         vo: "Proskauer's proprietary 2025 deal data found that covenant-lite structures reached 48 percent of transactions with borrower EBITDA above fifty million dollars, versus ten percent in 2023. That is a law firm's deal sample—not a census—and the pattern is concentrated in larger borrowers.",
@@ -666,7 +666,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'This is an illustration, not an allegation about a named company. Some adjustments are legitimate. The issue is whether projected improvements arrive—and whether the covenant gives the lender room to act when they do not.',
         pauseAfter: 600,
-        scene: P('host', 'c6-host2', { stance: 'center', note: 'ILLUSTRATION — NOT AN ALLEGATION' }),
+        scene: P('host', 'c6-host2', { hostChips: [{ big: '5.0x / 6.25x', label: 'before vs adjusted EBITDA', tone: 'down' }], stance: 'center', note: 'ILLUSTRATION — NOT AN ALLEGATION' }),
       },
       {
         vo: 'Proskauer also describes increasing flexibility around payment-in-kind interest. A PIK toggle lets a borrower add some or all of the interest to debt rather than pay it in cash. The lender may receive additional principal, fees or interest-on-interest in exchange.',
@@ -724,7 +724,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('fraudDocs', 'c7-firstbrands', {
           entity: 'FIRST BRANDS',
           amount: '$9bn+',
-          amountLabel: 'liabilities at the bankruptcy filing · alleged',
+          amountLabel: 'Patrick & Edward James · indicted Jan 2026 · alleged',
           chain: ['invoices', 'financing vehicle', 'lender'],
           flags: ['inflated invoices', 'double- & triple-pledged collateral', 'misleading statements'],
         }),
@@ -732,7 +732,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Those charges against the James defendants are allegations, not convictions. A separate defendant, Peter Brumbergs, pleaded guilty and agreed to cooperate.',
         pauseAfter: 600,
-        scene: P('fraudDocs', 'c7-firstbrands', { mode: 'alleged', entity: 'FIRST BRANDS', amount: '$9bn+', amountLabel: 'ALLEGED — charges, not convictions' }),
+        scene: P('fraudDocs', 'c7-firstbrands', { mode: 'alleged', entity: 'FIRST BRANDS', amount: '$9bn+', amountLabel: 'James defendants — alleged · Brumbergs pleaded guilty' }),
       },
       {
         vo: "The SEC's August 2026 complaint against former Tricolor executives similarly alleged that auto loans were double-pledged across asset-backed securities and lenders, and that loan performance metrics were manipulated. The SEC described more than 1.9 billion dollars raised through the relevant ABS offerings.",
@@ -740,7 +740,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('fraudDocs', 'c7-tricolor', {
           entity: 'TRICOLOR',
           amount: '$1.9bn+',
-          amountLabel: 'raised through the relevant ABS offerings · alleged',
+          amountLabel: 'SEC complaint · Aug 2026 · alleged',
           chain: ['auto loans', 'asset-backed securities', 'lenders'],
           flags: ['double-pledged loans', 'manipulated performance metrics'],
         }),
@@ -748,12 +748,12 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "These were not ordinary examples of a middle-market borrower missing a leverage covenant. They were failures involving alleged deception in complex financing structures, and they shook confidence across credit markets.",
         pauseAfter: 600,
-        scene: P('host', 'c7-host', { stance: 'left' }),
+        scene: P('host', 'c7-host', { hostChips: [{ big: '$9bn+', label: 'First Brands exposure alleged', tone: 'down' }], stance: 'left' }),
       },
       {
         vo: 'They should not be used to claim that most direct loans are fraudulent. They should also not be dismissed as irrelevant because they sit outside a narrow direct-lending definition.',
         pauseAfter: 600,
-        scene: P('host', 'c7-host2', { stance: 'center' }),
+        scene: P('host', 'c7-host2', { hostChips: [{ big: '$1.9bn+', label: 'Tricolor exposure alleged', tone: 'down' }], stance: 'center' }),
       },
       {
         vo: 'The lesson travels: a security interest is only as reliable as the existence, ownership and uniqueness of the collateral—and the borrower\u2019s disclosures about it.',
@@ -847,7 +847,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Software makes that distinction especially important. AI-related disruption fears can reduce the valuation placed on a software business before its loans default. Refinancing can become harder because lenders question the durability of future cash flows—even while current earnings remain healthy.',
         pauseAfter: 650,
-        scene: P('host', 'c8-host', { stance: 'left' }),
+        scene: P('host', 'c8-host', { hostChips: [{ big: '32 / $112bn', label: 'BDCs repricing the wall', tone: 'gold' }, { big: '37%', label: 'principal due after 2026', tone: 'gold' }], stance: 'left' }),
       },
       {
         vo: "But 'software exposure' is not a sufficient bearish thesis. Blackstone reported continued average earnings growth in its software holdings in 2026. And Fitch's October measure showed a 0.6 percent default rate for its technology-software sector, even as it noted technology-driven defaults classified in other end-market sectors.",
@@ -865,7 +865,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'The risk is real, but it is heterogeneous. A mission-critical software provider with durable cash flow is not the same credit as a highly leveraged business whose product is becoming easier to replace.',
         pauseAfter: 600,
-        scene: P('host', 'c8-host2', { stance: 'center' }),
+        scene: P('host', 'c8-host2', { hostChips: [{ big: '0.6%', label: 'software default rate (Fitch)', tone: 'up' }], stance: 'center' }),
       },
       {
         vo: 'The fifth break point is therefore conditional: a borrower that could service today\u2019s interest bill may still struggle to refinance tomorrow\u2019s principal on acceptable terms.',
@@ -974,7 +974,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'The fair conclusion is not that private credit never earns its premium.',
         pauseAfter: 550,
-        scene: P('host', 'c10-host', { stance: 'left' }),
+        scene: P('host', 'c10-host', { hostChips: [{ big: '9.46%', label: '2024 CAD/annuity distribution', tone: 'gold' }], stance: 'left' }),
       },
       {
         vo: "In its Q3 2026 letter, Blackstone reported an 8.9 percent annualized net total return for BCRED Class I since inception, versus 6.1 percent for leveraged loans over the same period. That is a manager-reported comparison of a leveraged fund with an index, not a risk-matched test of manager skill.",
@@ -1009,14 +1009,14 @@ export const SCRIPT: ChapterSpec[] = [
           cols: [
             { big: '8.9% vs 6.1%', label: 'BCRED Class I net · since inception', tag: 'manager-reported', tone: 'gold' },
             { big: '9.46%', label: 'Cliffwater index · since 2004', tag: 'unlevered · gross of fees', tone: 'up' },
-            { big: '≈ 0', label: 'NBER 2024 · typical fund\u2019s net abnormal return', tag: 'broader risk adjustment', tone: 'down' },
+            { big: '≈ 0', label: 'Erel, Flanagan & Weisbach (NBER 2024) · net abnormal return', tag: 'broader risk adjustment', tone: 'down' },
           ],
         }),
       },
       {
         vo: 'That does not prove every modern direct-lending fund lacks value. The study covers older fund vintages and a broader private-debt universe. It does show why \u201chigher yield\u201d and \u201csuperior risk-adjusted alpha\u201d are different claims.',
         pauseAfter: 650,
-        scene: P('host', 'c10-host2', { stance: 'center' }),
+        scene: P('host', 'c10-host2', { hostChips: [{ big: '8.9 vs 6.1', label: 'reported vs stress read', tone: 'gold' }], stance: 'center' }),
       },
       {
         vo: 'Fees, fund leverage, valuation methods, borrower selection and the public benchmark all matter. There is no single universal fee schedule that can be subtracted from every private-credit strategy.',
@@ -1148,7 +1148,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Those questions do not tell you to buy or avoid private credit. They tell you whether the yield is supported by cash, enforceable rights, recoverable value, refinancing capacity and a liquidity structure that fits your life.',
         pauseAfter: 650,
-        scene: P('host', 'c11-host', { stance: 'center' }),
+        scene: P('host', 'c11-host', { hostChips: [{ big: '5', label: 'questions before the IC', tone: 'gold' }], stance: 'center' }),
       },
       {
         vo: 'Private credit can be a valuable source of income and a useful financing mechanism for companies that public markets do not serve well.',
@@ -1174,7 +1174,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'It is compensation for doing work that cannot be reduced to a yield comparison: underwriting the borrower, reading the contract, verifying the collateral and matching the investment to the investor\u2019s liquidity.',
         pauseAfter: 650,
-        scene: P('host', 'c11-host2', { stance: 'left' }),
+        scene: P('host', 'c11-host2', { hostChips: [{ big: '0 / 5', label: 'answered by a yield alone', tone: 'down' }], stance: 'left' }),
       },
       {
         vo: 'The best private-credit investors are not the ones who assume nothing will break. They are the ones who know exactly where it could break—and have already decided whether they are being paid enough to own that risk.',

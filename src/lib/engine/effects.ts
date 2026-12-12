@@ -701,7 +701,10 @@ export function kWipe(
   if (tMs < 0 || tMs > dur) return;
   const p = tMs / dur;
   const e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-  const a = Math.sin(p * Math.PI) * 0.10;
+  // F15a/U12 (V17 review): the brand's own sweep peaked at alpha 0.10 —
+  // effectively invisible at feed scale. The peak rises to 0.22 so the
+  // K-wipe registers as an owned transition, not a rumor.
+  const a = Math.sin(p * Math.PI) * 0.22;
   const cx = -W * 0.35 + e * W * 1.7;
   ctx.save();
   ctx.globalAlpha = a;

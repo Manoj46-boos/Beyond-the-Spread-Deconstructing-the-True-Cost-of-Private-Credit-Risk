@@ -400,37 +400,32 @@ function drawMouthV2(
   // thresholds (0.18 / 0.55 / 0.85) carve the SAME talk envelope into
   // closed / small-open / wide-open / round-O shapes — articulation
   // from data the engine already receives.
-  if (talk > 0.85) {
-    // the round "O" — peak openness: C1 caps it (width floor 13, aspect
-    // 0.85) so even the peak open mouth stays the face's SECOND mass.
-    const w = Math.min(wFloor + 1, 7 + (talk - 0.85) * 6);
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.ellipse(mx, 15, w, w * 0.85 * jawX, 0, 0, Math.PI * 2);
-    ctx.fill();
-    mouthCavity(mx, 15, w, w * 0.85 * jawX);
-    ctx.fillStyle = '#FDFCF8';
-    ctx.beginPath();
-    ctx.ellipse(mx, 15 - w * 0.38 * jawX, w * 0.5, w * 0.18 * jawX, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (talk > 0.55) {
-    // wide-open articulate jaw — C1: height formula 5+20Δ → 4.5+9Δ (the
-    // peak open mouth drops from ~14 to ~8 rig units).
-    const w = Math.max(wFloor, 7.5 + talk * 3);
-    const h = (4.5 + (talk - 0.55) * 9) * jawX;
-    ctx.fillStyle = col;
-    ctx.beginPath();
-    ctx.ellipse(mx, 15, w, h, 0, 0, Math.PI * 2);
-    ctx.fill();
-    mouthCavity(mx, 15, w, h);
-    ctx.fillStyle = '#FDFCF8';
-    ctx.beginPath();
-    ctx.ellipse(mx, 15 - h * 0.42, w * 0.55, h * 0.26, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (talk > 0.18) {
-    // small-open — mid-energy speech: a modest rounded opening (C1: 3+8Δ → 3+5.5Δ)
-    const w = Math.max(wFloor - 1, 6 + talk * 4);
-    const h = (3 + talk * 5.5) * jawX;
+  // F20/U3 (V17 review — THE REGISTER SNAPS): the three thresholds were
+  // hard switches — height dropped 7.2 → 5.95 units at the 0.85 seam and
+  // 6.0 → 4.5 at the 0.55 seam (visible pops frame to frame). The four
+  // registers become ONE continuous shape: width/height ease between the
+  // same stop values with easeInOutSine — identical design, no seams.
+  const stops: Array<{ at: number; w: number; h: number }> = [
+    { at: 0.18, w: 6.7, h: 3.0 },   // small-open start (was 3 + 0.18*5.5 ≈ 4.0; tuned to the old midpoint)
+    { at: 0.55, w: 9.2, h: 4.5 },   // wide-open start (the old seam value)
+    { at: 0.85, w: 9.6, h: 7.2 },   // peak wide (the old seam value)
+    { at: 1.00, w: 8.0, h: 6.4 },   // round-O (width floor + aspect)
+  ];
+  const shapeAt = (tk: number): { w: number; h: number } => {
+    if (tk <= stops[0].at) return { w: stops[0].w, h: 0 };
+    for (let si = 0; si < stops.length - 1; si++) {
+      const a = stops[si], b = stops[si + 1];
+      if (tk <= b.at) {
+        const u = easeInOutSine((tk - a.at) / (b.at - a.at));
+        return { w: a.w + (b.w - a.w) * u, h: Math.max(0, a.h + (b.h - a.h) * u) };
+      }
+    }
+    return stops[stops.length - 1];
+  };
+  if (talk > 0.16) {
+    const sh = shapeAt(talk);
+    const w = Math.max(wFloor - 1, sh.w);
+    const h = Math.max(0.4, sh.h * jawX);
     ctx.fillStyle = col;
     ctx.beginPath();
     ctx.ellipse(mx, 15, w, h, 0, 0, Math.PI * 2);
@@ -438,7 +433,7 @@ function drawMouthV2(
     mouthCavity(mx, 15, w, h);
     ctx.fillStyle = '#FDFCF8';
     ctx.beginPath();
-    ctx.ellipse(mx, 15 - h * 0.45, w * 0.55, h * 0.26, 0, 0, Math.PI * 2);
+    ctx.ellipse(mx, 15 - h * 0.42, w * 0.55, h * 0.24, 0, 0, Math.PI * 2);
     ctx.fill();
   } else if (smile > 0.05) {
     // FACE FILL — the rest smile is a FILLED crescent now, not a 5px
@@ -845,9 +840,10 @@ export function handGlyph(
   // U10 (Market Visual Review §4.1.3 — THE MITTEN CAP): the floor alone let
   // the glyph grow unbounded at close rigs — the hand ended up two-thirds
   // the width of the head. A MAX now rides beside the floor: the palm unit
-  // caps at 45% of the head's width (the head is 70 units across → 31.5),
-  // so the hand is always a hand and never a boxing glove.
-  s = Math.min(s, 70 * 0.45);
+  // caps at 38% of the head's width (F24, V17 review: at the 1.3-1.6 rigs
+  // the 45% cap still rendered hands wider than the jaw — the proportion
+  // tell. 38% keeps the hand a hand at every certified staging).
+  s = Math.min(s, 70 * 0.38);
   // P1-2 (100-judge audit, Table 3 — HANDS): the FIST + COUNT glyphs.
   // "Featureless mitts in every pose" / "a withered claw" — and the
   // count poses had nothing to count WITH. The fist: a rounded mass + a
@@ -945,6 +941,11 @@ export function handGlyph(
     // (0.30s → 0.14s along the axis, base width 0.30s → 0.34s) so the
     // fingers leave the mass as one webbed bundle — never as separate
     // splinters; the ±0.34 rad splay still breathes with the re-grip clock
+    // F22 (V17 review): the finger quads appended to the STILL-OPEN mass
+    // path — fill+stroke then re-inked mass AND fingers with the contour
+    // (the "dark grill" on count poses). The fingers are isolated on their
+    // own path: ivory fill + a light contour of their own.
+    ctx.beginPath();
     for (let f = 0; f < n; f++) {
       const off = (f - (n - 1) / 2) * 0.34 * grip;
       const fa = a + off;
@@ -958,20 +959,12 @@ export function handGlyph(
       ctx.lineTo(bx + px2 * w0 / 2, by + py2 * w0 / 2);
       ctx.closePath();
     }
-    ctx.fillStyle = col; // AFTER restore — the fix that un-lemons the hand
+    ctx.fillStyle = col; // fingers only — the mass keeps its own outline
     ctx.fill();
-    // U-07 (F-07): the contour stroke — ivory-on-ivory hands merged into
-    // the objects they grip (the board edge, the held cards). The mass
-    // now carries the film's one deep-navy ink edge, so every contact
-    // verb reads as a HAND on the thing it holds.
-    ctx.strokeStyle = FIG.contour;
-    ctx.lineWidth = Math.max(2, s * 0.12);
+    ctx.strokeStyle = rgba(FIG.contour, 0.85);
+    ctx.lineWidth = Math.max(1.2, s * 0.07);
     ctx.lineJoin = 'round';
     ctx.stroke();
-    // the thumb bar across the fist — the closed-hand read
-    taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06,
-      x + Math.sin(a + 1.15) * s * 0.52, y + Math.cos(a + 1.15) * s * 0.52,
-      s * 0.28, s * 0.15, col);
     return;
   }
   // ── PHASE-1 — THE POINT GLYPH (100-judge report §11 Phase 1) ──
@@ -1964,13 +1957,19 @@ export function drawStickmanV2(
   const idleIdx = Math.floor(idleClock);
   const stanceDir = idleIdx % 2 === 0 ? 1 : -1;   // the weight alternates legs
   let idleK: number;                              // 0 = neutral, 1 = full contrapposto
+  // FIX (V17 review — the 7.2s snap): the 0.95→1.0 ramp built weight in the
+  // CURRENT stance, then the cycle boundary flipped stanceDir while idleK=1
+  // — an instantaneous 2×weight upper-body jump every 7.2s. The pre-load
+  // ramp now eases toward the NEXT cycle's stance, so the boundary is
+  // continuous: release → neutral → lean the OTHER way → dwell.
+  let wDir = stanceDir;
   if (idlePhase < 0.58) idleK = 1;
   else if (idlePhase < 0.65) idleK = 1 - easeInOutSine((idlePhase - 0.58) / 0.07);
   else if (idlePhase < 0.95) idleK = 0;
-  else idleK = easeInOutSine((idlePhase - 0.95) / 0.05);
+  else { idleK = easeInOutSine((idlePhase - 0.95) / 0.05); wDir = -stanceDir; }
   const holdK = idleIdx % 3 === 2 ? 0.8 : 1;      // every 3rd cycle runs quieter
-  const weight = stanceDir * AMP.weightShift * idleK * holdK;
-  const counter = stanceDir * idleK * holdK;
+  const weight = wDir * AMP.weightShift * idleK * holdK;
+  const counter = wDir * idleK * holdK;
   // U-03 (contrapposto): the old `ctx.translate(weight, 0)` moved the WHOLE
   // figure — planted feet skated ±47px at hero rigs. The weight shift now
   // rides the UPPER BODY ONLY (fed into the neck anchor below): the legs
@@ -2415,7 +2414,19 @@ export function drawStickmanV2(
       ctx.beginPath();
       ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
       ctx.stroke();
-      const tipX = knotX + tieSway * 0.6, tipY = knotY + 26 + Math.abs(tieSway) * 0.3;
+      // F13/U7 (V17 review — THE DEAD FOLLOW-THROUGH): the tie tip was a
+      // rigid sine of t — cloth with no physics. The tip is now the free
+      // end of the engine's existing 480ms verlet chain (root pinned to the
+      // knot, gravity + damping): accents and strides visibly WHIP the
+      // blade and it settles after the gesture ends — real follow-through.
+      const walkMul = r.walkPhase !== undefined ? 1 : 0;
+      const tieAnchor = (ti: number): { x: number; y: number } => ({
+        x: knotX + Math.sin(ti / 900 + seed * 1.3) * 2.2 + (r.smear ?? 0) * 3
+          + Math.sin(ti / 260 + seed) * 6.5 * walkMul,
+        y: knotY + 4 + Math.cos(ti / 260 + seed) * 2.0 * walkMul,
+      });
+      const tieChain = followChain(t, seed, tieAnchor, { x: 0.12, y: 0.995 }, 13, 14, -0.0002, 0.0011, 0.86);
+      const tipX = tieChain[1].x, tipY = tieChain[1].y;
       taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(7.4, 9), 3.0, FIG.tie);
       // the blade's centre crease — the silk read
       ctx.strokeStyle = rgba(FIG.tieDeep, 0.75);
@@ -3027,9 +3038,16 @@ export function drawStickmanV2(
     }
     ctx.restore();
     // the grip bar across the card edge — the fingers wrap the short side
+    // F25 (V17 review): the bar drew OUTSIDE the card's rotation (±0.02
+    // sway) — a few px of misalignment against the held edge. It now draws
+    // inside the card's own rotated space, clamped to its left edge.
+    ctx.save();
+    ctx.translate(hand.ex + 10, hand.ey - 26);
+    ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = ink;
-    roundRect(ctx, hand.ex + 2, hand.ey - 34, 12, 30, 5);
+    roundRect(ctx, -10, -30, 12, 30, 5);
     ctx.fill();
+    ctx.restore();
   }
   if (r.prop === 'coinStack') {
     // P2 (Verdict report — BALANCE A COIN STACK ON A PALM): five coins on
@@ -3374,7 +3392,7 @@ export function drawStickmanV2(
   // the jaw — a wider chin plate with drawn corners (fill + contour)
   ctx.beginPath();
   ctx.moveTo(-14 + hb.dx, 32 + hb.dy);
-  ctx.quadraticCurveTo(hb.dx, 47.5 + hb.dy, 14 + hb.dx, 32 + hb.dy);
+  ctx.quadraticCurveTo(hb.dx, 44 + hb.dy, 14 + hb.dx, 32 + hb.dy);
   ctx.quadraticCurveTo(hb.dx, 40 + hb.dy, -14 + hb.dx, 32 + hb.dy);
   ctx.closePath();
   ctx.fillStyle = headFill;
@@ -3384,7 +3402,7 @@ export function drawStickmanV2(
     ctx.lineWidth = 3.2 / (scale * faceS * HEAD_SHRINK);
     ctx.beginPath();
     ctx.moveTo(-14 + hb.dx, 32 + hb.dy);
-    ctx.quadraticCurveTo(hb.dx, 47.5 + hb.dy, 14 + hb.dx, 32 + hb.dy);
+    ctx.quadraticCurveTo(hb.dx, 44 + hb.dy, 14 + hb.dx, 32 + hb.dy);
     ctx.stroke();
   }
   // A4 FIX (100-JUDGE PANEL REPORT §2.1 — CAST BY MASS): the prof gains a
@@ -3627,7 +3645,10 @@ export function drawStickmanV2(
   closed = Math.max(closed, pose.blinkT ?? 0);
   // U-02: the take blink reaches FULL closure (0.88 left a 12% slit — the
   // "blink" read as a squint on the take frame).
-  const blink = 1 - closed * 0.98;
+  // F23 (V17 review): 0.98 closure left a 2% slit — the eye never fully
+  // closed and blinks read as a flicker in close-ups. Full closure; the
+  // drawn closed-lid line (in the eye branch below) carries the peak.
+  const blink = 1 - closed;
   // AUDIT-2 / 1.2 (report §10.2, C2) — the EXPRESSION RIG, three
   // components, all pure functions of the existing pose weights:
   //   surprise  (browRaise > 0.55) → sclera eyes, DILATED pupils, arched
@@ -3769,7 +3790,10 @@ export function drawStickmanV2(
     ctx.fill();
     // D-8: ink pupils inside the sclera — the missing focus point was the
     // googly read's root cause (light pupils on the dark cast head)
-    ctx.fillStyle = faceInk;
+    // F25 (V17 review): the pupil painted `faceInk` — the SAME ink as the
+    // sclera on the dark head, i.e. invisible. The dark cast gets the
+    // light pupil the comment always promised.
+    ctx.fillStyle = '#F5F2E9';
     const pupR = Math.max(3.8 * (1 + surprise * 0.28), featureFloor(5.0)); // A4: pupil floor — the focus point survives the feed
     ctx.beginPath();
     ctx.ellipse(-14 + eyeDX, -6, pupR * eyeSL, pupR * eyeOpen * eyeSL, 0, 0, Math.PI * 2);
@@ -3814,6 +3838,20 @@ export function drawStickmanV2(
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath(); ctx.arc(-14 + eyeDX - pup * 0.38, -6 - pup * 0.42, Math.max(1.5, pup * 0.18), 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(14 + eyeDX + pup * 0.38, -6 - pup * 0.42, Math.max(1.5, pup * 0.18), 0, Math.PI * 2); ctx.fill();
+    // F23 (V17 review): at the blink's peak the squashed slits become a
+    // DRAWN closed lid (one soft lash line per eye) — a blink reads as a
+    // blink in close-ups, never a flicker.
+    if (eyeOpen < 0.12) {
+      ctx.strokeStyle = FIG.featureInk;
+      ctx.lineWidth = Math.max(1.6, featureFloor(2.2));
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(-14 + eyeDX - 7, -5);
+      ctx.quadraticCurveTo(-14 + eyeDX, -2, -14 + eyeDX + 7, -5);
+      ctx.moveTo(14 + eyeDX - 7, -5);
+      ctx.quadraticCurveTo(14 + eyeDX, -2, 14 + eyeDX + 7, -5);
+      ctx.stroke();
+    }
   } else if (pose.browRaise > 0.55) {
     ctx.fillStyle = '#FFFFFF';
     ctx.beginPath();
@@ -3866,6 +3904,12 @@ export function drawStickmanV2(
   // zero sits at the house line. browRaise still lifts the pair,
   // browAngle still tilts it — but the SHAPE authority is one channel,
   // the same geometry on every head type (ink, ivory, becker).
+  // F21 (V17 review — THE PASTED-ON FACE): the skull boiled (hb) while the
+  // brows and glasses sat frozen — the face read as jittering ink with
+  // pasted features. The brow + glasses stack now rides the same boil
+  // offset (damped 0.6 — features wobble WITH the skull, slightly less).
+  ctx.save();
+  ctx.translate(hb.dx * 0.6, hb.dy * 0.6);
   const browEmo = surprise - concerned;
   const drawBrow = (dir: number): void => {
     const bRaise = pose.browRaise * AMP.browTravelPx;
@@ -3973,6 +4017,24 @@ export function drawStickmanV2(
       ctx.arc(14 + eyeDX, -6, gR * 0.30, -Math.PI * (0.80 - 0.14 * glint), -Math.PI * (0.58 - 0.14 * glint));
       ctx.stroke();
     }
+  }
+  ctx.restore(); // F21: end the feature-boil group
+  // F18 (V17 review — THE BROW-OVER-BRIM): the brows painted over the
+  // bowler's brim (~3.5 units) because the hat drew first. The brim now
+  // re-strokes ON TOP of the face stack — the hat's rim occludes the brows
+  // exactly like a real bowler, at every rig (ivory host only).
+  if (ivory && !worker && !prof) {
+    const hatS2 = Math.max(0.3, scale * (r.faceScale ?? 1.1) * HEAD_SHRINK);
+    const brimRy2 = Math.max(6.5, 9 / hatS2);
+    ctx.fillStyle = FIG.hair;
+    ctx.beginPath();
+    ctx.ellipse(hb.dx, -19 + hb.dy, 35, brimRy2, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = rgba('#FFFFFF', 0.18);
+    ctx.lineWidth = Math.max(2, 2.6 / hatS2);
+    ctx.beginPath();
+    ctx.ellipse(hb.dx, -19 + hb.dy, 35, brimRy2, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.stroke();
   }
   // (the old 3-shape brow switch retired — PHASE-1 VISUAL AUDIT: the ONE
   // DOMINANT BROW CHANNEL above is the single brow system on every head

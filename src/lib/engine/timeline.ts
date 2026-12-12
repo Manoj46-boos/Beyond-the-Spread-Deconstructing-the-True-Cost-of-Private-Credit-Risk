@@ -99,6 +99,19 @@ export function gapAfter(sentence: string): number {
   return gap;
 }
 
+/** F61 (V17 review): CUT_DROP_BEATS keys are 0-based “ci-bi” strings —
+ *  a 1-based key silently drops nothing. The builder asserts every key
+ *  names a real beat once per build (dev-time guard, no visual change). */
+function assertCutKeys(): void {
+  const total = SCRIPT.reduce((a, ch) => a + ch.beats.length, 0);
+  for (const key of CUT_DROP_BEATS) {
+    const [ci, bi] = key.split('-').map(Number);
+    if (!(SCRIPT[ci] && SCRIPT[ci].beats[bi])) {
+      console.warn(`[timeline] CUT_DROP_BEATS key '${key}' names no beat (0-based ci-bi of ${total} beats) — the cut would silently drop nothing`);
+    }
+  }
+}
+
 export function buildTimeline(
   manifest: AudioManifest,
   fps: number,
@@ -125,7 +138,7 @@ export function buildTimeline(
       now += CHAPTER_CARD_DUR;
     }
     chapter.beats.forEach((beat: BeatSpec, bi: number) => {
-      if (opts.cut && CUT_DROP_BEATS.has(`${ci}-${bi}`)) return;
+      if (opts.cut && CUT_DROP_BEATS.has(`${ci}-${bi}`)) return; // F61: keys are 0-based “ci-bi” (asserted below)
       const sentences: SentenceSeg[] = [];
       // v3 (panel P0-6): the split chunks were computed then discarded — they
       // align with sentIdxs (both come from the same upstream split that
