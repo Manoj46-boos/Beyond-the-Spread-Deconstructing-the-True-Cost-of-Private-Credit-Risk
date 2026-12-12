@@ -1635,6 +1635,11 @@ export function drawStickmanV2(
      *  let the body stand near registered content declare the touched
      *  object with collision.declareHostContact(). */
     contact?: { x: number; y: number; hand?: 'palm' | 'point' | 'fist' | 'count1' | 'count2' | 'count3'; bend?: 1 | -1; shadow?: boolean; easeAt?: number };
+    /** U-1b — THE BRACE VERB: a SCENE-SPACE point the FAR hand solves onto
+     *  (armIk, 90% reach clamp) while the near arm gestures — the figure
+     *  holds what it presents with BOTH hands (a board's far edge, a panel
+     *  corner). The far hand keeps its mitten glyph. */
+    braceAt?: { x: number; y: number };
     /** 100-JUDGE PANEL / PHASE 2 item 2 — THE POINTING-HAND CLEARANCE RULE
      *  (report §6 Phase 2: "the pointing hand terminates 40-60px from its
      *  target's bounding box, never inside it"). A SCENE-SPACE rect the
@@ -2163,6 +2168,25 @@ export function drawStickmanV2(
     // the gesture. The counter is 40% of the near arm's accent, opposing
     // direction — body balance reads as "a real gesture", not "a pose".
     const counterSmear = (r.smear ?? 0) * 0.40;
+    // U-1b — THE BRACE VERB: when the caller declares braceAt, the FAR arm
+    // IK-solves onto the scene point (90% reach clamp so the elbow keeps a
+    // bend) and its solved angles replace the pose's far-arm keys — the
+    // figure physically holds what it presents with both hands. Applied
+    // BEFORE the far-arm draw, so the counter-smear still rides on top.
+    if (r.braceAt && r.walkPhase === undefined) {
+      const shXb = neckX - 4 + Math.sin(shT) * -4;
+      const shYb = neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6;
+      const flipSb = r.flip ? -1 : 1;
+      const tLxb = ((r.braceAt.x - cx) / scale) * flipSb;
+      const tLyb = (r.braceAt.y - groundY) / scale;
+      const NATb = (U_ARM + L_ARM) * 0.9;
+      const dxB = tLxb - shXb, dyB = tLyb - shYb;
+      const dB = Math.hypot(dxB, dyB) || 1;
+      const clB = dB > NATb ? NATb : dB;
+      const ikB = armIk(shXb, shYb, shXb + (dxB / dB) * clB, shYb + (dyB / dB) * clB, U_ARM, L_ARM, r.flip ? -1 : 1);
+      pose.lAU = pose.lAU + (ikB.aU - pose.lAU) * 0.9;
+      pose.lAL = pose.lAL + (ikB.aL - pose.lAL) * 0.9;
+    }
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
     const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass

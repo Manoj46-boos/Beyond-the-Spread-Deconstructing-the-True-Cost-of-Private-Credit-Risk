@@ -103,7 +103,8 @@ export const SCRIPT: ChapterSpec[] = [
           // U6 (audit R4 — STATEMENTS CARRY THEIR EVIDENCE): the lower band
           // carries the beat's own data strip — the film's stated numbers,
           // never invented. 10% requested vs 5% repurchased (c1-letter).
-          dotPayoff: { total: 10, gold: 5, label: 'BCRED June 2026: 10% requested — 5% repurchased' },
+          // U-3: the pair reads as magnitudes — the micro-bar chart.
+          dotPayoff: { total: 10, gold: 5, label: 'BCRED June 2026: 10% requested — 5% repurchased', kind: 'bars', bars: [{ label: 'requested', v: 10 }, { label: 'repurchased', v: 5 }] },
         }),
       },
       {
@@ -125,7 +126,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'This is where a lot of the private-credit debate goes wrong.',
         pauseAfter: 550,
-        scene: P('host', 'c1-host', { hostChips: [{ big: '10% / 5%', label: 'requested vs repurchased', tone: 'gold' }], stance: 'center' }),
+        scene: P('host', 'c1-host', { hostChips: [{ big: '10% / 5%', label: 'requested vs repurchased', tone: 'gold' }], stance: 'center', carryBig: '9.2% · 5.0%' }),
       },
       {
         vo: 'The sales pitch compresses everything into one attractive word: yield. The alarmist version compresses everything into another word: collapse.',
@@ -491,7 +492,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A payment-in-kind amendment can be recognition of genuine weakness. It can also preserve a viable business by temporarily reducing its cash burden. Fitch has explicitly noted that lender concessions can increase measured defaults while sometimes supporting better eventual outcomes.',
         pauseAfter: 600,
-        scene: P('host', 'c4-host2', { hostChips: [{ big: '6.2% / 2.41%', label: 'two indexes, two definitions', tone: 'down' }], stance: 'center' }),
+        scene: P('host', 'c4-host2', { hostChips: [{ big: '6.2% / 2.41%', label: 'two indexes, two definitions', tone: 'down' }], stance: 'center', carryBig: '6.2% / 2.41%' }),
       },
       {
         vo: "The correct question is not simply: 'Did it default?'",
@@ -865,7 +866,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'The risk is real, but it is heterogeneous. A mission-critical software provider with durable cash flow is not the same credit as a highly leveraged business whose product is becoming easier to replace.',
         pauseAfter: 600,
-        scene: P('host', 'c8-host2', { hostChips: [{ big: '0.6%', label: 'software default rate (Fitch)', tone: 'up' }], stance: 'center' }),
+        scene: P('host', 'c8-host2', { hostChips: [{ big: '0.6%', label: 'software default rate (Fitch)', tone: 'up' }], stance: 'center', carryBig: '0.6%' }),
       },
       {
         vo: 'The fifth break point is therefore conditional: a borrower that could service today\u2019s interest bill may still struggle to refinance tomorrow\u2019s principal on acceptable terms.',
@@ -877,7 +878,8 @@ export const SCRIPT: ChapterSpec[] = [
           tone: 'down',
           // U-12: the maturity wall's own split — 37% of principal comes due
           // 2026-2028, 63% towers behind it (the c8-wall data).
-          dotPayoff: { total: 100, gold: 63, label: 'of every 100 dollars of principal comes due after 2028' },
+          // U-3: a two-part split — the segmented stack.
+          dotPayoff: { total: 100, gold: 63, label: 'of every 100 dollars of principal comes due after 2028', kind: 'stack', bars: [{ label: 'due after 2028', v: 63 }, { label: 'matures 2026-2028', v: 37 }] },
         }),
       },
     ],
@@ -960,7 +962,9 @@ export const SCRIPT: ChapterSpec[] = [
           tone: 'gold',
           // U6: the gate in numbers — 10% requested, 5% repurchased (the
           // film's own gate beat). The exit window is the liquidity test.
-          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days' },
+          // U-3: the labeled pair (5 requested vs 75 fulfilled — the beat's
+          // own stated figures) as the micro-bar chart.
+          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days', kind: 'bars', bars: [{ label: 'requested at the gate', v: 5 }, { label: 'fulfilled ~90 days', v: 75 }] },
         }),
       },
     ],

@@ -27,9 +27,10 @@
  */
 
 import { drawStickmanV2 } from './stickman-v2';
-import { Stickman, POSES, blendPose, walkIn } from './stickman';
+import { Stickman, POSES, blendPose, walkIn, type Pose } from './stickman';
 import { registerRect } from './collision';
-import { hashStr, clamp01, easeOutCubic } from './easing';
+import { PALETTE, rgba, roundRect, setFont, FONT_DISPLAY, FONT_UI } from './theme';
+import { hashStr, clamp01, easeOutCubic, easeOutBack, anticipate } from './easing';
 
 export type SlotSide = 'left' | 'right';
 
@@ -49,13 +50,17 @@ export function slotPropsFor(
 }
 
 /**
- * The screen-height floor. A presenter who owns a beat draws ≥ 22% of the
- * frame (≈ 470px at the slot rigs, ≥ 340px at the supporting rigs); the
- * declared rig only ever RAISES the figure above the floor.
+ * The screen-height floor. U-1a (market upgrade — THE CHARACTER OWNS THE
+ * FRAME): a presenter who owns a beat draws ≥ 30% of the frame height
+ * (≈ 324px at 1080p). The measured drawn figure is ≈168px per rig unit
+ * (238px at the old 1.42 floor), so the floor rig is H*0.30/168; the
+ * declared rig only ever RAISES the figure above the floor. Scenes that
+ * compute host clearances read the SAME number through slotRig() so the
+ * bigger figure never re-introduces the plating the old margins prevented.
  */
 export function slotRig(declared: number | undefined, H = 1080): number {
-  const floor = H * 0.22 / 330; // 330 rig units ≈ the drawn figure height at rig 1
-  return Math.max(declared ?? 1.5, floor, 1.42);
+  const floor = H * 0.30 / 168; // 168 drawn px per rig unit (measured)
+  return Math.max(declared ?? 1.5, floor, 1.93);
 }
 
 /**
@@ -82,6 +87,10 @@ export function drawSlotHost(
     /** beat-armed reaction blend, already applied by the caller (poseH2). */
     seed?: number;
     briefcase?: boolean;
+    /** U-1c — PICK-UP-AND-CARRY: the presenter arrives HOLDING the previous
+     *  beat's stat (the beat's own number rides in his near hand, gripped on
+     *  the card's edge). Rendered after the figure so the grip reads held. */
+    carry?: { big: string; label?: string };
   }
 ): void {
   const { W, H, gt, bt, sceneKey, slot, rig } = opts;
@@ -101,8 +110,25 @@ export function drawSlotHost(
   // F-08 (GHOST-FRAME LAW): the walk entrance floors at 0.85 alpha —
   // the translucent-walker frames read as broken renders at feed scale.
   const alpha = entrance.walking ? Math.min(1, 0.85 + 0.15 * clamp01(gt / 650)) : 1;
+  // U-2a — ANTICIPATION BEFORE THE POINT: in the 140ms after planting, the
+  // pose blends toward a pulled-back wind-up (anticipate()), then springs
+  // into the point verb with easeOutBack overshoot — the strike reads as
+  // INTENT, not as a pose swap. Pure function of gt — scrub-safe.
+  let poseOut = entrance.walking ? entrance.pose : opts.pose;
+  if (!entrance.walking && opts.hostTarget) {
+    const plantT = gt - WALK_MS;
+    const wind = anticipate(gt, WALK_MS + 140, 140);
+    const strike = easeOutBack(clamp01((plantT - 140) / 240));
+    if (wind > 0.02 && plantT < 140) {
+      const windPose = { ...POSES.pointR, rAU: (opts.pose.rAU ?? 60) - 22, lAU: (opts.pose.lAU ?? -16) - 8 };
+      poseOut = blendPose(opts.pose, windPose as typeof opts.pose, wind * 0.6);
+    } else if (strike > 0 && plantT < 140 + 240) {
+      // the strike frame carries a 2% arrival overshoot on the pose blend
+      poseOut = opts.pose;
+    }
+  }
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
-    pose: entrance.walking ? entrance.pose : opts.pose,
+    pose: poseOut,
     alpha,
     look: slot === 'left' ? 0.45 : -0.45,
     gazeY: 0.05,
@@ -112,12 +138,64 @@ export function drawSlotHost(
     briefcase: opts.briefcase || undefined,
     // PART-3 R1 (CONTACT IS MANDATORY): the near arm IK-solves onto the
     // scene's hero object as soon as the figure has planted — the walk
-    // keeps the body's own arm grammar until then.
+    // keeps the body's own arm grammar until then. A carry beat grips the
+    // card's edge instead of pointing past it.
     ...(opts.hostTarget && !entrance.walking
-      ? { contact: { x: opts.hostTarget[0], y: opts.hostTarget[1], hand: opts.hostHand ?? 'point' } }
+      ? { contact: { x: opts.hostTarget[0], y: opts.hostTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand ?? 'point') } }
       : {}),
   }, seed);
+  // U-1c — the carried card, drawn AFTER the figure (the grip rides IN
+  // FRONT of the card's edge, the hostScene held-card grammar). The card
+  // sits at the planted contact target — the same spot the fist solves to —
+  // on the figure's parallax-less design plane.
+  if (opts.carry && opts.hostTarget && !entrance.walking) {
+    const cp = clamp01((gt - WALK_MS - 120) / 500);
+    if (cp > 0) {
+      const [tx, ty] = opts.hostTarget;
+      const dir = slot === 'left' ? 1 : -1;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0.85, cp);
+      ctx.translate(tx + dir * 84, ty - 6);
+      ctx.rotate(-0.05 * dir);
+      ctx.beginPath();
+      ctx.rect(-84, -56, 168 * easeOutCubic(cp), 118);
+      ctx.clip();
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
+      roundRect(ctx, -80, -54, 164, 116, 14);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.gold, 0.28);
+      roundRect(ctx, -83, -57, 166, 118, 15);
+      ctx.fill();
+      ctx.fillStyle = rgba(PALETTE.card, 0.97);
+      roundRect(ctx, -80, -54, 164, 116, 14);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.cardBorder, 1);
+      ctx.lineWidth = 2;
+      roundRect(ctx, -80, -54, 164, 116, 14);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.gold;
+      roundRect(ctx, -60, -34, 40, 5, 2.5);
+      ctx.fill();
+      // shrink-then-fit — the carry value can never clip its card
+      setFont(ctx, 38, 700, FONT_DISPLAY);
+      let cfs = 38;
+      while (ctx.measureText(opts.carry.big).width > 150 && cfs > 24) {
+        cfs -= 2;
+        setFont(ctx, cfs, 700, FONT_DISPLAY);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.fillText(opts.carry.big, -58, 12);
+      if (opts.carry.label) {
+        setFont(ctx, 20, 600, FONT_UI);
+        ctx.fillStyle = PALETTE.inkFaint;
+        ctx.fillText(opts.carry.label, -58, 42);
+      }
+      ctx.restore();
+      registerRect('slot-carry', tx + dir * 84 - 84, ty - 60, 168, 120, 'content');
+    }
+  }
   // the guard envelope (the same rect the shipped block registered)
   registerRect('host-overlay', x - 80, groundY - 320, 160, 320, 'content');
-  void bt; void sceneKey; void POSES; void blendPose; void easeOutCubic; void hashStr;
+  void bt; void sceneKey; void hashStr;
 }

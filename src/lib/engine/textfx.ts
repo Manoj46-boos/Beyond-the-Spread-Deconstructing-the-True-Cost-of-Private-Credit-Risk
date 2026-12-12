@@ -871,3 +871,63 @@ export function drawProgressBar(
   }
   ctx.restore();
 }
+
+/**
+ * U-4b — THE MID-ROLL CTA (retention architecture). Two quiet conversion
+ * prompts at 40% and 75% of the film (the mid-video points the retention
+ * plan calls for — the standalone CTA beats read as the video ending).
+ * Screen-space chip, top-right (clear of the left-side scene headlines,
+ * the watermark and the caption pill), guarded against chapter cards and
+ * the film's first/last 8 seconds. Pure function of t — scrub-safe.
+ */
+export function drawMidRollCTA(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  t: number,
+  durationMs: number,
+  chapterCards: { startMs: number; endMs: number }[]
+): void {
+  const WINDOWS = [0.40, 0.75].map((f) => f * durationMs);
+  const HOLD = 4200;
+  for (const start of WINDOWS) {
+    if (t < start || t > start + HOLD) continue;
+    // never during a chapter card or the open/close books
+    if (t < 8000 || t > durationMs - 8000) continue;
+    if (chapterCards.some((c) => t >= c.startMs - 600 && t <= c.endMs + 600)) continue;
+    const aIn = clamp01((t - start) / 320);
+    const aOut = 1 - clamp01((t - (start + HOLD - 320)) / 320);
+    const a = aIn * aOut * 0.95;
+    if (a <= 0.01) continue;
+    const label = 'save the five questions — pinned comment';
+    ctx.save();
+    ctx.globalAlpha = a;
+    setFont(ctx, 26, 700, FONT_UI);
+    const tw = ctx.measureText(label).width;
+    const cw = tw + 74, ch = 48;
+    // y 94: the chip bottoms at 142 — above every scene headline's cap
+    // band (~146) and below the fixed watermark/rail band.
+    const cx = W - 48 - cw, cy = 94;
+    // U-4b contrast fix (panel): the navy chip ghosted on the navy room.
+    // The CTA is the stampCard kicker's sibling — a WHITE plate with
+    // ink-deep text and the gold tab: readable on any room state.
+    ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
+    roundRect(ctx, cx - 4, cy + 8, cw, ch, 28);
+    ctx.fill();
+    ctx.fillStyle = rgba(PALETTE.white, 0.94);
+    roundRect(ctx, cx, cy, cw, ch, 28);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.85);
+    roundRect(ctx, cx, cy, cw, ch, 28);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, cx + 22, cy + 20, 30, 6, 3);
+    ctx.fill();
+    ctx.fillStyle = '#253356';
+    ctx.textAlign = 'left';
+    ctx.fillText(label, cx + 62, cy + 31);
+    registerFixed('midroll-cta', cx - 4, cy, cw + 8, ch + 8);
+    ctx.restore();
+  }
+}

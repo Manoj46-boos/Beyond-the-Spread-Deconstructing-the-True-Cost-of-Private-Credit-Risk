@@ -72,7 +72,7 @@ function arg(name, def) {
 const FPS = Number(arg('fps', 30));
 let fromS = Number(arg('from', 0));
 let toS = Number(arg('to', 1e9));
-const crf = String(arg('crf', 20));
+const crf = String(arg('crf', 18)); // U-5: master grade 18 (was 20)
 const outPath = arg('out', 'beyond-the-spread.mp4');
 const chapter = arg('chapter');
 // R2 (retention cut): `--cut` assembles the opt-in 15-17 min cut
@@ -179,7 +179,7 @@ if (mode === 'pipe') {
   const ff = spawn('ffmpeg', [
     '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
     '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
-    '-pix_fmt', 'yuv420p', outPath,
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath,
   ], { stdio: ['pipe', 'inherit', 'inherit'] });
 
   let n = 0;
@@ -294,7 +294,7 @@ if (mode === 'pipe') {
     '-i', path.join(framesDir, 'f_%06d.png'),
     '-vf', vf,
     '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
-    '-pix_fmt', 'yuv420p', outPath,
+    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath,
   ], { stdio: ['ignore', 'inherit', 'inherit'] });
   ff.on('close', (code) => {
     console.log(`done: ${n} frames encoded · exit ${code} → ${outPath}`);

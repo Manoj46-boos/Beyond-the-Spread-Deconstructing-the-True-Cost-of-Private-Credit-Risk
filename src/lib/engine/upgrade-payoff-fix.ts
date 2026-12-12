@@ -28,7 +28,7 @@
  *     drawStatementSubFixed(ctx, W, H, t, sub, hostX2 - 110, !!payoff);
  */
 
-import { PALETTE, rgba, roundRect, setFont, FONT_UI, captionSafeY, fitLines } from './theme';
+import { PALETTE, rgba, roundRect, setFont, FONT_UI, FONT_DISPLAY, captionSafeY, fitLines } from './theme';
 import { clamp01 } from './easing';
 import { registerFixed } from './collision';
 
@@ -36,6 +36,12 @@ export interface DotPayoff {
   gold?: number;
   total?: number;
   label?: string;
+  /** U-3 — THE STATEMENT MICRO-VIZ: a payoff may render as a labeled BAR
+   *  pair or a single SEGMENTED stack instead of the dot field, when the
+   *  beat's own numbers read better as magnitudes (10% vs 5%, 63/37) than
+   *  as a dot population. Values are the beat's verbatim figures. */
+  kind?: 'dots' | 'bars' | 'stack';
+  bars?: Array<{ label: string; v: number }>;
 }
 
 /** The live camera off the ctx itself — never stale, no shared state. */
@@ -74,6 +80,106 @@ export function drawDotPayoffFixed(
   const fieldY = bandTop;
   const appear = clamp01((t - 1100) / 700);
 
+  if (payoff.kind === 'bars' && payoff.bars && payoff.bars.length > 0) {
+    // U-3 — the micro-bar chart: labeled magnitudes on one baseline, the
+    // film's own glass-and-gold grammar, rising with the house spring.
+    // The bars own the whole payoff band (652..788) — the dot field's label
+    // row stands down for chart kinds (the bars carry the figures).
+    const bars = payoff.bars.slice(0, 3);
+    const maxV = Math.max(...bars.map((b) => b.v), 1);
+    const span = bandX1 - bandX0;
+    const slotW = span / bars.length;
+    const barW = Math.min(190, slotW * 0.42);
+    const baseYb = 744;
+    const barMax = 92;
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(bandX0, baseYb);
+    ctx.lineTo(bandX1, baseYb);
+    ctx.stroke();
+    bars.forEach((b, i) => {
+      const e = clamp01((t - 1150 - i * 220) / 620);
+      if (e <= 0) return;
+      const cx = bandX0 + slotW * (i + 0.5);
+      const bh = Math.max(8, (barMax * b.v) / maxV) * e;
+      const toneCol = i === 0 ? PALETTE.gold : i === 1 ? PALETTE.up : PALETTE.down;
+      ctx.globalAlpha = 0.9;
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.35);
+      roundRect(ctx, cx - barW / 2 - 3, baseYb - bh + 6, barW + 6, bh, 8);
+      ctx.fill();
+      ctx.fillStyle = toneCol;
+      roundRect(ctx, cx - barW / 2, baseYb - bh, barW, bh, 8);
+      ctx.fill();
+      // the value — on the bar's head for short bars, INSIDE the cap for
+      // tall ones (a label above a 92px bar would graze the statement's
+      // own underline band at y 632).
+      setFont(ctx, 36, 700, FONT_UI);
+      ctx.textAlign = 'center';
+      if (bh > 64) {
+        ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
+        ctx.fillText(String(b.v), cx, baseYb - bh + 44);
+      } else {
+        ctx.fillStyle = i === 0 ? PALETTE.goldDisplay : PALETTE.inkSoft;
+        ctx.fillText(String(b.v), cx, baseYb - bh - 14);
+      }
+      // the label — at the reading floor under the baseline
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText(b.label, cx, baseYb + 32);
+    });
+    ctx.restore();
+    registerFixed('payoff-bars', bandX0 - 10, 640, span + 20, 160);
+    return;
+  }
+  if (payoff.kind === 'stack' && payoff.bars && payoff.bars.length >= 2) {
+    // U-3 — the segmented stack: one bar, the beat's split (63/37), wiped
+    // left→right with the values printed inside their own segments.
+    const segs = payoff.bars.slice(0, 3);
+    const total2 = segs.reduce((a, s2) => a + s2.v, 0) || 100;
+    const span = bandX1 - bandX0;
+    const stackY = 690;
+    const stackH = 46;
+    ctx.save();
+    let sx = bandX0;
+    segs.forEach((s2, i) => {
+      const wSeg = ((bandX1 - bandX0) * s2.v) / total2;
+      const e = clamp01((t - 1100 - i * 260) / 620);
+      if (e <= 0) return;
+      const wDraw = wSeg * e;
+      const toneCol = i === 0 ? PALETTE.gold : i === 1 ? PALETTE.up : PALETTE.down;
+      ctx.globalAlpha = 0.92;
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.35);
+      roundRect(ctx, sx - 2, stackY + 5, wDraw + 4, stackH, i === 0 ? 10 : 0);
+      ctx.fill();
+      ctx.fillStyle = toneCol;
+      roundRect(ctx, sx, stackY, wDraw, stackH, i === 0 ? 10 : 0);
+      ctx.fill();
+      if (e > 0.7) {
+        setFont(ctx, 34, 700, FONT_UI);
+        const lab = `${Math.round(s2.v)}% · ${s2.label}`;
+        const labW = ctx.measureText(lab).width;
+        ctx.textAlign = 'left';
+        if (labW <= wSeg - 30) {
+          // the label fits its segment — ink inside the fill
+          ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
+          ctx.fillText(lab, sx + 18, stackY + stackH / 2 + 12);
+        } else {
+          // narrow segment: the % rides inside, the name drops below the stack
+          ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
+          ctx.fillText(`${Math.round(s2.v)}%`, sx + 18, stackY + stackH / 2 + 12);
+          setFont(ctx, 26, 600, FONT_UI);
+          ctx.fillStyle = PALETTE.inkFaint;
+          ctx.fillText(s2.label, sx, stackY + stackH + 34);
+        }
+      }
+      sx += wSeg;
+    });
+    ctx.restore();
+    registerFixed('payoff-stack', bandX0 - 10, stackY - 10, span + 20, stackH + 20);
+    return;
+  }
   ctx.save();
   ctx.globalAlpha = 0.9 * appear;
   for (let i = 0; i < totalDots; i++) {

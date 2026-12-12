@@ -6,12 +6,12 @@
  */
 
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
-import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
+import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 // Visual Quality Review (U3): the quiet rail replaces the chip rows.
 import { drawRoomRailQuiet } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
-import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark } from './textfx';
+import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawMidRollCTA } from './textfx';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup, getDeclaredHeadlineText } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction } from './collision';
@@ -37,7 +37,7 @@ import {
 } from './scenes-credit';
 // A5: the statCards row layout is shared — the scene draws from it and the
 // director computes the presenter's contact target from the same numbers.
-import { statCardsLayout } from './scenes-credit';
+import { statCardsLayout, upstreamFlowLayout } from './scenes-credit';
 import {
   bigTextScene, stampCardScene, quoteCardScene, takeawaysScene, commentPromptScene, endScreenScene,
 } from './scenes-text';
@@ -200,12 +200,19 @@ function computeGroups(tl: Timeline): Group[] {
         gTo = runEnd; // the whole tail fits
       }
       if (gTo <= gFrom) {
-        // no seam fits — a single >cap sentence span: keep it WHOLE (a
-        // sentence is the atomic rhythm unit; the report caps groups,
-        // not sentences) — progress is guaranteed because the next
-        // iteration's seam scan starts after gFrom, and runEnd always
-        // terminates the loop when the tail fits
-        gTo = runEnd;
+        // F-A2 (market review — THE 65-SECOND HOLD): the shipped tail law
+        // closed the whole remainder as ONE group when no seam fit, so
+        // single-sentence runs shipped over-cap holds (20 of 180 groups;
+        // c10-columns held one staging for 65.1s). Two guards now:
+        //   • a tail ≤ 1.5×cap stays WHOLE (a sentence is the atomic rhythm
+        //     unit — no mid-sentence camera seams);
+        //   • a LONGER tail splits at 0.85×cap from here (a deliberate
+        //     seam event the scenes already stage for), then repacks.
+        if (runEnd - gFrom > SCENE_CAP_MS * 1.5) {
+          gTo = gFrom + Math.round(SCENE_CAP_MS * 0.85);
+        } else {
+          gTo = runEnd;
+        }
       }
       groups.push({ startMs: gFrom, endMs: gTo, beatIdx: i });
       gFrom = gTo;
@@ -1176,13 +1183,43 @@ export function drawFrame(
           ? [lay.x0 + 4, lay.railY - 160]
           : [lay.x0 + lay.rowW - 4, lay.railY - 160];
       }
-      const hostHand = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
+      // U-1/F-B2 — the upstreamFlow row SHIFTS for a left-slot presenter
+      // (the scene and this target both read the same measured layout, so
+      // the fingertip lands on the highlighted card's edge wherever the
+      // row moved — never on a stale script coordinate).
+      if (String(sceneNow.type) === 'upstreamFlow') {
+        const lay = upstreamFlowLayout(slotProps);
+        const hi = Math.max(0, Math.min(3, Number(slotProps.highlight ?? 0)));
+        const zoomK = 1.25;
+        const cxu = lay.x0 + lay.gap * hi;
+        hostTarget = [cxu - (lay.bw * zoomK) / 2 + 6, lay.y - 8];
+      }
+      const hostHand0 = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
+      // U-1c — PICK-UP-AND-CARRY: the beat may declare `hostCarry` (the
+      // previous beat's stat rides in the presenter's hand); the grip verb
+      // replaces the point so the hand holds, not hovers.
+      const carry = slotProps.hostCarry as { big: string; label?: string } | undefined;
+      const hostHand = carry ? 'fist' as const : hostHand0;
+      // U-1d — REACTION BEFORE PRESENTATION: at the beat's counter-land
+      // clock (1400ms — the same clock the data scenes' counters settle on)
+      // the presenter blends a 0.42 shock recoil for ~700ms, THEN holds the
+      // point. The character visibly reacts to the number before presenting
+      // it. Deterministic in bt — scrub-safe.
+      let poseH3 = poseH2;
+      {
+        const rDt = bt - 1400;
+        const rk = rDt >= 0 && rDt < 700
+          ? Math.min(1, rDt / 240) * (1 - Math.max(0, (rDt - 460) / 240))
+          : 0;
+        if (rk > 0) poseH3 = blendPose(poseH2, POSES.shock, 0.42 * rk);
+      }
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
-        slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH2,
+        slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH3,
         hostTarget, hostHand, briefcase: hostBriefcase,
+        carry,
       });
     }
   }
@@ -1402,27 +1439,51 @@ export function drawFrame(
       chapterEntry(ctx, W, H, t - firstBeatOfChapter.startMs, beat.chapter);
     }
   }
-  const inExitWindow = exitWhitePub > 0.02;
-  // U-09 (F-14 — TRANSITION CONTENT FLOOR): during the chapter-entry veil
-  // and the exit white-out/K-wipe, the veil may out-alpha the scene's own
-  // serif — several sweep frames read as near-blank dark plates. The frame
-  // now GUARANTEES one readable element: the declared scene headline
-  // re-draws above the veil at its camera-mapped position, full alpha.
+  // FIX (market review — THE SEAM-FLASH DUPLICATE): the floor keyed on
+  // `exitWhitePub > 0.02`, but exitWhitePub also publishes the 140ms ENTRY
+  // breath (0.10 → 0), so at the first ~4 frames of EVERY scene group the
+  // declared headline re-drew in SCREEN space as ONE unwrapped line at the
+  // design slot. On host beats the declared text is the pull-quote — already
+  // on screen in its own column — so viewers saw the sentence TWICE, and the
+  // screen-space copy landed ON the figure's head. Three guards now:
+  //   1. only a HEAVY veil justifies a re-draw (the floor's own purpose —
+  //      a veil that can actually hide the scene's serif), not the entry
+  //      breath (0.10 alpha hides nothing);
+  //   2. host-family frames skip it entirely — their text is never veiled
+  //      (sparse families exit on the hard cut) and their declared headline
+  //      is the quote column, whose wrapped position the floor cannot know;
+  //   3. the re-draw WRAPS like the scene's own headline (fitLines at the
+  //      same column geometry), so a long title can never run across the
+  //      frame as a single line.
+  const heavyVeil = exitWhitePub > 0.14;
+  const isHostFamilyFrame = familyOf(beat.beat.scene.type) === 'host';
   const inEntryWindow = (() => {
     const fb = tl.beats.find((b) => b.chapter === beat.chapter);
     return !!(fb && t < fb.startMs + 520);
   })();
   const headTxt = getDeclaredHeadlineText();
-  if ((inEntryWindow || inExitWindow) && headTxt) {
+  if ((inEntryWindow || heavyVeil) && headTxt && !isHostFamilyFrame) {
     const cs = camState.scale || 1;
     const hsx = 960 + camState.dx + (110 - 960) * cs;
     const hsy = 540 + camState.dy + (190 - 540) * cs;
     ctx.save();
     ctx.globalAlpha = 0.96;
-    ctx.font = `700 ${Math.round(54 * cs)}px Fraunces`;
+    setFont(ctx, Math.round(54 * cs), 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
-    ctx.fillText(headTxt, hsx, hsy);
+    // wrap to the scene headline's own column (design 110..1610) before the
+    // camera scale — the one-line-into-the-figure read is structurally gone
+    const colW = 1500 / cs;
+    const rawLines = headTxt.split(/\s+/);
+    const hl: string[] = [];
+    let cur = '';
+    for (const w of rawLines) {
+      const cand = cur ? cur + ' ' + w : w;
+      if (ctx.measureText(cand).width <= colW || !cur) cur = cand;
+      else { hl.push(cur); cur = w; }
+    }
+    if (cur) hl.push(cur);
+    hl.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, hsx, hsy + i * 66 * cs));
     ctx.restore();
   }
   // P1-2: publish the exact camera so the guard asserts against what the
@@ -1535,6 +1596,12 @@ export function drawFrame(
       drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
     }
   }
+
+  // U-4b — THE MID-ROLL CTA (retention architecture): two quiet save-this
+  // prompts at 40% and 75% of the film (the mid-video conversion points the
+  // retention plan calls for), drawn in screen space, skipped during
+  // chapter cards and the film's first/last 8s.
+  drawMidRollCTA(ctx, W, H, t, tl.durationMs, tl.chapterCards);
 
   // chapter label (first seconds of each chapter, except during chapter card)
   const chIdx = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);

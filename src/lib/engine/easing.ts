@@ -265,6 +265,18 @@ export function landPulse(dt: number, riseMs = 66, decayMs = 160): number {
   return (1 - easeInOutSine((dt - riseMs) / decayMs)) * 0.75;
 }
 
+/**
+ * U2a — THE ANTICIPATION ENVELOPE: a 0..1..0 wind-up that peaks `lead` ms
+ * before the strike at `atMs`. The audience reads the pull-back as intent —
+ * the classic anticipation principle (wind up BEFORE the action) applied as
+ * a pure, scrub-safe function of t. Consume it as a pose/offset blend
+ * weight in the frames leading into a strike or landing.
+ */
+export function anticipate(t: number, atMs: number, lead = 140): number {
+  const a = clamp01((t - (atMs - lead)) / lead);
+  return Math.sin(a * Math.PI);
+}
+
 /** U6.1 (Visual Quality Review F15 — ONE EASE SIGNATURE EVERYWHERE): the
  *  film's arrivals ran one house spring (170-190/15-21) on every element,
  *  so arrival rhythm read as templated. Three named registers now exist:

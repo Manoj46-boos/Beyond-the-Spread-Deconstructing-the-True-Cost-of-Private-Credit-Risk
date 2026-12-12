@@ -546,14 +546,22 @@ export function stampCardScene(g: SceneCtx): void {
     // F41 (V17 review): the sub drew at a fixed 40px with no measure — a
     // long sub overflows the frame symmetrically. Shrink-to-fit (floor 26),
     // matching the statement sub's law.
+    // F-B8 (market review — THE PLATE COVERS ITS OWN SUB): the -0.06
+    // rotation drops the plate's lower-left corner ~30px below its box, so
+    // a wide one-line sub's left tail printed UNDER that corner. The sub
+    // now wraps to ≤2 MEASURED lines at 1240px and sits at cy+196 — its
+    // glyph tops clear the rotated corner by construction.
     setFont(ctx, 40, 600);
     let subFs = 40;
-    while ((s.sub as string) && ctx.measureText(s.sub as string).width > W - 220 && subFs > 26) {
+    while ((s.sub as string) && ctx.measureText(s.sub as string).width > 1240 && subFs > 26) {
       subFs -= 2;
       setFont(ctx, subFs, 600);
     }
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(s.sub as string, cx, cy + 180);
+    const subLines = (s.sub as string)
+      ? fitLines(ctx, s.sub as string, 1240, 2, subFs, 600, FONT_UI, 48)
+      : [];
+    subLines.forEach((ln, li) => ctx.fillText(ln, cx, cy + 196 + li * 48));
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -1350,6 +1358,12 @@ export function commentPromptScene(g: SceneCtx): void {
     'cash income first, for us', 'recovery protection, always', 'liquidity — we got burned in 2024',
     'ask for the PIK share', 'the gate clause decides it',
   ];
+  // F-B9 (market review — THE DUPLICATED COMMENT): the held card rotates
+  // through this same list, so the comment in the host's hand ALSO sat in
+  // the bubble row — the same answer twice per frame. The picked comment
+  // now LEAVES the row while it is held (the host physically took it from
+  // the field — a picked-from-the-wall read, and one copy per frame).
+  const heldIdx = Math.floor(t / 4000) % comments.length;
   // B2 (market review — BUBBLES PACK, NOT COLLIDE): the per-index slot put
   // two clamped bubbles into the same region of one row, printing one
   // comment through another. Each row now packs LEFT-ALIGNED from measured
@@ -1357,6 +1371,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // presenter's envelope like every other resident.
   const rowX = [40, 40];
   comments.forEach((c, i) => {
+    if (i === heldIdx) return; // F-B9: the held comment lives in the host's hand
     const bp = clamp01((t - 600 - i * 320) / 560);
     if (bp <= 0) return;
     setFont(ctx, 34, 600); // v9 (D-07): floor
@@ -1411,8 +1426,7 @@ export function commentPromptScene(g: SceneCtx): void {
   // envelope), the card drawn after the figure so it rides IN FRONT of the
   // grip — the hostScene held-stat-card pattern, applied to the film's
   // conversion beat.
-  const heldIdx = Math.floor(t / 4000) % comments.length;
-  const held = comments[heldIdx];
+  const held = comments[heldIdx]; // heldIdx computed above the bubble row (F-B9)
   // MARKET REVIEW A3 (COMPOSITION REVISION): the card hangs at CHEST
   // height beside his right shoulder — the presenter's cue-card pose —
   // sized to the registrable zone (140×96): the camera's 1.12 push maps
@@ -1851,7 +1865,10 @@ export function endScreenScene(g: SceneCtx): void {
       // the date suffixes and set at the 22px register — the row halves in
       // width, stays left of YouTube's reserved right-40% zone, and the
       // band reads as one lockup + one click target + one quiet source line.
-      setFont(ctx, 20, 600);
+      // A5b (market review — SUB-FLOOR SOURCE STRIP): the shipped 20px
+      // chips were the film's smallest reading text. The strip rises to the
+      // 26px register — still one quiet line, now readable at feed.
+      setFont(ctx, 26, 600);
       ctx.textAlign = 'left';
       // S13 final form: ONE quiet source strip — all three primary sources
       // in a single chip, the band reads lockup + click target + one line.
