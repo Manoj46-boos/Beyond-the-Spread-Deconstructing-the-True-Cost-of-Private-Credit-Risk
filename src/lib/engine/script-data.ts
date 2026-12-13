@@ -74,7 +74,11 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 700,
         voStyle: 'urgent',
         scene: P('letterReveal', 'c1-letter', {
-          opening: true,
+          // REVIEW FIX (F1 — THE 21.6s STAGING): the `opening: true` cap
+          // exemption is retired — the letter's choreography now runs on the
+          // RUN clock (sceneT), so the 12s cap re-splits the cold open at
+          // its sentence seams and the mid-film pattern break arrives
+          // WITHOUT replaying the crash/shock build.
           mode: 'gate',
           big: '10%',
           sub: 'of shares: redemption requests, June 2026',
@@ -178,9 +182,12 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "Campden Wealth and RBC's 2025 North American family-office research described private credit as attractive because sub-investment-grade borrowers were prepared to offer high nominal interest rates. In that same survey, improving liquidity was a primary investment objective for 48 percent of respondents.",
         pauseAfter: 650,
-        scene: P('statCards', 'c2-survey', {
+        // REVIEW U6.3 (THE LATE-FILM VOCABULARY): converted from statCards
+        // to statVersus — the presenter grips the 48% claim, then WALKS the
+        // center lane to brace the comparison. VO, timing and numbers
+        // unchanged (the film's length is preserved).
+        scene: P('statVersus', 'c2-survey', {
           kicker: 'Campden Wealth · RBC 2025 · North America',
-          hostSlot: 'right', hostTarget: [1452, 470],
           cards: [
             { big: '48%', label: 'primary objective: improving liquidity', tone: 'gold' },
             { big: 'HIGH', label: 'nominal rates on sub-investment-grade credit', tone: 'up' },
@@ -853,9 +860,11 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "But 'software exposure' is not a sufficient bearish thesis. Blackstone reported continued average earnings growth in its software holdings in 2026. And Fitch's October measure showed a 0.6 percent default rate for its technology-software sector, even as it noted technology-driven defaults classified in other end-market sectors.",
         pauseAfter: 650,
-        scene: P('statCards', 'c8-software', {
+        // REVIEW U6.3 (THE LATE-FILM VOCABULARY): converted from statCards
+        // to statVersus — the presenter walks from the 0.6% number to the
+        // growth context. VO, timing and numbers unchanged.
+        scene: P('statVersus', 'c8-software', {
           kicker: 'the heterogeneous read',
-          hostSlot: 'right', hostTarget: [1452, 470],
           cards: [
             { big: '0.6%', label: 'Fitch · technology-software default rate', tone: 'up' },
             { big: 'GROWTH', label: 'Blackstone software holdings · avg earnings · 2026', tone: 'gold' },
@@ -897,7 +906,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'value',
           title: 'VALUE vs ACCESS',
-          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560],
+          hostSlot: 'left', hostX: 230, hostRig: 1.45, hostHand: 'fist', hostTarget: [330, 540],
           left: { label: 'loan valuation', sub: 'periodic marks · judgment' },
           right: { label: 'redemption queue', sub: 'quarterly windows · caps' },
         }),
@@ -927,7 +936,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 700,
         scene: P('valueLiquidity', 'c9-vl', {
           mode: 'stats', title: '',
-          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560],
+          hostSlot: 'left', hostX: 230, hostRig: 1.45, hostHand: 'fist', hostTarget: [330, 540],
           stats: [
             { big: '75%', label: 'of requested capital fulfilled · ~90 days', tone: 'up' },
             { big: '$17bn+', label: 'available liquidity · cash + borrowing capacity', tone: 'gold' },
@@ -962,9 +971,11 @@ export const SCRIPT: ChapterSpec[] = [
           tone: 'gold',
           // U6: the gate in numbers — 10% requested, 5% repurchased (the
           // film's own gate beat). The exit window is the liquidity test.
-          // U-3: the labeled pair (5 requested vs 75 fulfilled — the beat's
-          // own stated figures) as the micro-bar chart.
-          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days', kind: 'bars', bars: [{ label: 'requested at the gate', v: 5 }, { label: 'fulfilled ~90 days', v: 75 }] },
+          // REVIEW FIX (F4 — ONE PAYOFF PER FRAME): the beat drew TWO
+          // encodings of the same fact (a 5-of-10 dot field AND a 5-vs-75
+          // bar pair). The market rule is one metaphor per statement frame;
+          // the dot field stays, the bar pair stands down.
+          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days' },
         }),
       },
     ],

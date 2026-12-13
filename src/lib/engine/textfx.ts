@@ -361,7 +361,7 @@ export function drawCaptions(
   ctx.fillStyle = rgba(PALETTE.shadow, 0.6);
   roundRect(ctx, px - 4, py, widest + 68, totalH, 18);
   ctx.fill();
-  ctx.fillStyle = '#111B31';
+  ctx.fillStyle = PALETTE.captionPlate;
   roundRect(ctx, px, py, widest + 68, totalH, 18);
   ctx.fill();
   ctx.lineWidth = 2;
@@ -417,7 +417,7 @@ export function drawCaptions(
         // 0.35 read momentarily as a broken caption row; 0.5 keeps them
         // clearly secondary but never broken.
         const dimW = dimWords?.has(w.w) ? 0.5 : 1;
-        ctx.fillStyle = spoken ? rgba(PALETTE.ink, dimW) : rgba('#9FA9C0', 0.92 * dimW);
+        ctx.fillStyle = spoken ? rgba(PALETTE.ink, dimW) : rgba(PALETTE.captionUp, 0.92 * dimW);
         ctx.fillText(w.w, x, y);
       }
       if (style.mode === 'karaoke' && activeW) {
@@ -704,7 +704,7 @@ export function drawChapterCard(
     ctx.save();
     ctx.translate(px, sy - 148);
     ctx.rotate(-0.05);
-    setFont(ctx, 26, 700);
+    setFont(ctx, 28, 700); // U5: signpost board label rides the readable register
     const label = `CH. ${String(index).padStart(2, '0')}`;
     const bw = ctx.measureText(label).width + 92;
     ctx.fillStyle = PALETTE.card;
@@ -737,7 +737,11 @@ export function drawChapterCard(
     // A13: 0.55 → 0.85 — at 0.55 the guide rendered ~180px tall and read
     // as a smudge at feed scale; 0.85 clears the feed's figure floor while
     // keeping the left lane.
-    const w = walkIn(t, -90, 170, 1250, arrivePose, 0.85, 3);
+    // REVIEW FIX (B8 — THE WALKER ON THE MAP): the settle point (x170)
+    // put the rig-0.85 guide's body + shadow over the chapter map's first
+    // numeral ("01" at ≈x216). He settles at x110 now — the left lane
+    // stays his, the numeral row is never plated.
+    const w = walkIn(t, -90, 110, 1250, arrivePose, 0.85, 3);
     // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
     // guide on the card's lower lane, clear of the reserved zone.
     drawStickmanV2(ctx, w.x, sy + 30, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
@@ -841,7 +845,7 @@ export function drawChapterLabel(
   ctx.stroke();
   // F-05: inkSoft (#C7CDDD) on the 90%-white pill measured ~1.6:1 — the
   // chapter label read as a blank pill at viewing distance. Ink-deep navy ≈9:1.
-  ctx.fillStyle = '#253356';
+  ctx.fillStyle = PALETTE.plateInk;
   ctx.textAlign = 'left';
   ctx.fillText(label, x + 22, 73);
   ctx.restore();
@@ -902,7 +906,7 @@ export function drawMidRollCTA(
     const label = 'save the five questions — pinned comment';
     ctx.save();
     ctx.globalAlpha = a;
-    setFont(ctx, 26, 700, FONT_UI);
+    setFont(ctx, 28, 700, FONT_UI); // U5: mid-roll CTA at the readable register
     const tw = ctx.measureText(label).width;
     const cw = tw + 74, ch = 48;
     // y 94: the chip bottoms at 142 — above every scene headline's cap
@@ -924,7 +928,7 @@ export function drawMidRollCTA(
     ctx.fillStyle = PALETTE.gold;
     roundRect(ctx, cx + 22, cy + 20, 30, 6, 3);
     ctx.fill();
-    ctx.fillStyle = '#253356';
+    ctx.fillStyle = PALETTE.plateInk;
     ctx.textAlign = 'left';
     ctx.fillText(label, cx + 62, cy + 31);
     registerFixed('midroll-cta', cx - 4, cy, cw + 8, ch + 8);

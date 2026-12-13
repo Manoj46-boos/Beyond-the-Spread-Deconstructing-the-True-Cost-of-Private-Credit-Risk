@@ -417,7 +417,7 @@ export function stampCardScene(g: SceneCtx): void {
       ctx.stroke();
       // F-05: inkSoft (#C7CDDD) on the 85%-white pill measured ~1.6:1 — the
       // kicker read as an empty pill. Ink-deep navy ≈ 9:1.
-      ctx.fillStyle = '#253356';
+      ctx.fillStyle = PALETTE.plateInk;
       ctx.textAlign = 'center';
       ctx.fillText(kx, W / 2, H * 0.18 + 10);
       ctx.restore();
@@ -580,7 +580,7 @@ export function stampCardScene(g: SceneCtx): void {
         const lw2 = ctx.measureText(chip.label).width;
         const cw = bw + lw2 + 96;
         const chx = cx - cw / 2;
-        const chy = cy + 236;
+        const chy = cy + 196 + subLines.length * 48 + 16;
         ctx.fillStyle = PALETTE.white;
         roundRect(ctx, chx, chy, cw, 74, 37);
         ctx.fill();
@@ -648,7 +648,12 @@ export function stampCardScene(g: SceneCtx): void {
       pose,
       alpha: hp > 0 ? Math.max(0.85, hp) : 0,
       look: 0.6,
-      parallax: true,
+      // REVIEW FIX (E7a — THE PARALLAX GAP): the presenter drew with
+      // foreground parallax while the plate sits on the design plane — the
+      // grip solved to the plate's edge landed ~40px short of it in screen
+      // space (the "hand short of the verdict" read). One plane law: no
+      // parallax on a contact host.
+      parallax: false,
       ...(gripOk
         ? { contact: { x: plateLeft - 6, y: cy + 40, hand: 'fist', easeAt: 700 } }
         : { pointAt: { x: plateLeft + 40, y: cy + 30, w: 120, h: 140, hand: 'point' } }),
@@ -722,7 +727,7 @@ export function quoteCardScene(g: SceneCtx): void {
       ctx.fillStyle = accent;
       ctx.fillRect(ruleX, 226, 44 * easeOutCubic(kp), 7);
       setFont(ctx, 34, 700);
-      ctx.fillStyle = accentDeep;
+      ctx.fillStyle = PALETTE.goldInk;
       ctx.textAlign = 'left';
       ctx.fillText((s.kicker as string).toUpperCase(), ruleX + 64, 241);
       ctx.restore();
@@ -953,7 +958,7 @@ export function takeawaysScene(g: SceneCtx): void {
       ctx.globalAlpha = ap;
       card(ctx, x, y, W * 0.18, 220, { r: 30 });
       setFont(ctx, 92, 700, FONT_DISPLAY);
-      ctx.fillStyle = i === 1 ? PALETTE.goldDeep : PALETTE.ink;
+      ctx.fillStyle = i === 1 ? PALETTE.goldInk : PALETTE.ink;
       ctx.textAlign = 'center';
       ctx.fillText(String(i + 1), x + W * 0.09, y + 108);
       const tl0 = introTitles[i];
@@ -1657,7 +1662,7 @@ export function endScreenScene(g: SceneCtx): void {
     }
   }
   setFont(ctx, 34, 700); // v9 (D-07): floor
-  ctx.fillStyle = PALETTE.goldDeep;
+  ctx.fillStyle = PALETTE.goldInk;
   ctx.textAlign = 'left';
   ctx.fillText('NEXT WEEK', nx + 24, ny + 330);
   setFont(ctx, 34, 600);
@@ -1803,7 +1808,7 @@ export function endScreenScene(g: SceneCtx): void {
       // F42 (V17 review): the box spanned x 728-1158 — 102px past the
       // left-55% law this scene declares. It moves to x 626 so its right
       // edge lands exactly ON the 55% line (1056).
-      const bx = 676, by = 92, bw = 380, bh = 84; // V17 iterate: clears the lockup, still ends on the 55% line
+      const bx = 724, by = 92, bw = 332, bh = 84; // review fix: clears the lockup tagline, still ends on the 55% line
       registerRect('endScreen:subscribe', bx - 6, by, bw + 6, bh + 14);
       // PANEL-12 / P3-3: one-light rule — the box's shadow falls
       // lower-left like the CTA chip's.
@@ -1881,7 +1886,7 @@ export function endScreenScene(g: SceneCtx): void {
         const cw = ctx.measureText(srcLabel).width + 18;
         const chipX = 1056 - cw;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
-        roundRect(ctx, chipX, by + bh + 14, cw, 36, 18);
+        roundRect(ctx, chipX, by + bh + 38, cw, 36, 18);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;

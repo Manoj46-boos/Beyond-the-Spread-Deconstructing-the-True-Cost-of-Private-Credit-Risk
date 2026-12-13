@@ -42,6 +42,12 @@ export interface Palette {
   muted: string;
   chipBg: string;
   white: string;
+  captionUp: string;
+  captionPlate: string;
+  plateInk: string;
+  duskCrest: string;
+  bokehTeal: string;
+  floorStop: string;
 }
 
 export const PALETTE: Palette = {
@@ -92,12 +98,35 @@ export const PALETTE: Palette = {
   chipBg: '#2A3D6B',
   // the figure's luminous ivory mass (the "marble" host)
   white: '#F5F2E9',
+  // REVIEW FIX (D3 — THE PALETTE IS THE SINGLE SOURCE): the shipped frames
+  // carried seven literals outside PALETTE (the retired pre-U22 caption ink,
+  // the caption plate + its ink, the dusk crest, the bokeh teal, the floor
+  // stop). They are now named tokens — same pixels, one source of truth.
+  captionUp: '#AAB3CC',
+  captionPlate: '#111B31',
+  // D4 — THE TWO-INK RULE (now written down): room text is IVORY-on-navy
+  // (ink/inkSoft/inkFaint); anything set on a WHITE KNOCKOUT PLATE (the
+  // caption pill, the chapter label pill, the mid-roll CTA, stamp kickers)
+  // uses plateInk #253356 — deep-navy ink ≈9:1 on the plate. Never ivory
+  // on a white plate, never plateInk on the navy room. The tokens are the
+  // enforcement: a new plate takes plateInk by construction.
+  plateInk: '#253356',
+  duskCrest: '#E8996A',
+  bokehTeal: '#7FD8CE',
+  floorStop: '#24365E',
 };
 
-/** Minimum type size (design px, 1920×1080 grid). */
+/** Minimum type size (design px, 1920×1080 grid).
+ *  REVIEW FIX (D1/U5 — THE FLOOR IS ENFORCED WHERE IT WAS DECLARED): the
+ *  declared TYPE_FLOOR/LABEL_FLOOR (40/34) coexisted with a 22px setFont
+ *  clamp, so 18-22px text shipped. The hard clamp is now the LABEL floor —
+ *  nothing below 26px can render at 1080p (26px ≈ 8.7px at the 320px feed
+ *  twin, the readability bar long-form finance explainers are judged on). */
 export const TYPE_FLOOR = 40;
 /** The LABEL floor — legends, axis tags, kickers, source tags. */
 export const LABEL_FLOOR = 34;
+/** The hard setFont clamp (was 22). */
+export const SETFONT_FLOOR = 26;
 
 export function typeFloorWarn(site: string, size: number): void {
   if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined') {
@@ -169,13 +198,15 @@ export function fitLines(
   // F51 (V17 review): the loop floored at 18px while setFont clamps at the
   // 22px TYPE_FLOOR — measured widths never matched drawn widths. The
   // measure floor now matches the render floor.
-  while (s >= 22) {
+  // REVIEW FIX (D1/U5): the render floor rose to 26 — the measure loop and
+  // the ellipsize fallback follow it, so measured widths always match.
+  while (s >= SETFONT_FLOOR) {
     setFont(ctx, s, weight, family);
     const ls = wrapTextLocal(ctx, text, maxW);
     if (ls.length <= maxLines) return ls;
     s -= 2;
   }
-  setFont(ctx, 22, weight, family);
+  setFont(ctx, SETFONT_FLOOR, weight, family);
   const ls = wrapTextLocal(ctx, text, maxW);
   if (ls.length <= maxLines) return ls;
   const out = ls.slice(0, maxLines);
@@ -317,7 +348,7 @@ export function setFont(
   weight: 300 | 400 | 600 | 700 = 400,
   family = FONT_UI
 ): void {
-  const s = Math.max(size, 22);
+  const s = Math.max(size, SETFONT_FLOOR);
   if (s !== size) typeFloorWarn('setFont', size);
   ctx.font = `${weight} ${s}px ${family}`;
 }
@@ -926,7 +957,7 @@ export function paintBg(
   // F13 (Visual Quality Review — NAVY DEPTH): the floor band lifts one step
   // toward the card navy (#22335B family) so the room reads blue-black, not
   // charcoal, after the plate multiply + vignette + grain post stack.
-  base.addColorStop(1, '#24365E');
+  base.addColorStop(1, PALETTE.floorStop);
   ctx.fillStyle = base;
   ctx.fillRect(-96, -96, W + 192, H + 192);
   const pulse = 0.5 + 0.5 * Math.sin(t / 6000);

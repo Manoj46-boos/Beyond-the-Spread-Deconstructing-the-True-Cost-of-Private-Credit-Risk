@@ -184,6 +184,11 @@ if (mode === 'pipe') {
 
   let n = 0;
   const t0 = Date.now();
+  // REVIEW FIX (U1/C3 — THE SHIP GATE): a scene drawer that throws renders
+  // an empty room and is only logged in director.sceneRenderErrors — the
+  // film used to ship with dead beats. The render now FAILS (exit 1) if
+  // any scene errored, so a broken render can never reach the upload step.
+  const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
   for (let f = f0; f <= f1; f++) {
     drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
     ff.stdin.write(canvas.toBuffer('image/png'));
@@ -194,6 +199,13 @@ if (mode === 'pipe') {
       console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
     }
   }
+  if (sceneRenderErrors.length > 0) {
+    console.error(`RENDER GATE FAIL: ${sceneRenderErrors.length} scene drawer error(s):`);
+    for (const e of sceneRenderErrors) console.error(`  - ${e.scene}: ${e.message}`);
+    ff.stdin.end();
+    process.exit(1);
+  }
+  console.log(`render gate: 0 scene errors across ${n} frames ✓`);
   ff.stdin.end();
   ff.on('close', (code) => {
     const rate = n / ((Date.now() - t0) / 1000);

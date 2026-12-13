@@ -2189,7 +2189,7 @@ export function drawStickmanV2(
     }
     const farAU = pose.lAU + counterSmear * 8;   // small upward counter
     const farAL = pose.lAL - counterSmear * 12;  // small outward counter
-    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 0.6, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass
+    const farHand = limb2(ctx, neckX - 4 + Math.sin(shT) * -4, neckY + 3 + Math.sin(shT) * 9 - (pose.shoulderDrop ?? 0) * 1.0, farAU, farAL, U_ARM, L_ARM, IKr.armFar[0], IKr.armFar[1], IKr.armFar[2], farInk, 0, 0.92); // iter-3: elbow mass — REVIEW FIX (E5): far drop 0.6→1.0, the shoulder line is symmetric through the drop
     farHandRef = farHand;
     bbTouch(farHand.ex, farHand.ey, 18); // PHASE 3 bbox: far hand glyph
     // 100-JUDGE PANEL REPORT (fix A3 — THE ROLLED SLEEVE, far arm): the
@@ -3020,8 +3020,16 @@ export function drawStickmanV2(
     // stat-card language, drawn at the near hand so the hold is exact.
     notePropDraw('holdCard');
     ctx.save();
-    ctx.translate(hand.ex + 10, hand.ey - 26);
-    ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
+    // REVIEW FIX (E4/U3 — THE ORIENTATION-FREE PROP): the card leaned at a
+    // hard-coded -0.12 rad and sat +10px right of the fist regardless of the
+    // arm — on mirrored (left-slot) hosts the hold read detached. The lean
+    // now damps along the FOREARM's own screen angle (the (sin a, cos a)
+    // limb convention, π/2 − rAL), flips with the figure, and keeps the
+    // idle breathing wiggle.
+    const armA = Math.PI / 2 - pose.rAL * D2R;
+    const propS = r.flip ? -1 : 1;
+    ctx.translate(hand.ex + propS * 10, hand.ey - 26);
+    ctx.rotate(Math.max(-0.3, Math.min(0.3, (armA - Math.PI / 2) * 0.35 * propS)) + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = PALETTE.card;
     roundRect(ctx, -4, -30, 52, 64, 7);
     ctx.fill();
@@ -3066,8 +3074,16 @@ export function drawStickmanV2(
     // sway) — a few px of misalignment against the held edge. It now draws
     // inside the card's own rotated space, clamped to its left edge.
     ctx.save();
-    ctx.translate(hand.ex + 10, hand.ey - 26);
-    ctx.rotate(-0.12 + Math.sin(t / 900 + seed) * 0.02);
+    // REVIEW FIX (E4/U3 — THE ORIENTATION-FREE PROP): the card leaned at a
+    // hard-coded -0.12 rad and sat +10px right of the fist regardless of the
+    // arm — on mirrored (left-slot) hosts the hold read detached. The lean
+    // now damps along the FOREARM's own screen angle (the (sin a, cos a)
+    // limb convention, π/2 − rAL), flips with the figure, and keeps the
+    // idle breathing wiggle.
+    const armA2 = Math.PI / 2 - pose.rAL * D2R;
+    const propS2 = r.flip ? -1 : 1;
+    ctx.translate(hand.ex + propS2 * 10, hand.ey - 26);
+    ctx.rotate(Math.max(-0.3, Math.min(0.3, (armA2 - Math.PI / 2) * 0.35 * propS2)) + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = ink;
     roundRect(ctx, -10, -30, 12, 30, 5);
     ctx.fill();
@@ -3119,12 +3135,16 @@ export function drawStickmanV2(
   }
   if (r.prop === 'thumb') {
     // a short stub above the fist — reads as a raised thumb at any scale
+    // REVIEW FIX (E4/U3): the stub sat at a fixed +x offset — on mirrored
+    // hosts the thumb grew out of the INSIDE of the fist. It roots on the
+    // fist's OUTER side now (flip-aware).
+    const propS = r.flip ? -1 : 1;
     ctx.strokeStyle = ink;
     ctx.lineWidth = 9;
     ctx.lineCap = 'round';
     ctx.beginPath();
-    ctx.moveTo(hand.ex, hand.ey - 4);
-    ctx.lineTo(hand.ex + 3, hand.ey - 24);
+    ctx.moveTo(hand.ex + propS * 1, hand.ey - 4);
+    ctx.lineTo(hand.ex + propS * 5, hand.ey - 24);
     ctx.stroke();
   }
   if (r.prop === 'coffee') {
@@ -3139,9 +3159,10 @@ export function drawStickmanV2(
     roundRect(ctx, -14, -12, 28, 32, 6);
     ctx.fill();
     ctx.stroke();
-    // handle on the outer (screen-right) side
+    // handle on the OUTER side of the mug — flip-aware (E4/U3: it grew from
+    // the hand's inside on mirrored hosts)
     ctx.beginPath();
-    ctx.arc(17, 4, 9, -Math.PI / 2.2, Math.PI / 2.2);
+    ctx.arc((r.flip ? -1 : 1) * 17, 4, 9, -Math.PI / 2.2, Math.PI / 2.2);
     ctx.stroke();
     // coffee surface
     ctx.fillStyle = rgba('#8F6E12', 0.9);
@@ -3658,7 +3679,12 @@ export function drawStickmanV2(
   // (raised cosine into full closure), hold ~1, open over ~2 — a pure
   // function of t, phase-shifted per seed so two hosts never blink in
   // unison. The pop is gone; the lid lives.
-  const bt = (t + seed * 700) % 4200;
+  // REVIEW FIX (E6 — THE SYNCHRONIZED BLINK PAIR): the old phase offset was
+  // seed*700 — two figures whose seeds differ by 6 land on the SAME phase
+  // (700*6 ≡ 4200) and blink in unison. The offset is now seed*1103 taken
+  // modulo the clock: 1103 is coprime with 4200, so distinct seeds never
+  // share a phase (a pure function of t, still scrub-safe).
+  const bt = (t + ((seed * 1103) % 4200)) % 4200;
   let closed = 0;
   if (bt < 60) closed = 0.5 * (1 - Math.cos((bt / 60) * Math.PI));
   else if (bt < 90) closed = 1;
@@ -4133,6 +4159,21 @@ export function drawStickmanV2(
   }
   ctx.restore();
   ctx.restore();
+  // REVIEW FIX (E1 — THE FACEPALM BEHIND THE FACE): the near arm and hand
+  // draw BEFORE the head, so a raised near hand (facepalm-class, rAU > 70
+  // with the hand at/below the neck line) had its palm occluded by the
+  // opaque ivory skull — the pose read as an arm vanishing into the head.
+  // When the near hand sits in the face band, the FOREARM re-strokes over
+  // the head in body space and the glyph re-draws: palm covers face, as
+  // the pose intends.
+  if ((pose.rAU ?? 0) > 70 && hand.ey < neckY + 12) {
+    const shXr = neckX + 4 + Math.sin(shT) * 4;
+    const shYr = neckY + 3 - Math.sin(shT) * 9 + shDrop;
+    const eXr = shXr + Math.sin((pose.rAU ?? 0) * D2R) * U_ARM;
+    const eYr = shYr + Math.cos((pose.rAU ?? 0) * D2R) * U_ARM;
+    taper(ctx, eXr, eYr, hand.ex, hand.ey, IKr.armNear[1] * 0.5, IKr.armNear[2], nearArmCol);
+    handGlyph(ctx, hand.ex, hand.ey, pose.rAL, r.contact ? 19 : 16, ink, scale, pose.rHand, grip);
+  }
   // PHASE 3 (Composition & value): the subject registers the frame-area
   // occupancy it actually drew (bbox measured from the joints above,
   // scaled to screen px, positioned at the draw's translate). Only

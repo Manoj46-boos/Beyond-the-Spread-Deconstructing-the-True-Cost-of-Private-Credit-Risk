@@ -101,7 +101,7 @@ export function bokehField(
     // every fifth disc is a rare gold mote (a coin passing the lens)
     const isGold = i % 5 === 4;
     const discA = (isGold ? 0.10 : 0.075) * intensity;
-    const col = isGold ? PALETTE.goldDisplay : '#7FD8CE';
+    const col = isGold ? PALETTE.goldDisplay : PALETTE.bokehTeal;
     const g2 = ctx.createRadialGradient(bx, by, r * 0.15, bx, by, r);
     g2.addColorStop(0, rgba(col, discA));
     g2.addColorStop(0.75, rgba(col, discA * 0.6));
@@ -140,14 +140,14 @@ export function fgBokeh(
       g.addColorStop(0, rgba(PALETTE.gold, a * 0.9));
       g.addColorStop(1, rgba(PALETTE.gold, 0));
     } else {
-      g.addColorStop(0, rgba('#7FD8CE', a));
-      g.addColorStop(1, rgba('#7FD8CE', 0));
+      g.addColorStop(0, rgba(PALETTE.bokehTeal, a));
+      g.addColorStop(1, rgba(PALETTE.bokehTeal, 0));
     }
     ctx.fillStyle = g;
     ctx.beginPath();
     ctx.arc(bx, by, r, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = isGold ? rgba(PALETTE.gold, a * 0.55) : rgba('#7FD8CE', a * 0.55);
+    ctx.strokeStyle = isGold ? rgba(PALETTE.gold, a * 0.55) : rgba(PALETTE.bokehTeal, a * 0.55);
     ctx.lineWidth = Math.max(2, r * 0.10);
     ctx.beginPath();
     ctx.arc(bx, by, r * 0.92, 0, Math.PI * 2);
@@ -387,8 +387,8 @@ export function subjectHalo(
 ): void {
   const g = ctx.createRadialGradient(cx, cy, r * 0.12, cx, cy, r);
   g.addColorStop(0, rgba(PALETTE.gold, 0.20 * strength));
-  g.addColorStop(0.55, rgba('#7FD8CE', 0.10 * strength));
-  g.addColorStop(1, rgba('#7FD8CE', 0));
+  g.addColorStop(0.55, rgba(PALETTE.bokehTeal, 0.10 * strength));
+  g.addColorStop(1, rgba(PALETTE.bokehTeal, 0));
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.arc(cx, cy, r, 0, Math.PI * 2);

@@ -218,7 +218,7 @@ export function drawStageWorld(
     // the dusk crest — the horizon catch warms toward coral
     g = ctx.createLinearGradient(0, horizonY - H * 0.016, 0, horizonY + H * 0.004);
     g.addColorStop(0, rgba(PALETTE.gold, 0));
-    g.addColorStop(0.6, rgba('#E8996A', 0.14));
+    g.addColorStop(0.6, rgba(PALETTE.duskCrest, 0.14));
     g.addColorStop(1, rgba(PALETTE.gold, 0));
     ctx.fillStyle = g;
     ctx.fillRect(0, horizonY - H * 0.016, W, H * 0.02);

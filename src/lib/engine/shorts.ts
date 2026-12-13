@@ -10,6 +10,7 @@
 
 import { Timeline } from './timeline';
 import { RenderOptions } from './director';
+import { PALETTE } from './theme';
 import { renderVideo, EncoderStats } from './encode';
 
 export interface ShortSpec {
@@ -123,7 +124,7 @@ export async function renderShort(job: ShortJob): Promise<void> {
     // the bands — the room's own navy, never black
     const g = ctx.createLinearGradient(0, 0, 0, H);
     g.addColorStop(0, '#0E1830');
-    g.addColorStop(1, '#24365E');
+    g.addColorStop(1, PALETTE.floorStop);
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, W, H);
     ctx.drawImage(stage, 0, bandTop, W, Math.round((W * 9) / 16));

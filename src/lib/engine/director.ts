@@ -29,7 +29,7 @@ import { drawStickmanV2 } from './stickman-v2';
 // Visual Quality Review (U2): run-persistent slot host, presence floor.
 import { slotPropsFor, slotRig, drawSlotHost } from './upgrade-host-continuity';
 import {
-  hostScene, letterRevealScene, chainFlowScene, statCardsScene, chipsRowScene,
+  hostScene, letterRevealScene, chainFlowScene, statCardsScene, statVersusScene, chipsRowScene,
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
@@ -60,6 +60,7 @@ export const SCENES: Record<string, SceneDrawer> = {
   letterReveal: letterRevealScene,
   chainFlow: chainFlowScene,
   statCards: statCardsScene,
+  statVersus: statVersusScene,
   chipsRow: chipsRowScene,
   loanTicket: loanTicketScene,
   upstreamFlow: upstreamFlowScene,
@@ -601,6 +602,12 @@ function cameraV2(
     // when both cannot clear, the title side keeps its protection.
     const lo = 850 * camScale - 940;
     const hi = 940 - 850 * camScale;
+    // REVIEW FIX attempt for B7 (the inverted clamp) was tried and REVERTED
+    // after panel review: the symmetric-interval clamp let the camera drift
+    // further left on cold-open reframes and clipped the "10%" block's left
+    // edge. The F53 behavior (title side keeps its protection) is restored —
+    // no reproducible defect frame ever showed the right-edge loss, so the
+    // original protection wins.
     if (lo > hi) {
       if (camX < lo) camX = lo;
     } else {
@@ -1154,7 +1161,14 @@ export function drawFrame(
       // and returns. Deterministic, scrub-safe.
       const react = slotProps.hostReact as { atMs?: number; pose?: string } | undefined;
       let poseH2 = poseH;
-      if (react && react.pose) {
+      // REVIEW FIX (F5 — REACTIONS UNDER THE CARD): chapter openers are
+      // backdated 900ms under the dissolve (timeline.ts), so a react armed
+      // at ~0-900ms fired while the card still covered the frame — the
+      // audience only saw the release. While a chapter card window is live,
+      // reaction blends hold at the base pose; the acting starts when the
+      // room is actually visible.
+      const underCard = tl.chapterCards.some((cc) => t >= cc.startMs && t < cc.endMs);
+      if (react && react.pose && !underCard) {
         const dt = bt - (react.atMs ?? 0);
         const k = dt >= 0 && dt < 950
           ? Math.min(1, dt / 260) * (1 - Math.max(0, (dt - 700) / 250))
@@ -1194,6 +1208,27 @@ export function drawFrame(
         const cxu = lay.x0 + lay.gap * hi;
         hostTarget = [cxu - (lay.bw * zoomK) / 2 + 6, lay.y - 8];
       }
+      // REVIEW FIX — THE AIR POINT ON THE RESTORED CHIPS BEATS: chipsRow
+      // beats declare a script target mid-rail; with the TDZ crash fixed the
+      // pills are live again, and the fingertip must land on a REAL object.
+      // The aim is the TICKER RAIL band beside the presenter (the scene's
+      // baseline+96 band, always drawn) — on the host's own side of the
+      // rail, inside the reach envelope (the drawSlotHost clamp is the
+      // final guarantee). Focus-plate beats aim at the plate's top frame.
+      if (String(sceneNow.type) === 'chipsRow') {
+        hostTarget = slotProps.focus
+          ? [1410, 566]
+          : [hx - (slotEff === 'left' ? -170 : 170), 585];
+      }
+      // REVIEW FIX (U6.2 — THE TWIST BRACE): on the c9 gate beat the
+      // valuation panel dips 12px when the VO lands "That is a restriction"
+      // (the scene dips it from beatT 5000). The presenter's grip moves
+      // DOWN the panel's edge with the same clock — he braces the panel as
+      // it sinks: one physical metaphor, character and data in contact.
+      if (String(sceneNow.type) === 'valueLiquidity' && String(slotProps.mode) === 'gate') {
+        const pullK = easeOutCubic(clamp01((bt - 5000) / 700));
+        if (pullK > 0) hostTarget = [330, 540 + 45 * pullK];
+      }
       const hostHand0 = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
       // U-1c — PICK-UP-AND-CARRY: the beat may declare `hostCarry` (the
@@ -1220,6 +1255,7 @@ export function drawFrame(
         slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH3,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
+        exitP: camState.exitCharP ?? 0,
       });
     }
   }
@@ -1707,7 +1743,7 @@ export function drawFrame(
       ctx.fillStyle = '#F2EFE6';
       ctx.font = `700 84px ${FONT_DISPLAY}`;
       ctx.fillText('BEYOND THE SPREAD', W / 2, H / 2 + 190);
-      ctx.fillStyle = '#9FA9C0';
+      ctx.fillStyle = PALETTE.captionUp;
       ctx.font = `600 34px ${FONT_UI}`;
       ctx.fillText('where the yield comes from — and where it breaks', W / 2, H / 2 + 250);
       ctx.restore();

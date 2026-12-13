@@ -31,6 +31,7 @@
  *     envelope.
  */
 import { camState } from './effects';
+import { PALETTE } from './theme';
 
 /** Camera-aware safe right edge for a design-space span. */
 export function fitSpanToCamera(x: number, w: number, margin = 70): number {
@@ -67,6 +68,6 @@ export function stampInk(verdict: string): string {
     case 'gold': return '#6E531F'; // goldNumeral — the theme's on-light gold
     case 'up':   return '#0C6E60'; // deep teal
     case 'down': return '#A63232'; // deep coral
-    default:     return '#253356';
+    default:     return PALETTE.plateInk;
   }
 }

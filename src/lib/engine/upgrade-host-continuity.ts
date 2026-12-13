@@ -91,6 +91,10 @@ export function drawSlotHost(
      *  beat's stat (the beat's own number rides in his near hand, gripped on
      *  the card's edge). Rendered after the figure so the grip reads held. */
     carry?: { big: string; label?: string };
+    /** REVIEW FIX — CONSUME THE WALK-OUT EXIT: the director's exit style 3
+     *  publishes exitCharP (0→1 over the last 420ms); the host now WALKS the
+     *  scene out on the same curve instead of the signal dying unread. */
+    exitP?: number;
   }
 ): void {
   const { W, H, gt, bt, sceneKey, slot, rig } = opts;
@@ -106,10 +110,23 @@ export function drawSlotHost(
   const entrance = walkIn(gt, from, opts.hostX, WALK_MS,
     Stickman.poseAt(Math.max(0, gt - WALK_MS), { gesture: 'idle', speaking: false, seed }),
     rigF, seed);
-  const x = entrance.walking ? entrance.x : opts.hostX;
+  // REVIEW FIX — CONSUME THE WALK-OUT EXIT (director exit style 3): the
+  // exit progress drives a real walked exit — the phase advances with the
+  // eased DISTANCE (stride 152px, the keyed walk's own convention) so the
+  // planted foot has zero screen-slide, and the contact verb releases so
+  // the arm swings free on the way out.
+  const exitP = Math.max(0, Math.min(1, opts.exitP ?? 0));
+  const exitD = 430 * exitP * exitP;
+  const exitDir = slot === 'left' ? -1 : 1;
+  const x = exitP > 0
+    ? opts.hostX + exitDir * exitD
+    : (entrance.walking ? entrance.x : opts.hostX);
+  const walkPhaseOut = exitP > 0
+    ? (exitDir * exitD) / 152
+    : (entrance.walking ? entrance.phase : undefined);
   // F-08 (GHOST-FRAME LAW): the walk entrance floors at 0.85 alpha —
   // the translucent-walker frames read as broken renders at feed scale.
-  const alpha = entrance.walking ? Math.min(1, 0.85 + 0.15 * clamp01(gt / 650)) : 1;
+  const alpha = entrance.walking && exitP === 0 ? Math.min(1, 0.85 + 0.15 * clamp01(gt / 650)) : 1;
   // U-2a — ANTICIPATION BEFORE THE POINT: in the 140ms after planting, the
   // pose blends toward a pulled-back wind-up (anticipate()), then springs
   // into the point verb with easeOutBack overshoot — the strike reads as
@@ -127,6 +144,37 @@ export function drawSlotHost(
       poseOut = opts.pose;
     }
   }
+  // REVIEW FIX (E3 — THE WALK-END SNAP): at gt = WALK_MS the pose switched
+  // walk-cycle → planted pose + contact in ONE frame — the near arm jumped
+  // from mid-swing to the IK solve. The last 120ms of the walk now BLENDS
+  // toward the planted pose (60%), so the contact verb engages as a blend,
+  // not a snap. Pure function of gt — scrub-safe.
+  if (entrance.walking && opts.hostTarget) {
+    const walkLeft = WALK_MS - gt;
+    if (walkLeft < 120) {
+      poseOut = blendPose(entrance.pose, opts.pose, (1 - Math.max(0, walkLeft) / 120) * 0.6);
+    }
+  }
+  // REVIEW FIX (E7/U2 — THE REACH ENVELOPE): declared script targets were
+  // trusted verbatim; targets beyond the skeletal reach made the arm
+  // strain short of the object (the c9-vl host read as idle) or dragged
+  // the planted root toward the target (root shift up to 0.35·REACH). The
+  // contact target is now clamped to 0.9·REACH around the SHOULDER (the
+  // rig's own reach math: 111.6·scale from the torso plan), so the hand
+  // always lands pointing at the object and the figure stays planted.
+  let contactTarget = opts.hostTarget;
+  if (contactTarget) {
+    const REACH = 111.6 * rigF;
+    const shX = x + (slot === 'left' ? 1 : -1) * 4 * rigF;
+    const shY = groundY - 180 * rigF;
+    const dx = contactTarget[0] - shX;
+    const dy = contactTarget[1] - shY;
+    const dist = Math.hypot(dx, dy) || 1;
+    const maxR = REACH * 0.9;
+    if (dist > maxR) {
+      contactTarget = [shX + (dx / dist) * maxR, shY + (dy / dist) * maxR];
+    }
+  }
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
     pose: poseOut,
     alpha,
@@ -134,14 +182,14 @@ export function drawSlotHost(
     gazeY: 0.05,
     shadow: 0.85,
     hostBody: true,
-    walkPhase: entrance.walking ? entrance.phase : undefined,
+    walkPhase: walkPhaseOut,
     briefcase: opts.briefcase || undefined,
     // PART-3 R1 (CONTACT IS MANDATORY): the near arm IK-solves onto the
     // scene's hero object as soon as the figure has planted — the walk
     // keeps the body's own arm grammar until then. A carry beat grips the
     // card's edge instead of pointing past it.
-    ...(opts.hostTarget && !entrance.walking
-      ? { contact: { x: opts.hostTarget[0], y: opts.hostTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand ?? 'point') } }
+    ...(contactTarget && !entrance.walking && exitP === 0
+      ? { contact: { x: contactTarget[0], y: contactTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand ?? 'point') } }
       : {}),
   }, seed);
   // U-1c — the carried card, drawn AFTER the figure (the grip rides IN

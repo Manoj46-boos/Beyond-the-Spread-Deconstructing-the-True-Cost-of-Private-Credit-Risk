@@ -247,7 +247,13 @@ export function hostScene(g: SceneCtx): void {
   // DISTANCE alternates on the run clock — every ~12s re-split group
   // restages the figure (2.4 ↔ 2.15), the report's "change camera
   // distance" reset. Deterministic in sceneT — scrub-safe.
-  const rig = Math.floor(g.sceneT / 12000) % 2 === 1 ? 2.15 : 2.4;
+  // REVIEW FIX (E7 — THE RIG POP): the 2.4 ↔ 2.15 switch was a hard swap
+  // at each 12s boundary — a visible size jump on the figure mid-scene.
+  // The reframe now crossfades over the first 600ms of each window.
+  const rigCyc = g.sceneT / 12000;
+  const rigK = clamp01((rigCyc - Math.floor(rigCyc)) * 20);
+  const rigEven = Math.floor(rigCyc) % 2 === 1;
+  const rig = (rigEven ? 2.4 : 2.15) + (rigEven ? -0.25 : 0.25) * rigK;
   const seed = 11;
 
   // the entrance — MARKET VISUAL REVIEW C4 (NARRATION PACING): the walk
@@ -725,8 +731,15 @@ export function hostScene(g: SceneCtx): void {
 
 export function letterRevealScene(g: SceneCtx): void {
   bg(g, 'gold');
-  const { ctx, W, H, t, s } = g;
+  const { ctx, W, H, s } = g;
   const mode = (s.mode as string) ?? 'gate';
+  // REVIEW FIX (F1 — THE RUN CLOCK): the gate build keys to sceneT (the
+  // sceneKey RUN clock, which never resets inside the run) so the 12s cap
+  // can re-split the 21.6s cold open at sentence seams WITHOUT replaying
+  // the crash/shock choreography. The distribution staging keeps its own
+  // beat clock (beatT) so its strip/numeral entrance still PLAYS at its
+  // beat start instead of appearing pre-built at the seam.
+  const t = mode === 'gate' ? g.sceneT : g.beatT;
 
   // MARKET VISUAL REVIEW U8 (REBUILD THE FIRST 30 SECONDS AROUND THE FACE):
   // the film opened on a static letter — "the character's face is the only
@@ -916,8 +929,8 @@ export function letterRevealScene(g: SceneCtx): void {
     const k2 = clamp01(springTo(0, 1, Math.max(0, t - 3470), 150, 9))
       * (1 - clamp01((t - 4470) / 300));
     const facePose2 = k2 > 0 ? blendPose(facePose, POSES.wry, k2 * 0.7) : facePose;
-    const hostXg = keepOnScreenX(1560, 120);
-    drawStickmanV2(ctx, hostXg, H * 0.92, 3.0, t, {
+    const hostXg = keepOnScreenX(1450, 120);
+    drawStickmanV2(ctx, hostXg, H * 0.80, 3.0, t, {
       pose: facePose2,
       alpha: 1,
       look: -0.55,
@@ -957,9 +970,9 @@ export function letterRevealScene(g: SceneCtx): void {
     const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
     if (hp > 0 && mode !== 'gate') {
       const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
-      const bx = W * 0.72, by = H * 0.42;
-      setFont(ctx, 200, 700, FONT_DISPLAY);
-      const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
+      const bx = W * 0.657, by = H * 0.42;
+      setFont(ctx, 140, 700, FONT_DISPLAY);
+      const halfBig = Math.min(120, ctx.measureText(String(s.big ?? '')).width / 2);
       const hostXd = keepOnScreenX(1705, 110);
       drawStickmanV2(ctx, hostXd, H * 0.66, 2.0, t, {
         pose,
@@ -997,17 +1010,19 @@ export function letterRevealScene(g: SceneCtx): void {
   // head band (1650-1760). The column moves to 0.60W: the glyph block ends
   // ≈100px clear of his face, and the letter (right edge 958) still keeps
   // ~190px of air off the numeral's left flank.
-  const bx = mode === 'gate' ? W * 0.185 : W * 0.60, by = H * 0.42;
+  const bx = mode === 'gate' ? W * 0.185 : W * 0.657, by = H * 0.42;
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
   const bp = clamp01((t - (mode === 'gate' ? 1100 : 420)) / 700);
   ctx.save();
   ctx.globalAlpha = bp;
-  const bSize = Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150;
+  const bSize = mode === 'gate'
+    ? (Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150)
+    : (Number(big.replace(/[^0-9.]/g, '')) > 0 ? 140 : 110);
   setFont(ctx, bSize, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   // the gold glow behind the numeral
-  glowBlob(ctx, bx, by - 40, 320, PALETTE.gold, 0.22 * bp);
+  glowBlob(ctx, bx, by - 40, mode === 'gate' ? 320 : 230, PALETTE.gold, 0.22 * bp);
   ctx.fillStyle = PALETTE.goldDisplay;
   ctx.fillText(big, bx, by);
   setFont(ctx, 30, 600, FONT_UI);
@@ -1502,7 +1517,7 @@ export function chipsRowScene(g: SceneCtx): void {
       const simFs = chips.length <= 2 ? 42 : 30;
       setFont(ctx, simFs, 600, FONT_UI);
       w = Math.max(ctx.measureText(words.slice(0, split).join(' ')).width,
-        ctx.measureText(words.slice(split).join(' ')).width) + (sparse ? 110 : 86);
+        ctx.measureText(words.slice(split).join(' ')).width) + (chips.length <= 2 ? 110 : 86);
     } else {
       setFont(ctx, 34, 600, FONT_UI);
       w = chipWidth(ctx, c, { size: 34, padX: 30, iconDot: true });
@@ -1894,10 +1909,11 @@ export function upstreamFlowScene(g: SceneCtx): void {
   if (cp > 0) {
     ctx.save();
     ctx.globalAlpha = cp * 0.9;
-    setFont(ctx, 26, 600, FONT_UI);
+    setFont(ctx, 24, 600, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('financing costs · management fees · expenses leave here', x0 + 2 * gap, y + bh / 2 + 66);
+    fitLines(ctx, 'financing costs · management fees · expenses leave here', 250, 2, 24, 600, FONT_UI, 28)
+      .forEach((ln, li) => ctx.fillText(ln, x0 + 2 * gap, y + bh / 2 + 46 + li * 28));
     ctx.strokeStyle = rgba(PALETTE.down, 0.5 * cp);
     ctx.lineWidth = 3;
     ctx.beginPath();
@@ -2236,11 +2252,12 @@ export function defaultMixScene(g: SceneCtx): void {
   // viewer adding them hits an unexplained 5% gap. An 'Other' slice now
   // closes the mix to 100 (muted tone, the honesty the film teaches).
   const barsRaw = (s.bars as Array<{ label: string; pct: number; tone: string }>) ?? [];
-  const bars = barsRaw.slice();
+  const bars = barsRaw.slice(0, 4);
   const pctSum = barsRaw.reduce((a2, b2) => a2 + (b2.pct || 0), 0);
-  if (barsRaw.length > 0 && pctSum < 100) {
+  if (bars.length > 0 && pctSum < 100) {
     bars.push({ label: 'other / unlisted', pct: Math.round((100 - pctSum) * 10) / 10, tone: 'muted' });
   }
+  bars.forEach((b2) => { b2.pct = Math.max(0, Math.min(100, b2.pct || 0)); });
 
   // the total — the hero numeral with its glow
   // MARKET VISUAL REVIEW D6 (THE FROZEN NUMERAL): the hero drew once and
@@ -2395,11 +2412,14 @@ export function capWaterfallScene(g: SceneCtx): void {
     'the cushion that protects everyone above',
   ];
 
-  layers.forEach((label, i) => {
+  layers.forEach((rawLabel, i) => {
+    const label = String(rawLabel ?? '');
+    const wK = widths[i] ?? widths[widths.length - 1];
+    const sub = String(subs[i] ?? '');
     const e = springTo(0, 1, Math.min(Math.max(t - 200 - i * 220, 0), 540), 180, 20);
     if (e <= 0.01) return;
     const y = y0 + i * (bh + gapY);
-    const w = bw * widths[i];
+    const w = bw * wK;
     const isHi = highlight === i;
     const pulse = isHi ? 1 + Math.sin(t / 700) * 0.012 : 1;
     ctx.save();
@@ -2436,17 +2456,17 @@ export function capWaterfallScene(g: SceneCtx): void {
     // breaks the moment the UI font or its loaded weights change. It now
     // measures through the theme's own setFont.
     setFont(ctx, 28, 400, FONT_UI);
-    const subFits = ctx.measureText(subs[i]).width <= w - 88 - labelW - 40;
+    const subFits = ctx.measureText(sub).width <= w - 88 - labelW - 40;
     if (subFits) {
       setFont(ctx, 28, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'right';
-      ctx.fillText(subs[i], bx + (bw - w) / 2 + w - 44, y + bh / 2 + 4);
+      ctx.fillText(sub, bx + (bw - w) / 2 + w - 44, y + bh / 2 + 4);
     } else {
       setFont(ctx, 28, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'left';
-      ctx.fillText(subs[i], subX0, y + bh / 2 + 27);
+      ctx.fillText(sub, subX0, y + bh / 2 + 27);
     }
     ctx.restore();
     // the seniority arrow on the left
@@ -2709,8 +2729,12 @@ export function covLiteShiftScene(g: SceneCtx): void {
   // narrower columns (210), a wider gap, the corner radius proportional
   // to the bar's own height, and the cap light only on bars tall enough
   // to carry it. Two standing columns on one shared baseline.
-  const bw = 112, bhMax = 420;
-  const x0 = W / 2 - (bars.length * (bw + 260) - 260) / 2; // Z-FIX: gap was 420 here but 260 at placement → 80px left bias
+  // REVIEW FIX (F3 — THE EMPTY ROOM): the composition used ~35% of the
+  // frame width and both side thirds sat dead for ~20s. The columns widen
+  // (112→150) and spread (gap 260→560); a gold delta bracket spans the two
+  // column tops so the spread itself becomes the scene's second read.
+  const bw = 150, bhMax = 460;
+  const x0 = W / 2 - (bars.length * (bw + 560) - 560) / 2; // Z-FIX: gap was 420 here but 260 at placement → 80px left bias
   // F-02 iterate: at H*0.70 the year labels (yBase+48 → 804) and the mode
   // caption (guarded to ~766) collided in the guarded band. The whole
   // composition lifts to H*0.64: bars end at 688, year labels at 736,
@@ -2720,7 +2744,7 @@ export function covLiteShiftScene(g: SceneCtx): void {
     const e = springTo(0, 1, Math.min(Math.max(t - 300 - i * 380, 0), 700), 150, 18);
     if (e <= 0.01) return;
     const bh = bhMax * (b.pct / 100) * e;
-    const x = x0 + i * (bw + 260);
+    const x = x0 + i * (bw + 560);
     // the bar — a glass column whose radius is PROPORTIONAL to its own
     // height: a short bar stays a column, never a pill (D4). The width
   // itself is column-narrow (112px): even the 10% bar reads as a standing
@@ -2764,6 +2788,48 @@ export function covLiteShiftScene(g: SceneCtx): void {
     ctx.restore();
   });
 
+  // REVIEW FIX (F3 — THE DELTA BRACKET): the spread between the two
+  // columns is the beat's actual claim ("covenant-lite is spreading") —
+  // a gold bracket spans the two column tops with the Δ chip at its
+  // midpoint, so the frame's center reads the comparison, not air.
+  const dK = clamp01((t - 1400) / 600);
+  if (bars.length === 2 && dK > 0) {
+    const lo = bars.reduce((a, b) => (b.pct < a.pct ? b : a), bars[0]);
+    const hi = bars.reduce((a, b) => (b.pct > a.pct ? b : a), bars[0]);
+    const xLo = x0 + bars.indexOf(lo) * (bw + 560) + bw / 2;
+    const xHi = x0 + bars.indexOf(hi) * (bw + 560) + bw / 2;
+    // 104px above the column tops clears the 64px value numerals
+    const yLo = yBase - (bhMax * lo.pct) / 100 - 104;
+    const yHi = yBase - (bhMax * hi.pct) / 100 - 104;
+    ctx.save();
+    ctx.globalAlpha = dK;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(xLo + 26, yLo);
+    ctx.lineTo(xHi - 26, yHi);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(xLo + 26, yLo - 9); ctx.lineTo(xLo + 26, yLo + 9);
+    ctx.moveTo(xHi - 26, yHi - 9); ctx.lineTo(xHi - 26, yHi + 9);
+    ctx.stroke();
+    const midX = (xLo + xHi) / 2, midY = (yLo + yHi) / 2;
+    const dLabel = `Δ ${Math.round(hi.pct - lo.pct)} points`;
+    setFont(ctx, 30, 700, FONT_UI);
+    const dw = ctx.measureText(dLabel).width + 44;
+    ctx.fillStyle = rgba(PALETTE.goldWash, 0.92);
+    roundRect(ctx, midX - dw / 2, midY - 24, dw, 48, 24);
+    ctx.fill();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
+    ctx.lineWidth = 2;
+    roundRect(ctx, midX - dw / 2, midY - 24, dw, 48, 24);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.goldInk;
+    ctx.textAlign = 'center';
+    ctx.fillText(dLabel, midX, midY + 10);
+    ctx.restore();
+  }
+
   const cp = clamp01((t - 1300) / 500);
   if (cp > 0) {
     ctx.save();
@@ -2781,7 +2847,7 @@ export function covLiteShiftScene(g: SceneCtx): void {
   // U2 (V17 review): the taller bar is the scene's hero object — it breathes
   // after the build instead of freezing for the rest of the beat.
   const hiB = bars.reduce((best, b) => (b.pct > (best?.pct ?? -1) ? b : best), bars[0]);
-  if (hiB) sceneIdlePulse(ctx, { x: x0 + bars.indexOf(hiB) * (bw + 260) + bw / 2, y: yBase - (bhMax * hiB.pct / 100) / 2 }, bw + 40, bhMax * hiB.pct / 100 + 40, t, 3);
+  if (hiB) sceneIdlePulse(ctx, { x: x0 + bars.indexOf(hiB) * (bw + 560) + bw / 2, y: yBase - (bhMax * hiB.pct / 100) / 2 }, bw + 40, bhMax * hiB.pct / 100 + 40, t, 3);
 }
 
 // ── THE DENOMINATOR — 5.0x vs 6.25x ──────────────────────────────────────────
@@ -3322,7 +3388,7 @@ export function fraudDocsScene(g: SceneCtx): void {
       const fp = stagger(t, i, 240, 440, 900);
       if (fp <= 0) return;
       const wChip = chipWidth(ctx, f, { size: 30, padX: 20 });
-      if (fx + wChip > W - 110) { fx = 110; fy += 56; }
+      if (fx + wChip > W - 110) { fx = keepOnScreenX(110, 90); fy += 56; }
       ctx.save();
       ctx.globalAlpha = fp;
       chip(ctx, f, fx, fy, {
@@ -3401,8 +3467,10 @@ export function maturityWallScene(g: SceneCtx): void {
     // F37 (V17 review): the cap light drew on every bar — a short bar got a
     // floating white sliver near its top edge. It only draws when the bar
     // can carry it (taller than the light's own placement zone).
-    if (bh > 48) roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
-    ctx.fill();
+    if (bh > 48) {
+      roundRect(ctx, x + 10, yBase - bh + 8, bw - 20, 6, 3);
+      ctx.fill();
+    }
     // U-09a (audit): the wall carried year labels only — the 13/12/12/63
     // percentages lived in the VO alone, and the tallest teal bar dwarfed
     // the three gold bars with no numbers to reconcile. Each bar now
@@ -3475,18 +3543,22 @@ export function maturityWallScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = cp;
     // F-21 (V15): 25 → 28px, the source chip reads at the feed twin.
+    // REVIEW FIX (THE CHIP UNDER THE BANKER): with a left slot host the
+    // rig-1.9 presenter's head band sat on the chip's first words — the
+    // chip slides right of the host envelope when he owns the left lane.
     setFont(ctx, 28, 600, FONT_UI);
     const ctw = Math.min(ctx.measureText(caption).width, 1240);
+    const chipX = (s.hostSlot as string | undefined) === 'left' ? 430 : 94;
     ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
-    roundRect(ctx, 94, 232, ctw + 56, 48, 24);
+    roundRect(ctx, chipX, 232, ctw + 56, 48, 24);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
     ctx.lineWidth = 2;
-    roundRect(ctx, 94, 232, ctw + 56, 48, 24);
+    roundRect(ctx, chipX, 232, ctw + 56, 48, 24);
     ctx.stroke();
     ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
-    ctx.fillText(caption, 122, 263);
+    ctx.fillText(caption, chipX + 28, 263);
     registerRect('maturity-source', 94, 232, ctw + 56, 48, 'content');
     ctx.restore();
   }
@@ -3527,12 +3599,36 @@ export function valueLiquidityScene(g: SceneCtx): void {
   // left-top area (script-side) so the point lands ON the curve.
   const lw = 640, lh = mode === 'stats' ? 330 : 420;
   let lx = W * 0.335 - lw / 2;
+  // the queue panel's geometry is computed HERE (before either panel
+  // draws) so the U-04 order flip below swaps the REAL rects — the old
+  // order swapped AFTER the valuation card had already drawn at lx, which
+  // stacked both 640px cards on the same rect (REVIEW FIX B6).
+  const rw = 640, rh = mode === 'stats' ? 330 : 420;
+  let rx = W * 0.775 - rw / 2;
+  const ry = mode === 'stats' ? 445 : H * 0.50 - rh / 2 + 10;
+  // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the panel ORDER flips
+  // per mode — on gate/cap beats without a left-seated presenter, VALUATION
+  // seats right and the QUEUE left, so the five-mode run shows more than
+  // one composition. (Left-host beats keep the certified order: the script
+  // declares their hostTarget at the left panel, and a flip would strand
+  // the point across the frame.)
+  if ((mode === 'gate' || mode === 'cap') && (s.hostSlot as string | undefined) !== 'left') {
+    const tx = lx; lx = rx; rx = tx;
+  }
   const ly = mode === 'stats' ? 445 : H * 0.50 - lh / 2 + 10;
+  // REVIEW FIX (U6.2 — THE TWIST DIP): on the gate beat the valuation
+  // panel physically DIPS 12px when the VO lands "That is a restriction"
+  // (~5.0s beat-local) — the presenter braces the panel's edge as it
+  // sinks (the director aims his grip at the same dip). One physical
+  // metaphor for the twist, per the market's one-motion-per-beat rule.
+  const pull = mode === 'gate'
+    ? 12 * easeOutCubic(clamp01((g.beatT - 5000) / 700))
+    : 0;
   const e1 = springTo(0, 1, Math.min(Math.max(t - 150, 0), 560), 175, 20);
   ctx.save();
-  ctx.translate(lx + lw / 2, ly + lh / 2);
+  ctx.translate(lx + lw / 2, ly + lh / 2 + pull);
   ctx.scale(0.94 + 0.06 * e1, 0.94 + 0.06 * e1);
-  ctx.translate(-(lx + lw / 2), -(ly + lh / 2));
+  ctx.translate(-(lx + lw / 2), -(ly + lh / 2 + pull));
   card(ctx, lx, ly, lw, lh, { r: 22 });
   setFont(ctx, 30, 700, FONT_UI);
   ctx.textAlign = 'left';
@@ -3611,18 +3707,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.restore();
 
   // RIGHT — the redemption queue card (F-04: compressed in stats mode, see left)
-  const rw = 640, rh = mode === 'stats' ? 330 : 420;
-  let rx = W * 0.775 - rw / 2;
-  const ry = mode === 'stats' ? 445 : H * 0.50 - rh / 2 + 10;
-  // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the panel ORDER flips
-  // per mode — on gate/cap beats without a left-seated presenter, VALUATION
-  // seats right and the QUEUE left, so the five-mode run shows more than
-  // one composition. (Left-host beats keep the certified order: the script
-  // declares their hostTarget at the left panel, and a flip would strand
-  // the point across the frame.)
-  if ((mode === 'gate' || mode === 'cap') && (s.hostSlot as string | undefined) !== 'left') {
-    const tx = lx; lx = rx; rx = tx;
-  }
+  // (rw/rx/ry + the U-04 swap now live above the valuation draw — B6.)
   // F-04: scale the queue's fixed vertical rhythm with the shorter card
   const qk = mode === 'stats' ? 330 / 420 : 1;
   const e2 = springTo(0, 1, Math.min(Math.max(t - 350, 0), 560), 175, 20);
@@ -3938,10 +4023,15 @@ export function returnColumnsScene(g: SceneCtx): void {
     if (gp <= 0) continue;
     const cx = bx0 + pw / 2 + gi * (pw + 90);
     ctx.save();
-    ctx.globalAlpha = 0.35 * gp;
-    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.6);
-    ctx.lineWidth = 2.5;
-    ctx.setLineDash([7, 9]);
+    // REVIEW FIX (F3 — THE GHOSTS MUST REGISTER): the reserved bays drew at
+    // 0.35 alpha in 2.5px dashes — at feed scale they vanished and the
+    // colonnade read as one pillar in a void. The ghosts rise to 0.55 with
+    // a 3px dash and the full-height outline, so the bays read as
+    // STRUCTURE (what is coming), not as empty floor.
+    ctx.globalAlpha = 0.55 * gp;
+    ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.75);
+    ctx.lineWidth = 3;
+    ctx.setLineDash([8, 9]);
     roundRect(ctx, cx - pw / 2, baseY - ph * 0.86 * gp, pw, ph * 0.86 * gp, 14);
     ctx.stroke();
     ctx.setLineDash([]);
@@ -3952,6 +4042,106 @@ export function returnColumnsScene(g: SceneCtx): void {
     ctx.restore();
   }
   seamRule(g, bx0 - 50, baseY + 30, span + 100, cols[0]?.big ?? '');
+}
+
+// ── STAT VERSUS — the before/after split the host walks through ─────────────
+// REVIEW U6.3 (THE LATE-FILM VOCABULARY): chapters 5-11 rotated the same
+// four stagings; two statCards beats convert to a BEFORE/AFTER split where
+// the presenter stands IN the comparison — he grips the first number, then
+// physically WALKS the center lane to brace the second (the market rule:
+// a character moving through the frame beats a third identical card row).
+// Benchmarks: character-to-scene contact on every data moment; a visible
+// mid-beat pattern break (the cross) inside beats that ran one static row.
+
+export function statVersusScene(g: SceneCtx): void {
+  bg(g, 'neutral');
+  const { ctx, W, H, t, s } = g;
+  const d = Math.max(1, g.d);
+  const cards = (s.cards as Array<{ big: string; label: string; tone: string }>) ?? [];
+  const left = cards[0] ?? { big: '—', label: '', tone: 'gold' };
+  const right = cards[1] ?? { big: '—', label: '', tone: 'up' };
+  headline(g, String(s.title ?? s.kicker ?? ''), 110, 190);
+
+  // the two panels + the walk lane (820..1100 — the host's own corridor)
+  const pw = 690, ph = 330, py = H * 0.335;
+  const lx = 130, rx2 = W - 130 - pw;
+  const crossAt = d * 0.42;
+  const WALK_MS = 950;
+  const xA = 895, xB = 1025;
+  const groundY = 756;
+  const rigF = 1.5;
+
+  const drawPanel = (x: number, c: { big: string; label: string; tone: string }, atMs: number, side: 'L' | 'R'): void => {
+    const e = springTo(0, 1, Math.min(Math.max(t - atMs, 0), 560), 175, 20);
+    if (e <= 0.01) return;
+    ctx.save();
+    ctx.translate(x + pw / 2, py + ph / 2);
+    ctx.scale(0.94 + 0.06 * e, 0.94 + 0.06 * e);
+    ctx.translate(-(x + pw / 2), -(py + ph / 2));
+    card(ctx, x, py, pw, ph, { r: 24 });
+    // the tone rule + big value + label — the film's own stat-card grammar
+    ctx.fillStyle = rgba(TONE(c.tone).main, 0.9);
+    roundRect(ctx, x + 44, py + 54, 64, 7, 3.5);
+    ctx.fill();
+    setFont(ctx, 96, 700, FONT_DISPLAY);
+    ctx.textAlign = 'left';
+    ctx.fillStyle = TONE(c.tone).main;
+    ctx.fillText(String(c.big), x + 44, py + 190);
+    setFont(ctx, 30, 600, FONT_UI);
+    ctx.fillStyle = roomInk().inkSoft;
+    const labelLines = fitLines(ctx, String(c.label), pw - 88, 2, 30, 600, FONT_UI, 40);
+    labelLines.forEach((ln, li) => ctx.fillText(ln, x + 44, py + 246 + li * 40));
+    // the grip edge marker — a 6px gold spine on the edge the host holds
+    ctx.fillStyle = rgba(PALETTE.gold, 0.85);
+    roundRect(ctx, side === 'L' ? x + pw - 8 : x, py + 90, 8, 150, 4);
+    ctx.fill();
+    ctx.restore();
+  };
+  drawPanel(lx, left, 150, 'L');
+  drawPanel(rx2, right, crossAt + 550, 'R');
+
+  // the presenter — grips panel A, CROSSES the lane, braces panel B
+  const hp = clamp01(t / 500);
+  const walking2 = t >= crossAt && t < crossAt + WALK_MS;
+  const phaseB = t >= crossAt + WALK_MS;
+  const cross = walking2 ? walkIn(t - crossAt, xA, xB, WALK_MS,
+    Stickman.poseAt(Math.max(0, t - crossAt), { gesture: 'idle', speaking: false, seed: 44 }),
+    rigF, 44) : null;
+  const hostX = walking2 ? cross!.x : phaseB ? xB : xA;
+  const hostPose = walking2
+    ? cross!.pose
+    : Stickman.poseAt(Math.max(0, t), { gesture: 'close', speaking: true, seed: 44 });
+  const look = walking2 ? 0.35 : phaseB ? 0.45 : -0.45;
+  const flip = !walking2 && !phaseB;
+  const contact = walking2 || !hp
+    ? undefined
+    : phaseB
+      ? { x: rx2 - 6, y: py + 165, hand: 'fist' as const }
+      : { x: lx + pw + 6, y: py + 165, hand: 'fist' as const };
+  drawStickmanV2(ctx, hostX, groundY, rigF, t, {
+    pose: hostPose,
+    alpha: hp > 0 ? Math.max(0.85, hp) : 0,
+    look,
+    gazeY: 0.05,
+    shadow: 0.85,
+    hostBody: true,
+    parallax: false,
+    walkPhase: walking2 ? cross!.phase : undefined,
+    ...(contact ? { contact } : {}),
+  }, 44);
+  declareHostContact('statversus-grip');
+
+  // the caption — the beat's own tension line, camera-safe band
+  const cp = clamp01((t - 900) / 500);
+  if (cp > 0 && s.caption) {
+    ctx.save();
+    ctx.globalAlpha = cp;
+    setFont(ctx, 28, 600, FONT_UI);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.inkSoft;
+    ctx.fillText(String(s.caption), W / 2, captionSafeY(H * 0.82, 28));
+    ctx.restore();
+  }
 }
 
 // ── THE CHECKLIST — five questions, saveable ─────────────────────────────────
@@ -4087,7 +4277,7 @@ export function checklistScene(g: SceneCtx): void {
     ctx.fillText(CHECKLIST_QUESTIONS[gi] ?? '', cx + 128, iy);
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.45);
     ctx.lineWidth = 3;
-    roundRect(ctx, cx + cw - 132, iy - 34, 44, 44, 10);
+    roundRect(ctx, cx + cw - 110, iy - 34, 44, 44, 10);
     ctx.stroke();
     ctx.restore();
   }

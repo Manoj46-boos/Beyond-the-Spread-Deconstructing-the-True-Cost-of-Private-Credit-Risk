@@ -21,7 +21,7 @@ export function drawThumbnail(
   // the room — the film's navy gradient (never black)
   const base = ctx.createLinearGradient(0, 0, 0, H);
   base.addColorStop(0, PALETTE.bgTop);
-  base.addColorStop(1, '#24365E');
+  base.addColorStop(1, PALETTE.floorStop);
   ctx.fillStyle = base;
   ctx.fillRect(0, 0, W, H);
   // the key light from the upper right
