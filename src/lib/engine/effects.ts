@@ -437,6 +437,19 @@ export function drawK(
     ctx.moveTo(x - s * 0.55, y + s * 0.85);
     ctx.lineTo(x - s * 0.55 + s * 1.55 * shaft, y + s * 0.85 - s * 1.7 * shaft);
     ctx.stroke();
+    // F-17/U-8 (verdict report — THE MARK READS AS A LETTER): a short leg
+    // from the shaft's midpoint toward the lower-left gives the breakout
+    // diagonal its K-junction — the logo reads as the channel initial, not
+    // as a bare ≥/arrow. Gated to the shaft's own draw clock.
+    if (shaft > 0.45) {
+      const legK = clamp01((shaft - 0.45) / 0.55);
+      const mx = x - s * 0.55 + s * 1.55 * shaft * 0.46;
+      const my = y + s * 0.85 - s * 1.7 * shaft * 0.46;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(mx - s * 0.46 * legK, my + s * 0.56 * legK);
+      ctx.stroke();
+    }
   }
   // the arrowhead
   if (head > 0) {

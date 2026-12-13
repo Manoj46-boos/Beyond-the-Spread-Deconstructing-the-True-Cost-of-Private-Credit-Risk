@@ -170,6 +170,16 @@ export function drawCaptions(
       }
       if (best > 0) {
         rows = [winWords.slice(0, best), winWords.slice(best)];
+        // F-16 (verdict report — NO DANGLING ROWS): a clause split that
+        // leaves a sub-3-word tail ("so the", 10:30) reads as truncation.
+        // Pull one word down from row 0 when BOTH rows still fit.
+        if (rows[1].length < 3 && rows[0].length > 3) {
+          const moved = rows[0][rows[0].length - 1];
+          if (measure(rows[0].slice(0, -1)) + ellW <= maxW
+            && measure([moved, ...rows[1]]) + trlW <= maxW) {
+            rows = [rows[0].slice(0, -1), [moved, ...rows[1]]];
+          }
+        }
       } else {
         // width fallback (the v2 greedy break, now with a graceful tail drop)
         const r0: CaptionWord[] = [];
@@ -738,13 +748,17 @@ export function drawChapterCard(
     // as a smudge at feed scale; 0.85 clears the feed's figure floor while
     // keeping the left lane.
     // REVIEW FIX (B8 — THE WALKER ON THE MAP): the settle point (x170)
-    // put the rig-0.85 guide's body + shadow over the chapter map's first
-    // numeral ("01" at ≈x216). He settles at x110 now — the left lane
+    // put the guide's body + shadow over the chapter map's first
+    // numeral ("01" at ≈x216). He settles left of it — the left lane
     // stays his, the numeral row is never plated.
-    const w = walkIn(t, -90, 110, 1250, arrivePose, 0.85, 3);
+    // F-21 (verdict report — THE GUIDE IS A CHARACTER MOMENT): 0.85 → 1.15
+    // with the settle nudged to x150 — a ~240px banker on the emptiest
+    // frames of the film, still clear of the numeral row (torso ends ~x196
+    // vs the numeral at x216) and of the reserved zone.
+    const w = walkIn(t, -90, 150, 1250, arrivePose, 1.15, 3);
     // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
     // guide on the card's lower lane, clear of the reserved zone.
-    drawStickmanV2(ctx, w.x, sy + 30, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
+    drawStickmanV2(ctx, w.x, sy + 30, 1.15, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }
   ctx.restore();

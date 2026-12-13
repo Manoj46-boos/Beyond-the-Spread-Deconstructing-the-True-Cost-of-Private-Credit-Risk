@@ -2969,7 +2969,14 @@ export function drawStickmanV2(
     // itself carries the contact.
     const isGrip = r.contact?.hand === 'fist' || r.contact?.hand === 'count1'
       || r.contact?.hand === 'count2' || r.contact?.hand === 'count3';
-    if (!isGrip || r.kContact) {
+    if (isGrip && !r.kContact) {
+      // F-A10: grips seal too — a lighter, tighter ring so an ivory fist
+      // ON ivory paper keeps its edge instead of melting into the sheet.
+      ctx.fillStyle = rgba(PALETTE.shadow, 0.20);
+      ctx.beginPath();
+      ctx.ellipse(hand.ex, hand.ey, 22, 9, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (!isGrip || r.kContact) {
       ctx.fillStyle = rgba(PALETTE.shadow, 0.42);
       ctx.beginPath();
       ctx.ellipse(hand.ex, hand.ey, 30, 12, Math.PI / 2 - pose.rAL * D2R, 0, Math.PI * 2);
@@ -3620,17 +3627,21 @@ export function drawStickmanV2(
     // the glasses bridge down to a small tip shadow, ink at 0.5 so it reads
     // as line work at every rig, not as a blush. The face gains its third
     // anchor (eyes / nose / mouth) and stops reading as a blank egg.
+    // F-14 (verdict report — THE NOSE IS NOT A MOUSTACHE): the stroke's tip
+    // sat at lip height beside the mouth corner and read as a soul-patch at
+    // side rigs. The profile shortens and lifts — tip stops ABOVE the lip
+    // line, the nostril shadow shrinks and fades — the nose reads as a nose.
     ctx.strokeStyle = rgba(FIG.featureInk, 0.5);
-    ctx.lineWidth = 2.6;
+    ctx.lineWidth = 2.3;
     ctx.lineCap = 'round';
     ctx.beginPath();
     ctx.moveTo(4.5, -1.5);
-    ctx.quadraticCurveTo(9.5, 5, 5.5, 9.5);
+    ctx.quadraticCurveTo(9.0, 3.5, 6.8, 6.8);
     ctx.stroke();
     // the nostril shadow — one small ellipse under the stroke's tip
-    ctx.fillStyle = rgba(FIG.featureInk, 0.28);
+    ctx.fillStyle = rgba(FIG.featureInk, 0.18);
     ctx.beginPath();
-    ctx.ellipse(3.5, 10.5, 3.2, 2.1, -0.35, 0, Math.PI * 2);
+    ctx.ellipse(4.8, 8.0, 2.4, 1.6, -0.35, 0, Math.PI * 2);
     ctx.fill();
   }
   // AUDIT-ROUND-2 (fix 21 — CHARACTER RIM LIGHT): the head's upper-right

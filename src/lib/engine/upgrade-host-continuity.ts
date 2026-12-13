@@ -175,11 +175,18 @@ export function drawSlotHost(
       contactTarget = [shX + (dx / dist) * maxR, shY + (dy / dist) * maxR];
     }
   }
+  // U-5a (verdict report — THE EYES FOLLOW THE NUMBER): the gaze derives
+  // from the contact target's height against the shoulder line, so the
+  // presenter visibly looks AT the object he is touching (down at a low
+  // lane, up at a high numeral) instead of holding a fixed 0.05 tilt.
+  const gazeY = contactTarget
+    ? Math.max(-1, Math.min(1, (contactTarget[1] - (groundY - 168 * rigF)) / 320))
+    : 0.05;
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
     pose: poseOut,
     alpha,
     look: slot === 'left' ? 0.45 : -0.45,
-    gazeY: 0.05,
+    gazeY,
     shadow: 0.85,
     hostBody: true,
     walkPhase: walkPhaseOut,

@@ -558,10 +558,14 @@ export function stampCardScene(g: SceneCtx): void {
       setFont(ctx, subFs, 600);
     }
     ctx.fillStyle = PALETTE.inkSoft;
+    // F-A7: with the presenter on the left lane the sub shifts right and
+    // wraps narrower — its first word never grazes his leg.
+    const hostOn = t > 900;
+    const subCx = hostOn ? cx + 120 : cx;
     const subLines = (s.sub as string)
-      ? fitLines(ctx, s.sub as string, 1240, 2, subFs, 600, FONT_UI, 48)
+      ? fitLines(ctx, s.sub as string, hostOn ? 1000 : 1240, 2, subFs, 600, FONT_UI, 48)
       : [];
-    subLines.forEach((ln, li) => ctx.fillText(ln, cx, cy + 196 + li * 48));
+    subLines.forEach((ln, li) => ctx.fillText(ln, subCx, cy + 196 + li * 48));
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -1389,7 +1393,9 @@ export function commentPromptScene(g: SceneCtx): void {
     let x = rowX[row] + halfBW;
     if (x + halfBW > hostLeftEdge - 20) return; // the row is full — the comment stays in the VO, never prints under the host
     rowX[row] = x + halfBW + 28;
-    const y = H * (0.52 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
+    // F-22c (verdict report — THE DENSITY FLOOR): the bubble rows lift to
+    // 0.47/0.61 — the band above the one-row caption pill stops idling.
+    const y = H * (0.47 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
     const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
     ctx.globalAlpha = bp * 0.95;
@@ -1422,6 +1428,45 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.fillText(c, x - tw / 2 + 6, y + 6);
     ctx.restore();
   });
+  // F-22c (verdict report — THE FIELD EVOLVES): the PREVIOUSLY held comment
+  // returns as a quiet dimmed 'answered' twin chip on the left band — the
+  // comment field visibly progresses while the beat runs, and the
+  // lower-left third stops idling (the band the void audit flagged).
+  {
+    const prevIdx = (heldIdx + comments.length - 1) % comments.length;
+    const twP = clamp01((t - 2200) / 600);
+    if (twP > 0) {
+      ctx.save();
+      ctx.globalAlpha = twP * 0.6;
+      setFont(ctx, 28, 600);
+      const txt = comments[prevIdx];
+      const tw2 = ctx.measureText(txt).width;
+      const bw2 = tw2 + 88;
+      const bx2 = 40, by2 = H * 0.762;
+      ctx.fillStyle = PALETTE.chipBg;
+      roundRect(ctx, bx2, by2, bw2, 54, 27);
+      ctx.fill();
+      ctx.strokeStyle = rgba(PALETTE.up, 0.4);
+      ctx.lineWidth = 2;
+      roundRect(ctx, bx2, by2, bw2, 54, 27);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.up;
+      ctx.beginPath();
+      ctx.arc(bx2 + 30, by2 + 27, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#0E1830';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(bx2 + 26, by2 + 27);
+      ctx.lineTo(bx2 + 29, by2 + 31);
+      ctx.lineTo(bx2 + 35, by2 + 22);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.textAlign = 'left';
+      ctx.fillText(txt, bx2 + 52, by2 + 34);
+      ctx.restore();
+    }
+  }
   // MARKET REVIEW A3 (3/3 — HANDS ON THE COMMENTS): the host drew with no
   // contact and the fixed pointR pose — both arms in the stiff splay the
   // panel named the inflatable-tube-man read. He now HOLDS the comment he
@@ -1561,8 +1606,11 @@ export function endScreenScene(g: SceneCtx): void {
   // rises to the top band; and a subscribe strip occupies the below-pill
   // gap so every vertical band of the frame carries a job.
   const ap = clamp01(t / 800);
+  // F-A8: the farewell card centers vertically — the top-heavy lockup left
+  // the whole lower-left band dead while YouTube's reserved right zone
+  // keeps the right half quiet by contract.
   const nx = W * 0.06;
-  const ny = H * 0.25;
+  const ny = H * 0.30;
   ctx.save();
   ctx.globalAlpha = ap;
   // BLUEPRINT Phase 5 (report §11 — "an end screen with parallax cards"):
@@ -1768,6 +1816,43 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.lineTo(ax + 186, ay + 2 + bounce * 0.4);
       ctx.lineTo(ax + 132, ay + 26 + bounce * 0.4);
       ctx.stroke();
+      // F-22b (verdict report — THE LEFT COLUMN OWNS ITS HEIGHT): a quiet
+      // five-question mini-map under the WATCH NEXT chip — the film's own
+      // checklist as navigation, filling the band the void audit flagged.
+      // The end screen's caption is the ONE-ROW class (host present), so the
+      // band above CAPTION_ZONE_TOP is certified free.
+      for (let qi = 0; qi < 5; qi++) {
+        const mp = clamp01((t - 1900 - qi * 90) / 320);
+        if (mp <= 0) continue;
+        ctx.save();
+        ctx.globalAlpha = ap * mp;
+        const mx = ax - 108 + qi * 46;
+        const my = ay + 62;
+        ctx.fillStyle = PALETTE.goldWash;
+        ctx.beginPath();
+        ctx.arc(mx, my, 17, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
+        ctx.lineWidth = 2;
+        ctx.stroke();
+        setFont(ctx, 20, 700, FONT_UI);
+        ctx.fillStyle = PALETTE.goldInk;
+        ctx.textAlign = 'center';
+        ctx.fillText(String(qi + 1), mx, my + 7);
+        ctx.restore();
+      }
+      {
+        const lp = clamp01((t - 2380) / 400);
+        if (lp > 0) {
+          ctx.save();
+          ctx.globalAlpha = ap * lp;
+          setFont(ctx, 24, 600, FONT_UI);
+          ctx.fillStyle = PALETTE.inkFaint;
+          ctx.textAlign = 'left';
+          ctx.fillText('the five questions behind every yield', ax + 140, ay + 70);
+          ctx.restore();
+        }
+      }
       ctx.restore();
     }
   }
@@ -1890,10 +1975,12 @@ export function endScreenScene(g: SceneCtx): void {
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;
-        roundRect(ctx, chipX, by + bh + 14, cw, 36, 18);
+        // F-A8: the border registers on the SAME rect as the fill — the
+        // offset stroke drew a phantom outline 24px above the chip
+        roundRect(ctx, chipX, by + bh + 38, cw, 36, 18);
         ctx.stroke();
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(srcLabel, chipX + 9, by + bh + 36);
+        ctx.fillText(srcLabel, chipX + 9, by + bh + 62);
       }
       ctx.restore();
     }
@@ -1917,9 +2004,18 @@ export function endScreenScene(g: SceneCtx): void {
     }
     ctx.fillStyle = PALETTE.ink;
     ctx.fillText(name, nx, H * 0.155);
+    // U-5c (verdict report — NAME THE CHARACTER ONCE): the tagline carries
+    // the banker's name — the mascot converts one-off viewers into
+    // subscribers. Shrink-to-fit keeps the certified 593px band.
     setFont(ctx, 34, 600);
+    let ts = 34;
+    const tagline = 'data-driven breakdowns, every week · with the Banker';
+    while (ctx.measureText(tagline).width > 593 && ts > 22) {
+      ts -= 2;
+      setFont(ctx, ts, 600);
+    }
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText('data-driven breakdowns, every week', nx, H * 0.155 + 46);
+    ctx.fillText(tagline, nx, H * 0.155 + 46);
     ctx.restore();
   }
 

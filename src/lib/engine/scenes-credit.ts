@@ -312,7 +312,7 @@ export function hostScene(g: SceneCtx): void {
   // the shoulder-line grip and the label-plating fist). The contact target
   // becomes the board's LEFT EDGE at chest height — below the shoulder
   // line, inside natural reach (239px vs 253px), elbow down, label clear.
-  const consoleX = hx + 230;
+  const consoleX = hx + 175; // F-A3: one reach step closer — the bracing palm no longer drags the root across the torso
   // A7/U6 (market visual audit — THE STICKER BOARD): the desk chart board
   // shipped 260x150 — smaller than the 2.4-rig host's head, so the film's
   // most common frame read as figure + sticker + void. The board grows to
@@ -461,6 +461,10 @@ export function hostScene(g: SceneCtx): void {
     // + the 620ms board fade): the pen sketches while the board is still
     // materialising — visible from the first frame the object exists.
     const drawP = clamp01((t - 1200) / 900);
+    // F-A3: on the DEFAULT MIX board the bars ARE the chart — the gate-dip
+    // sparkline no longer draws through them (the two encodings printed
+    // over each other on every mix board frame).
+    if (boardKind !== 'mix') {
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 4.5;
     ctx.lineCap = 'round';
@@ -497,6 +501,7 @@ export function hostScene(g: SceneCtx): void {
       ctx.arc(epX, epY, 2.8, 0, Math.PI * 2);
       ctx.fill();
     }
+    }
     // U-04 mix variant: three mini-bars (senior recoveries gold, junior
     // teal, equity red) drawing up in sequence — the board's own story.
     // UPGRADE C: the bar heights ride the run's own series (vals).
@@ -528,7 +533,11 @@ export function hostScene(g: SceneCtx): void {
     // band (big value + label, the house chip grammar) — the presenter
     // physically holds the beat's numbers, not set dressing.
     if (hostChips.length > 0) {
-      const chipY = consoleY + consoleH - 54;
+      // F-A3 (rev 2): the chip is a 58px cell seated in the board's bottom
+      // 66px band (the same band the chart plane lifts for) — the big value
+      // and BOTH label rows now live INSIDE the cell, never spilling past
+      // the board's own bottom edge.
+      const chipY = consoleY + consoleH - 66;
       const shown = hostChips.slice(0, 2);
       // FIX (market review — THE CLIPPED BOARD CHIP): the chip boxes were a
       // FIXED split of the board width, so labels longer than the cell
@@ -545,13 +554,13 @@ export function hostScene(g: SceneCtx): void {
         setFont(ctx, 26, 700, FONT_DISPLAY);
         const bigW = ctx.measureText(c.big).width;
         const cellW = Math.max((consoleW - 48) / shown.length - 14, bigW + 26);
-        const cellH = 44;
+        const cellH = 58;
         ctx.fillStyle = rgba(TONE(c.tone ?? 'gold').main, 0.16);
         roundRect(ctx, cxc, chipY, cellW, cellH, 10);
         ctx.fill();
         ctx.textAlign = 'left';
         ctx.fillStyle = TONE(c.tone ?? 'gold').vivid;
-        ctx.fillText(c.big, cxc + 12, chipY + 21);
+        ctx.fillText(c.big, cxc + 12, chipY + 20);
         setFont(ctx, 18, 600, FONT_UI);
         ctx.fillStyle = PALETTE.inkFaint;
         // wrap the label at the measured cell width instead of clipping it
@@ -563,14 +572,14 @@ export function hostScene(g: SceneCtx): void {
           const cand = line ? line + ' ' + w : w;
           if (ctx.measureText(cand).width <= labMax || !line) line = cand;
           else {
-            ctx.fillText(line, cxc + 12, chipY + 37 + li * 14);
+            ctx.fillText(line, cxc + 12, chipY + 36 + li * 13);
             line = w;
             li++;
             if (li > 1) break; // two lines max — then a designed tail
           }
         }
-        if (line && li <= 1) ctx.fillText(line, cxc + 12, chipY + 37 + li * 14);
-        else if (line) ctx.fillText(line.slice(0, Math.max(4, Math.floor(labMax / 9))) + '…', cxc + 12, chipY + 37 + li * 14);
+        if (line && li <= 1) ctx.fillText(line, cxc + 12, chipY + 36 + li * 13);
+        else if (line) ctx.fillText(line.slice(0, Math.max(4, Math.floor(labMax / 9))) + '…', cxc + 12, chipY + 36 + 13); // F-A3: the tail lives on ROW 2 — never a third row printed below the cell
       });
       ctx.globalAlpha = op;
     }
@@ -718,7 +727,8 @@ export function hostScene(g: SceneCtx): void {
       ctx.fillText(ln, qx, qy + i * qLh);
     });
     ctx.fillStyle = PALETTE.gold;
-    roundRect(ctx, qx, qy - 44, 86, 7, 3.5);
+    // F-A3: the pull-quote rule lifts clear of the first line's cap height
+    roundRect(ctx, qx, qy - 58, 86, 7, 3.5);
     ctx.fill();
     ctx.restore();
     declareOnScreenHeadline(quote);
@@ -915,8 +925,23 @@ export function letterRevealScene(g: SceneCtx): void {
   // right edge: the wrist solve wraps the paper's edge and the card lifts
   // -1.3° around his fist. Drawn AFTER the letter so the grip reads held.
   if (mode === 'gate') {
-    const gasp = Stickman.poseAt(Math.max(0, t), { gesture: 'shock', speaking: false, seed: 21 });
+    const gasp0 = Stickman.poseAt(Math.max(0, t), { gesture: 'shock', speaking: false, seed: 21 });
     const think = Stickman.poseAt(Math.max(0, t), { gesture: 'think', speaking: false, seed: 21 });
+    // F-A9 — THE GASP IS A BEAT, NOT A STATUE: a 3-key progression layered
+    // on the shock key (recoil → brace → tremble-settle) so the 2.5s hold
+    // visibly lives — the head/shoulders answer the letter crash instead
+    // of freezing in one mannequin V.
+    const recoil = clamp01(t / 380);
+    const braceP = clamp01((t - 500) / 900) * (1 - clamp01((t - 1400) / 400));
+    const tremble = t < 1750 ? 1 : 0;
+    const gasp: import('./stickman').Pose = {
+      ...gasp0,
+      lean: gasp0.lean + recoil * 2 - braceP * 4 + Math.sin(t / 290) * 2.2 * tremble,
+      headTilt: gasp0.headTilt + Math.sin(t / 340 + 1.1) * 2.6 * tremble - braceP * 3,
+      rootY: gasp0.rootY - recoil * 3 + braceP * 2,
+      rAU: gasp0.rAU + Math.sin(t / 230) * 3.2 * tremble + braceP * 8,
+      lAU: gasp0.lAU - Math.sin(t / 250 + 0.7) * 3.0 * tremble - braceP * 6,
+    };
     // the shock HOLDS through the crash + strip window (the gasp is the
     // hook), then eases to think once the letter has built (1750ms)
     const k = clamp01(springTo(0, 1, Math.max(0, t - 1750), 150, 10.5));
@@ -929,7 +954,25 @@ export function letterRevealScene(g: SceneCtx): void {
     const k2 = clamp01(springTo(0, 1, Math.max(0, t - 3470), 150, 9))
       * (1 - clamp01((t - 4470) / 300));
     const facePose2 = k2 > 0 ? blendPose(facePose, POSES.wry, k2 * 0.7) : facePose;
-    const hostXg = keepOnScreenX(1450, 120);
+    // U-2b (verdict report — THE STEP-BACK): the gasp physically lands — the
+    // figure settles 14px away from the letter over the first 500ms (weight
+    // onto the back foot), then holds. Pure function of t — scrub-safe.
+    const stepBack = 14 * easeOutCubic(clamp01(t / 500));
+    const hostXg = keepOnScreenX(1450, 120) - stepBack;
+    // F-12 (verdict report — THE GRIP SEATS ON THE PAPER): a short shadow
+    // band on the letter's right edge under the fist zone, so an ivory hand
+    // keeps its silhouette against the cream stock it grips.
+    if (liftK > 0.03) {
+      ctx.save();
+      ctx.strokeStyle = rgba(PALETTE.shadow, 0.30);
+      ctx.lineWidth = 9;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(lx + lw - 1, ly + lh * 0.42 - 34);
+      ctx.lineTo(lx + lw - 1, ly + lh * 0.42 + 34);
+      ctx.stroke();
+      ctx.restore();
+    }
     drawStickmanV2(ctx, hostXg, H * 0.80, 3.0, t, {
       pose: facePose2,
       alpha: 1,
@@ -968,7 +1011,13 @@ export function letterRevealScene(g: SceneCtx): void {
   // shadow seals the junction, so the hero number stays readable.
   {
     const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
-    if (hp > 0 && mode !== 'gate') {
+    // F-A2 (market verdict): the distribution beat's second presenter stood
+    // ON the 9.2% hero numeral under the live camera (keepOnScreenX pulls
+    // him into the glyphs no matter the design offset). The letter, the
+    // numeral, the strips and the stamp carry this beat alone — the extra
+    // figure is retired instead of re-tuning a collision that returns with
+    // every camera state.
+    if (hp > 0 && mode !== 'gate' && false) {
       const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
       const bx = W * 0.657, by = H * 0.42;
       setFont(ctx, 140, 700, FONT_DISPLAY);
@@ -1069,15 +1118,21 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.translate(mode === 'gate' ? W * 0.20 : W * 0.72, H * 0.615);
       ctx.rotate(-0.10);
       ctx.scale(sk, sk);
+      // F-A1 (rev 2): the label keeps the 24px TYPE_FLOOR (setFont clamps
+      // smaller sizes back up — a shrink loop can never win), so the PLATE
+      // widens to the measured label instead: the label lives inside the
+      // border at the feed-legal size, on both axes.
+      setFont(ctx, 24, 600, FONT_UI);
+      const labW2 = ctx.measureText(stamp.label).width;
+      const plateW = Math.max(340, labW2 + 72);
       ctx.strokeStyle = PALETTE.gold;
       ctx.lineWidth = 6;
-      roundRect(ctx, -170, -58, 340, 116, 16);
+      roundRect(ctx, -plateW / 2, -58, plateW, 116, 16);
       ctx.stroke();
       setFont(ctx, 64, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.textAlign = 'center';
       ctx.fillText(stamp.text, 0, -8);
-      setFont(ctx, 24, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(stamp.label, 0, 38);
       ctx.restore();
@@ -1411,7 +1466,11 @@ export function statCardsScene(g: SceneCtx): void {
   // 'desk' plane (the value on the room over one gold rule) alternate beat
   // by beat, so consecutive statCards rooms differ while the material
   // system stays one family.
-  const plane = (g.beatIdx % 2 === 0 ? 'card' : 'desk') as import('./theme').ValuePlane;
+  // F-19 (verdict report — ONE MATERIAL PER FAMILY): the beat-parity
+  // alternation made identical stat beats read as glass (6:00) then as bare
+  // type (0:40) — style drift, not design. The glass card is the family's
+  // ONE material; the desk plane retires.
+  const plane = 'card' as import('./theme').ValuePlane;
   cards.forEach((c, i) => {
     // U3 (dead-open law): the row builds fast — 120ms lead, 160ms stagger —
     // so every statCards beat shows its full number row inside ~0.6s.
@@ -2456,12 +2515,16 @@ export function capWaterfallScene(g: SceneCtx): void {
     // breaks the moment the UI font or its loaded weights change. It now
     // measures through the theme's own setFont.
     setFont(ctx, 28, 400, FONT_UI);
-    const subFits = ctx.measureText(sub).width <= w - 88 - labelW - 40;
+    // F-A5: a right-slot presenter points at the row's right edge — the
+    // right-aligned sub steps left of his reach zone so its tail word is
+    // never under the fingertip.
+    const subInset = envLw != null ? 96 : 0;
+    const subFits = ctx.measureText(sub).width <= w - 88 - labelW - 40 - subInset;
     if (subFits) {
       setFont(ctx, 28, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'right';
-      ctx.fillText(sub, bx + (bw - w) / 2 + w - 44, y + bh / 2 + 4);
+      ctx.fillText(sub, bx + (bw - w) / 2 + w - 44 - subInset, y + bh / 2 + 4);
     } else {
       setFont(ctx, 28, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
@@ -2706,6 +2769,41 @@ export function covenantClockScene(g: SceneCtx): void {
     }
   }
   headline(g, String(s.title ?? ''), 110, 190);
+  // F-22a (verdict report — THE DENSITY FLOOR): the build beat's upper-right
+  // third idled for ~20s. The chapter's OWN head-start stat — the 3mo window
+  // the maintenance covenant buys (the same content-true stat the c6-host
+  // beat carries) — seats there as a quiet glass chip, left of the host's
+  // certified envelope (hostX 1500 − reach 213 → chip ends ≤1264).
+  if (mode2 !== 'compare' && hostRight) {
+    const cp = clamp01((t - 2600) / 600);
+    if (cp > 0) {
+      ctx.save();
+      ctx.globalAlpha = cp * 0.95;
+      const big = '3mo', lab = 'maintenance head-start';
+      setFont(ctx, 26, 600, FONT_UI);
+      const labW = ctx.measureText(lab).width;
+      setFont(ctx, 44, 700, FONT_DISPLAY);
+      const bigW = ctx.measureText(big).width;
+      const cw = bigW + labW + 96;
+      const cx0 = 1264 - cw, cy0 = 236;
+      ctx.fillStyle = rgba(PALETTE.card, 0.92);
+      roundRect(ctx, cx0, cy0, cw, 64, 18);
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = rgba(PALETTE.up, 0.55);
+      roundRect(ctx, cx0, cy0, cw, 64, 18);
+      ctx.stroke();
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.textAlign = 'left';
+      setFont(ctx, 44, 700, FONT_DISPLAY);
+      ctx.fillText(big, cx0 + 26, cy0 + 46);
+      setFont(ctx, 26, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkSoft;
+      ctx.fillText(lab, cx0 + 26 + bigW + 18, cy0 + 42);
+      ctx.restore();
+      registerRect('c6-headstart', cx0, cy0, cw, 64, 'content');
+    }
+  }
   // PART-3 R3 (F-03): the seam payload — the breach event pulses at
   // re-split group starts (the clock's visible content event).
   seamPulse(g, tx0 + (tx1 - tx0) * 0.10, laneY, 60);
@@ -3295,6 +3393,18 @@ export function fraudDocsScene(g: SceneCtx): void {
         }
         ctx.stroke();
         ctx.setLineDash([]);
+        // F-18 (verdict report — THE FLOW HAS A DIRECTION): a solid arrowhead
+        // at the target end — the accusation chain reads along the money's
+        // path on mirrored and straight runs alike.
+        const tipX = flipFD ? cx - gap + 128 : cx + gap - 128;
+        const dirX = flipFD ? -1 : 1;
+        ctx.fillStyle = rgba(PALETTE.down, 0.85);
+        ctx.beginPath();
+        ctx.moveTo(tipX, y);
+        ctx.lineTo(tipX - dirX * 16, y - 9);
+        ctx.lineTo(tipX - dirX * 16, y + 9);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       }
     }
@@ -3353,12 +3463,17 @@ export function fraudDocsScene(g: SceneCtx): void {
     ctx.rotate(-0.09);
     const k = 1 + (1 - easeOutBack(sp)) * 0.5;
     ctx.scale(k, k);
+    // F-A1 (rev 2): the label keeps the 24px TYPE_FLOOR (setFont clamps
+    // smaller sizes back up), so the PLATE is sized to the measured label —
+    // one border, sized once, before any text.
+    setFont(ctx, 24, 600, FONT_UI);
+    const algW = ctx.measureText('charges — not convictions').width;
+    const algPlateW = Math.max(336, algW + 72);
     ctx.strokeStyle = PALETTE.down;
     ctx.lineWidth = 6;
-    // F36 (V17 review): the sub-line drew at y+84 — 32px BELOW the 104px
-    // plate, inside the caption band (y 748). The plate deepens to 128px
-    // and the sub-line sits INSIDE it, mirroring the letterReveal F2 fix.
-    roundRect(ctx, -168, -52, 336, 128, 12);
+    // F36 (V17 review): the plate deepens to 128px and the sub-line sits
+    // INSIDE it, mirroring the letterReveal F2 fix.
+    roundRect(ctx, -algPlateW / 2, -52, algPlateW, 128, 12);
     ctx.stroke();
     setFont(ctx, 52, 700, FONT_UI);
     ctx.textAlign = 'center';
@@ -3605,7 +3720,10 @@ export function valueLiquidityScene(g: SceneCtx): void {
   // stacked both 640px cards on the same rect (REVIEW FIX B6).
   const rw = 640, rh = mode === 'stats' ? 330 : 420;
   let rx = W * 0.775 - rw / 2;
-  const ry = mode === 'stats' ? 445 : H * 0.50 - rh / 2 + 10;
+  // F-A4: the panels lift so the beat's own caption clears their bottom
+  // border — the cap/fair caption printed ACROSS both panel edges (the
+  // captionSafeY clamp lands inside the tall panels' footprint).
+  const ry = mode === 'stats' ? 445 : Math.min(H * 0.50 - rh / 2 + 10, 700 - rh);
   // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the panel ORDER flips
   // per mode — on gate/cap beats without a left-seated presenter, VALUATION
   // seats right and the QUEUE left, so the five-mode run shows more than
@@ -3615,7 +3733,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
   if ((mode === 'gate' || mode === 'cap') && (s.hostSlot as string | undefined) !== 'left') {
     const tx = lx; lx = rx; rx = tx;
   }
-  const ly = mode === 'stats' ? 445 : H * 0.50 - lh / 2 + 10;
+  const ly = mode === 'stats' ? 445 : Math.min(H * 0.50 - lh / 2 + 10, 700 - lh);
   // REVIEW FIX (U6.2 — THE TWIST DIP): on the gate beat the valuation
   // panel physically DIPS 12px when the VO lands "That is a restriction"
   // (~5.0s beat-local) — the presenter braces the panel's edge as it
@@ -4225,7 +4343,10 @@ export function checklistScene(g: SceneCtx): void {
     // the checkbox — U-10: items BEFORE the current one show the gold
     // check; the current item's box stays empty until the next beat
     // (the newest question is the one being asked NOW).
-    const cbx = cx + cw - 110;
+    // F-A6: a right-slot presenter stands inside the card's right edge at
+    // the 1.93+ presence rig — the checkbox column steps left of his reach
+    // so the forearm never plates a box.
+    const cbx = cx + cw - ((s.hostSlot === 'right') ? 236 : 110);
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.5);
     ctx.lineWidth = 3;
     roundRect(ctx, cbx - 22, iy - 34, 44, 44, 10);
@@ -4277,7 +4398,7 @@ export function checklistScene(g: SceneCtx): void {
     ctx.fillText(CHECKLIST_QUESTIONS[gi] ?? '', cx + 128, iy);
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.45);
     ctx.lineWidth = 3;
-    roundRect(ctx, cx + cw - 110, iy - 34, 44, 44, 10);
+    roundRect(ctx, cx + cw - ((s.hostSlot === 'right') ? 236 : 110), iy - 34, 44, 44, 10);
     ctx.stroke();
     ctx.restore();
   }

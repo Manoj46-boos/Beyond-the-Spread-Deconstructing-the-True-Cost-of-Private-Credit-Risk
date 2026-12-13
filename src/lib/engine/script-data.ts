@@ -149,6 +149,11 @@ export const SCRIPT: ChapterSpec[] = [
           mode: 'layers',
           title: 'PRIVATE CREDIT — FOLLOW THE MONEY',
           hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640],
+          // U-5b (verdict report — ONE RECURRING PROP PER FAMILY): the
+          // banker carries his satchel on the money-chain runs — he visibly
+          // carries the chain he narrates. Inherited by the whole scene
+          // group through slotPropsFor.
+          hostBriefcase: true,
           nodes: ['Borrower', 'Loan', 'Fund', 'Investor'],
           highlight: -1,
         }),
@@ -300,7 +305,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Now follow the payment upstream. A business sells a product or service. It pays employees, suppliers, rent and operating costs. It funds necessary investment and working capital. What remains helps service debt.',
         pauseAfter: 650,
-        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 230, hostRig: 1.5, hostTarget: [275, 562] }),
+        scene: P('upstreamFlow', 'c3-upstream', { mode: 'ops', highlight: 0, title: 'Follow the payment upstream', hostSlot: 'left', hostX: 230, hostRig: 1.5, hostTarget: [275, 562], hostBriefcase: true }),
       },
       {
         vo: 'That is the ultimate source of sustainable cash interest: the borrower\u2019s ability to generate cash.',
@@ -1168,7 +1173,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Private credit can be a valuable source of income and a useful financing mechanism for companies that public markets do not serve well.',
         pauseAfter: 600,
-        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640], nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
+        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640], hostBriefcase: true, nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
       },
       {
         vo: 'It can also transmit stress through a borrower\u2019s cash flow, weaken through its documents, surprise through its disclosures and constrain an investor through its fund structure.',

@@ -217,7 +217,11 @@ export const POSES: Record<string, Pose> = {
   // recoils LOW with the elbow bent, the head rocks back with the weight
   // settling onto the back foot (pelvisTilt flips), shoulders dropped.
   // Reads as recoil with zero motion — the test a hero shock must pass.
-  shock: { ...base(), lean: -6, headTilt: -6, rootY: 7, lAU: -102, lAL: -124, rAU: -26, rAL: -70, lLU: -11, lLL: 4, rLU: 12, rLL: -8, browRaise: 0.95, smile: 0.02, pelvisTilt: -6, shoulderTilt: -3.5, shoulderDrop: 10, eyeL: 1.45, eyeR: 1.45 }, // PHASE-1 re-key: deeper recoil (lean -6, rootY 7, drop 10) — the flinch silhouette
+  // F-13/U-2b (verdict report — THE GUARDED GASP): the flinch re-keys ONE
+  // step further — the near arm guards higher and tighter to the head, the
+  // far arm folds lower-back across the body, the lean deepens 2° — so the
+  // silhouette reads as a person bracketing away from the news at every rig.
+  shock: { ...base(), lean: -8, headTilt: -6, rootY: 7, lAU: -114, lAL: -128, rAU: -14, rAL: -56, lLU: -11, lLL: 4, rLU: 12, rLL: -8, browRaise: 0.95, smile: 0.02, pelvisTilt: -6, shoulderTilt: -3.5, shoulderDrop: 10, eyeL: 1.45, eyeR: 1.45 }, // PHASE-1 re-key: deeper recoil (lean -8, rootY 7, drop 10) — the flinch silhouette
   // wry: the paradox resolve (c7-paradox) — the knowing half-smile: one brow
   // up, one down, head tilted, hand low like “well, actually”.
   // P1-4: + silhouette terms — the near eye squints to 0.55 while the far

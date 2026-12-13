@@ -561,7 +561,12 @@ function cameraV2(
   // genuinely different camera composition, which is exactly what the
   // parked-hold findings sampled. The guard's EXACT-camera pass is the
   // referee for the wider envelope.
-  if (groupDur >= 12000 && reactionAt(sceneKey, gt, groupDur) === 0) {
+  // F-15 (verdict report — THE QUIET PARTS READ EXPENSIVE): the reframe's
+  // gate lifts 12s → 16s. With whip+punch+seam payloads already carrying the
+  // 12s seams, a re-frame on a 12-15s group stacked three operator events
+  // inside one window; 16s reserves the re-frame for the genuinely long
+  // stages where the second half needs its own composition.
+  if (groupDur >= 16000 && reactionAt(sceneKey, gt, groupDur) === 0) {
     const reP = clamp01((gt - groupDur * 0.5) / 2400);
     if (reP > 0) {
       const dir = groupIdx % 2 === 0 ? 1 : -1;
