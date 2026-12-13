@@ -173,6 +173,15 @@ export function drawSlotHost(
     const maxR = REACH * 0.9;
     if (dist > maxR) {
       contactTarget = [shX + (dx / dist) * maxR, shY + (dy / dist) * maxR];
+      // U6 (upgrade plan — CONTACT MUST BE PROVABLE): a clamped target whose
+      // fingertip still lands >40px short of the declared object is an air
+      // point. Log it so the render gate can fail the beat and the staging
+      // gets fixed at the script level, not papered over by the clamp.
+      if (dist - maxR > 40) {
+        console.warn(
+          `[staging-violation] host target ${Math.round(dist - maxR)}px beyond reach (rig ${rigF.toFixed(2)}, seat ${slot}) — declared [${(opts.hostTarget as number[])[0]},${(opts.hostTarget as number[])[1]}]`
+        );
+      }
     }
   }
   // U-5a (verdict report — THE EYES FOLLOW THE NUMBER): the gaze derives

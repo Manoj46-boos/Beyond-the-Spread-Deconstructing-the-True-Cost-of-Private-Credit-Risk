@@ -648,7 +648,7 @@ export function stampCardScene(g: SceneCtx): void {
     const reachStamp = 112 * 1.3; // (U_ARM + L_ARM) at the 1.3 rig
     const gripDx = plateLeft - 6 - hostXs;
     const gripOk = gripDx <= reachStamp * 0.92;
-    drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, {
+    drawStickmanV2(ctx, hostXs, H * 0.597, 1.9, t, {
       pose,
       alpha: hp > 0 ? Math.max(0.85, hp) : 0,
       look: 0.6,
@@ -912,7 +912,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // presence band (1.55, ground H*0.72) — a full column figure presenting
     // beside the K mark, palm still ON the foot rule's end (contact verb
     // preserved; the guard sweep re-arbitrates the wider envelope).
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1585, H * 0.72, 1.9, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
   }
 }
 
@@ -1007,7 +1007,7 @@ export function takeawaysScene(g: SceneCtx): void {
     // onto that edge — the contact verb holds, the title reads.
     // M/U6 GUARD ARBITRATION: 1620 → 1596 — the stouter U6 envelope
     // crossed the frame edge by 23px under the guard camera at this rig.
-    drawStickmanV2(ctx, 1596, H * 0.667, 1.3, t, { pose, alpha: clamp01(t / 600), look: -0.5, gazeY: -0.35, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
+    drawStickmanV2(ctx, 1596, H * 0.667, 1.9, t, { pose, alpha: clamp01(t / 600), look: -0.5, gazeY: -0.35, contact: { x: 1566, y: 480, hand: 'palm' } }, 34);
   } else {
     // focused card zooms; other two minimized to the left rail
     for (let i = 1; i <= 3; i++) {
@@ -1568,7 +1568,7 @@ export function commentPromptScene(g: SceneCtx): void {
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
   }
   const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
-  drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.25, t, {
+  drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.5, t, { // F-32 iteration: 1.9 plated the reply bubble — 1.5 keeps the bubble's first words clear (documented exception to the one-rig law)
     // F-08 (GHOST-FRAME LAW): the entrance floors at 0.85 alpha.
     pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01(t / 700)), look: -0.5, parallax: true,
     contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
@@ -1764,7 +1764,7 @@ export function endScreenScene(g: SceneCtx): void {
   // joins the SAME plane (parallax 0.45) so grip and card travel together
   // under the camera (reach check: shoulder (849, 463) → (806, 500) =
   // 58px, inside the 145px envelope).
-    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.3, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
+    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.9, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially

@@ -149,7 +149,7 @@ export const AMP = {
   /** The whip-truck on scene entry.
    *  AUDIT-ROUND-3: 90 -> 40 — an operator settles the frame; it should
    *  not sting on every entrance. */
-  whipPx: 40,
+  whipPx: 24, // F-04 (independent audit): entries settle, not twitch — 40px read as a twitch at 12fps bursts; 24px stays above the 5px feed floor.
   /** Hard-cut scale punch on scene changes.
    *  AUDIT-ROUND-3: 0.08 -> 0.03 — cuts land with weight at 3%; at 8%
    *  every cut popped. */

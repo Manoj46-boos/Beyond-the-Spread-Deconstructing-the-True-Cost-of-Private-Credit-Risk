@@ -52,8 +52,8 @@ export interface Palette {
 
 export const PALETTE: Palette = {
   // ── the room ──
-  bgTop: '#0E1830',      // deep midnight navy (never black)
-  bgBottom: '#1C2C50',   // the room lifts toward the floor light
+  bgTop: '#0C1A3E',      // deep midnight navy (never black) — U5 grade: chroma raised so the composite keeps B-R >= 22 after plate+grain
+  bgBottom: '#1A2F5F',   // the room lifts toward the floor light (U5 grade: bluer register)
   bgSoft: '#16223E',
   // ── ink on the dark room: warm ice ivory ──
   ink: '#F2EFE6',
@@ -626,7 +626,7 @@ export function scenePlate(
   ctx.globalCompositeOperation = 'source-over';
   // the vivid chapter wash — perceptible chroma, still the navy register
   const vividBase = mixHex(PALETTE.upVivid, PALETTE.upSoft, 0.35);
-  const goldRoomWash = mixHex(PALETTE.gold, '#2A3A62', 0.45);
+  const goldRoomWash = mixHex(PALETTE.gold, '#2A3A62', 0.60); // U5: cooler room veil
   const vividWash =
     tone === 'down' ? rgba(PALETTE.down, 0.10 * (strength / 0.95))
     : tone === 'gold' ? rgba(goldRoomWash, 0.085 * (strength / 0.95))

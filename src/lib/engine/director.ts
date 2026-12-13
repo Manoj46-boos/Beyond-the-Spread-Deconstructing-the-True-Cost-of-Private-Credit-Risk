@@ -142,6 +142,12 @@ function computeGroups(tl: Timeline): Group[] {
   // exactly the reframe/reset machinery the camera grammar, exits,
   // bokeh/particle phase and reaction clock already run on at every
   // group start. Deterministic: a pure function of the timeline.
+  // U7 (upgrade plan — THE EVENT-CADENCE LAW): the cap drop to 5.5s was
+  // TRIED and REVERTED — the render gate caught a one-frame camera-scale pop
+  // at every new seam (the AFTER wall clip's 6.5s jump) and a seam mini-stat
+  // chip plated the leverageMath title. The cap stays 12s; the hold cadence
+  // is carried instead by the seat-to-seat walk event (≥9s holds, director
+  // slot-host block) + the existing seam payloads. Documented trade-off.
   const SCENE_CAP_MS = 12000;
   // pass 1 — build the run of consecutive beats sharing a sceneKey,
   // collecting all sentence seams as candidate boundaries.
@@ -452,8 +458,8 @@ function cameraV2(
   // arbitration sweep measured the wider 68 crossing it by exactly 16px),
   // camY eases 32 → 30, and the perceptible-motion duty rides the trucks,
   // the guaranteed walks, the mid-scene reframe and the scene events.
-  let camX = Math.sin(gt / 6100) * 52 * driftK;
-  let camY = Math.cos(gt / 7600) * 30 * driftK;
+  let camX = Math.sin(gt / 6100) * 36 * driftK; // F-04: drift 52 → 36px — the frame rests between events (>= 6px feed-perceptible at 320).
+  let camY = Math.cos(gt / 7600) * 22 * driftK; // F-04: 30 → 22px.
   // AUDIT-2 / §10.3 (report Phase 2): THE WHIP-TRUCK — every scene-group
   // entry lands with a fast 300ms camera settle from a displaced start
   // (~40px horizontal + a 3px drop), direction alternating by group
@@ -1254,10 +1260,25 @@ export function drawFrame(
           : 0;
         if (rk > 0) poseH3 = blendPose(poseH2, POSES.shock, 0.42 * rk);
       }
+      // U7 (upgrade plan — THE SEAT-TO-SEAT WALK EVENT): on single-scene
+      // holds of ≥9s the presenter takes one real step along his lane
+      // (~90px, keyed walk pose) between bt 6800-8300ms — a physical event
+      // inside the hold, not just the idle wry cycle. Deterministic in
+      // (gt, bt, beat) — scrub-safe.
+      let walkShift = 0;
+      let poseH4 = poseH3;
+      if (beat.endMs - beat.startMs >= 9000) {
+        const wK = clamp01((bt - 6800) / 350) * (1 - clamp01((bt - 8300) / 300));
+        if (wK > 0) {
+          walkShift = (slotEff === 'left' ? 1 : -1) * 90 * easeInOutSine(clamp01((bt - 6800) / 1500));
+          const stridePhase = (((bt - 6800) / 850) % 1 + 1) % 1;
+          poseH4 = blendPose(poseH3, Stickman.walkPose(stridePhase, 1), 0.75 * wK);
+        }
+      }
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
-        slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH3,
+        slot: slotEff as 'left' | 'right', hostX: hx + walkShift, rig, pose: poseH4,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
         exitP: camState.exitCharP ?? 0,
@@ -1575,7 +1596,7 @@ export function drawFrame(
       ['host', 'divergeK', 'channelIntro', 'recapSplit', 'paradoxResolve',
        'ownerWorker', 'endScreen', 'commentPrompt', 'takeaways'].includes(sceneType) ? 0.11
       : sceneType === 'bigText' || sceneType === 'stampCard' ? 0.08
-      : 0.12;
+      : 0.07; // U5: less grain = less neutral drift
     drawGrain(ctx, W, H, grainAlpha, t);
   }
   // B15 (MINT MONOTONY): the mint rooms carry the mud complaint — the

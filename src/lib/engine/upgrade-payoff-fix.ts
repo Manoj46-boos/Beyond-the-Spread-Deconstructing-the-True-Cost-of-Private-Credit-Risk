@@ -65,6 +65,22 @@ export function drawDotPayoffFixed(
   const totalDots = payoff.total ?? 500;
   const goldN = Math.min(payoff.gold ?? 7, totalDots);
   const label = payoff.label ?? '';
+  // F-06 (independent audit — THE DOT STRIP READ AS DECORATION): the default
+  // N-of-M payoff rendered ~100 tiny dots in one thin strip with a 26px
+  // label — at the feed twin it reads as a dotted rule, not data. Beats that
+  // declare no kind now render the DESIGNED segmented stack (two segments,
+  // values printed inside their own fills); the dot field survives only for
+  // beats that explicitly ask for kind 'dots'.
+  if (!payoff.kind && payoff.bars == null) {
+    payoff = {
+      ...payoff,
+      kind: 'bars',
+      bars: [
+        { label: (label || 'the few that matter').slice(0, 18), v: Math.max(1, goldN) },
+        { label: 'in total', v: Math.max(totalDots, goldN + 1) },
+      ],
+    };
+  }
 
   // ── the dot field: scene-space texture (rides the camera like the room) ──
   // L3: pitch floors keep dots legible at every total; the field spans the

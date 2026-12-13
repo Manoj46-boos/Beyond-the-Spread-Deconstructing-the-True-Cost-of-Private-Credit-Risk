@@ -148,7 +148,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('chainFlow', 'c1-chain', {
           mode: 'layers',
           title: 'PRIVATE CREDIT — FOLLOW THE MONEY',
-          hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640],
+          hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1398, 600],
           // U-5b (verdict report — ONE RECURRING PROP PER FAMILY): the
           // banker carries his satchel on the money-chain runs — he visibly
           // carries the chain he narrates. Inherited by the whole scene
@@ -162,14 +162,14 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "So we're going to follow the money through all three. Where does the borrower's interest payment come from? What protects the lender when the business weakens? When does an accounting default become a permanent loss? And when can a fund keep paying income while an investor cannot get all of their capital back?",
         pauseAfter: 700,
         voStyle: 'calm',
-        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 1, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640] }),
+        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 1, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1530, 600] }),
       },
       {
         vo: 'By the end, you should be able to look past the headline yield and identify what you are actually being paid to own.',
         pauseAfter: 800,
         dropOut: true,
         voStyle: 'reveal',
-        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 3, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640] }),
+        scene: P('chainFlow', 'c1-chain', { mode: 'layers', title: '', nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 3, hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1530, 600] }),
       },
     ],
   },
@@ -217,7 +217,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('chipsRow', 'c2-scope', {
           title: 'The universe — and this video\u2019s focus',
           railLabel: 'THE UNIVERSE',
-          hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1448, 640],
+          hostSlot: 'right', hostX: 1690, hostRig: 1.4, hostTarget: [1530, 600],
           chips: ['asset-backed finance', 'distressed debt', 'special situations'],
           focus: 'CORPORATE DIRECT LENDING',
           focusSub: 'a non-bank lender originates · and holds the loan',
@@ -643,7 +643,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's proprietary 2025 deal data found that covenant-lite structures reached 48 percent of transactions with borrower EBITDA above fifty million dollars, versus ten percent in 2023. That is a law firm's deal sample—not a census—and the pattern is concentrated in larger borrowers.",
         pauseAfter: 650,
         scene: P('covLiteShift', 'c6-covlite', {
-          hostSlot: 'right', hostX: 1420, hostRig: 1.5, hostTarget: [1146, 500],
+          hostSlot: 'right', hostX: 1300, hostRig: 1.5, hostTarget: [985, 436],
           bars: [
             { label: '2023', pct: 10, tone: 'up' },
             { label: '2025', pct: 48, tone: 'gold' },
@@ -655,7 +655,7 @@ export const SCRIPT: ChapterSpec[] = [
         vo: 'A springing covenant may be tested only when a revolving facility is sufficiently drawn. That can be appropriate for a particular financing. But it is not the same as a quarterly leverage test on the whole business.',
         pauseAfter: 600,
         scene: P('chipsRow', 'c6-springing', {
-          title: 'Springing ≠ quarterly',
+          title: 'Springing is not quarterly',
           railLabel: 'THE CLAUSE',
           hostSlot: 'right', hostX: 1030, hostRig: 1.4, hostTarget: [880, 455],
           chips: ['tested only when the RCF is drawn', 'vs a quarterly leverage test on the whole business'],
@@ -668,13 +668,13 @@ export const SCRIPT: ChapterSpec[] = [
         // fill the center column and the note runs under every standing
         // slot — a presenter would plate both. The seam event carries the
         // content cadence here.)
-        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostTarget: [1250, 560] }),
       },
       {
         vo: 'If thirty of those earnings are assumed future savings rather than current operating earnings, a lender asking a more conservative question might compare the same debt with eighty. That is 6.25 times.',
         pauseAfter: 650,
         voStyle: 'reveal',
-        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1600, hostRig: 1.45, hostTarget: [1110, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostTarget: [1250, 560] }),
       },
       {
         vo: 'This is an illustration, not an allegation about a named company. Some adjustments are legitimate. The issue is whether projected improvements arrive—and whether the covenant gives the lender room to act when they do not.',
@@ -840,7 +840,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('chipsRow', 'c8-outcomes', {
           title: 'What a maturity actually starts',
           railLabel: 'THE OUTCOMES',
-          hostSlot: 'right', hostX: 1600, hostRig: 1.4, hostTarget: [1448, 640],
+          hostSlot: 'right', hostX: 1600, hostRig: 1.4, hostTarget: [1530, 600],
           chips: ['refinance normally', 'pay a higher spread', 'extend / raise equity', 'restructure'],
           focus: 'ONLY A SUBSET FAIL',
           focusTab: 'THE OUTCOME',
@@ -1173,7 +1173,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'Private credit can be a valuable source of income and a useful financing mechanism for companies that public markets do not serve well.',
         pauseAfter: 600,
-        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1308, 640], hostBriefcase: true, nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
+        scene: P('chainFlow', 'c11-final', { mode: 'final', title: '', hostSlot: 'right', hostX: 1470, hostRig: 1.4, hostTarget: [1398, 600], hostBriefcase: true, nodes: ['Borrower', 'Loan', 'Fund', 'Investor'], highlight: 0 }),
       },
       {
         vo: 'It can also transmit stress through a borrower\u2019s cash flow, weaken through its documents, surprise through its disclosures and constrain an investor through its fund structure.',

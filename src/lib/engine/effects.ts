@@ -10,7 +10,7 @@
  */
 
 import { clamp01, drift, easeOutCubic, hash01, hashRange, springTo } from './easing';
-import { PALETTE, rgba, glowBlob, hexLerp } from './theme';
+import { PALETTE, rgba, glowBlob, hexLerp, setFont } from './theme';
 import { AMP, K3D } from './perception';
 
 // ── parallax camera state ─────────────────────────────────────────────────────
@@ -34,6 +34,24 @@ export function depthShift(depth: number): { dx: number; dy: number; scale: numb
     dy: camState.dy * f,
     scale: 1 + (camState.scale - 1) * depth,
   };
+}
+
+// ── U3 (upgrade plan — CAMERA-AWARE TYPE FLOOR) ──────────────────────────────
+// The design system's floors (LABEL_FLOOR 34 / SETFONT_FLOOR 26) are applied
+// pre-camera: at the beat cameras' 0.93 base scale every sub-label lands
+// ~7% under its floor and dies at the 320px feed twin. setFontEff divides by
+// the LIVE camera scale so the SCREEN size always meets the floor, and only
+// ever enlarges (a zoom-in camera never shrinks type).
+export function setFontEff(
+  ctx: CanvasRenderingContext2D,
+  size: number,
+  weight: 400 | 300 | 600 | 700,
+  family: string,
+  floor = 28
+): void {
+  const s = Math.abs(camState.scale || 1);
+  const comp = s < 1 ? size / s : size;
+  setFont(ctx, Math.round(Math.max(size, comp, floor)), weight, family);
 }
 
 // ── Grain (three pre-rendered tiles cycled on a quantized clock) ─────────────
@@ -69,7 +87,7 @@ export function drawGrain(ctx: CanvasRenderingContext2D, W: number, H: number, a
   const tile = tiles[Math.floor(t / 16.67) % GRAIN_TILE_N] ?? tiles[0];
   ctx.save();
   ctx.globalAlpha = alpha;
-  ctx.globalCompositeOperation = 'overlay';
+  ctx.globalCompositeOperation = 'soft-light'; // U5: overlay drifted the navy rooms toward neutral gray; soft-light keeps the hue
   const pat = ctx.createPattern(tile as CanvasImageSource, 'repeat');
   if (pat) {
     ctx.fillStyle = pat;
