@@ -70,6 +70,23 @@ export function window4(t: number, a: number, b: number, c: number, d: number): 
 }
 
 /**
+ * U10 — THE EASED GHOST-FLOOR ENTRANCE. The pop-in sites (bigText /
+ * stampCard / fraudDocs / pikToggle / letterReveal hosts) jumped from
+ * invisible to the 0.85 ghost floor in ONE frame; at 30fps that reads as a
+ * dropped frame. The entrance now ramps 0 → 0.85 → 1 over `ms` from its
+ * first visible frame — the ghost-frame law keeps its floor from frame
+ * one, the eye gets an ease. Pure function of (t, t0) — scrub-safe.
+ */
+export function fadeFloor(t: number, t0: number, ms = 220): number {
+  // phase 1 — ease IN to the floor over [t0-ms, t0]: the first drawn frame
+  // sits near the floor, so the 0 -> 0.85 single-frame pop is gone.
+  if (t < t0 - ms) return 0;
+  if (t < t0) return 0.85 * easeOutCubic(clamp01((t - (t0 - ms)) / ms));
+  // phase 2 — the ghost floor eases the last 15% to full presence
+  return 0.85 + 0.15 * easeOutCubic(clamp01((t - t0) / ms));
+}
+
+/**
  * PANEL-12 / P1-2 (report §13.2) — the closed-form analytic spring.
  *
  * Under-damped spring step from `from` to `to` over tMs, with zero state:

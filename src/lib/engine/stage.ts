@@ -105,7 +105,14 @@ export function drawStageWorld(
   // scrub-safe by construction.
   const bandTop = H * 0.10;
   const bandBottom = horizonY - H * 0.03;
-  const setVariant = (frameContext().chapterIdx ?? 0) % 4;
+  // U7 (audit F7 — THE PANE GRID RETIRES): the trading-floor variant read as
+  // "unloaded UI panels" at every alpha the halving produced, and on the two
+  // beats where the scene drawer crashed it was the ONLY content on screen.
+  // Per the whitelist law (sub-gate decoration is deleted, not dimmed) the
+  // pane block is DELETED and the rotation renumbers to three sets:
+  // 0/3 = boardroom fallback, 1 = vault, 2 = night city. Chapter identity
+  // stays carried by the quiet rail tag + the chapter tone wash.
+  const setVariant = (frameContext().chapterIdx ?? 0) % 3;
   // PART-3 R2 (F-13 — THE GHOST TILES): the trading-floor pane grid drew at
   // 0.055-0.105 alpha with 0.10 strokes — committed enough to be read as
   // "unloaded UI panels" behind the content (and directly behind statement
@@ -122,29 +129,7 @@ export function drawStageWorld(
   if (isStatement) {
     // no architecture on statement frames
   } else if (setVariant === 1) {
-    // THE TRADING FLOOR — a pane-grid wall: 3 × 6 window panes, one lit
-    const cols = 6, rows = 3;
-    const gx0 = W * 0.13, gx1 = W * 0.87;
-    const gy0 = H * 0.15, gy1 = H * 0.50;
-    const pw = (gx1 - gx0) / cols, ph = (gy1 - gy0) / rows;
-    const litPane = 2 * cols + 4; // hash-stable: the lit pane on row 2, col 4
-    for (let r = 0; r < rows; r++) {
-      for (let c = 0; c < cols; c++) {
-        const px = gx0 + c * pw, py = gy0 + r * ph;
-        const u = hash01(r * 17.3 + c * 7.7 + 5);
-        const a = 0.028 + u * 0.022;
-        ctx.fillStyle = c * rows + r === litPane
-          ? rgba(warm, 0.09)
-          : rgba(ink, a);
-        roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
-        ctx.fill();
-        ctx.strokeStyle = rgba(ink, 0.055);
-        ctx.lineWidth = 2;
-        roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
-        ctx.stroke();
-      }
-    }
-  } else if (setVariant === 2) {
+    // THE VAULT (renumbered from 2 — U7 above)
     // THE VAULT — the door arc on the right wall + two mullions left
     for (let i = 0; i < 2; i++) {
       const u = hash01(i * 13.7 + 3);
@@ -189,7 +174,7 @@ export function drawStageWorld(
     ctx.beginPath();
     ctx.arc(dcx, dcy, dR * 0.06, 0, Math.PI * 2);
     ctx.fill();
-  } else if (setVariant === 3) {
+  } else if (setVariant === 2) {
     // NIGHT CITY — the skyline stands on the horizon, windows lit
     const nB = 8;
     for (let b = 0; b < nB; b++) {

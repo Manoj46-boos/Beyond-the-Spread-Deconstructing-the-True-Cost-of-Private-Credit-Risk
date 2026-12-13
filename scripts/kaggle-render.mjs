@@ -61,6 +61,8 @@ globalThis.document = { createElement: (tag) => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
 const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
+const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
+const { floorClampCount } = require(path.join(BUILD, 'theme.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
@@ -75,6 +77,21 @@ let toS = Number(arg('to', 1e9));
 const crf = String(arg('crf', 18)); // U-5: master grade 18 (was 20)
 const outPath = arg('out', 'beyond-the-spread.mp4');
 const chapter = arg('chapter');
+// U14 (audit F14 — THE MANIFEST GATE): karaoke sweeps, nods, visemes and
+// accent strikes all key to word onsets. Rendering the FILM without the
+// Edge-TTS word-boundary manifest ships an estimated-timing performance
+// layer that desyncs from the real voice. QA probes may still estimate by
+// passing --allow-estimated-timing.
+const hasManifest = Boolean(arg('manifest'));
+// tracked separately: the encode handlers call process.exit(code), which
+// would override process.exitCode — the manifest gate must survive it.
+let MANIFEST_GATE_FAIL = false;
+if (!hasManifest && !process.argv.includes('--allow-estimated-timing')) {
+  console.error('NO --manifest: word timings will be ESTIMATED and the ' +
+    'karaoke/viseme/accent layers will desync from the real VO. Pass the ' +
+    'kaggle-voice.py manifest, or --allow-estimated-timing for QA renders.');
+  MANIFEST_GATE_FAIL = true;
+}
 // R2 (retention cut): `--cut` assembles the opt-in 15-17 min cut
 // (CUT_DROP_BEATS skipped); the default master keeps the repo's length.
 const cut = process.argv.includes('--cut');
@@ -198,8 +215,22 @@ if (mode === 'pipe') {
   ff.on('close', (code) => {
     const rate = n / ((Date.now() - t0) / 1000);
     console.log(`done: ${n} frames · ${rate.toFixed(2)} fps avg · exit ${code}`);
+    // U1/U12: the same gates the film path enforces — a QA pipe render must
+    // not print PASS over a broken beat either.
+    if (sceneRenderErrors.length) {
+      console.error(`SCENE RENDER ERRORS (${sceneRenderErrors.length}):`, sceneRenderErrors.slice(0, 8));
+      code = 1;
+    } else {
+      console.log('scene-error gate: PASS (0 scene render errors)');
+    }
+    if (floorClampCount() > 0) {
+      console.error(`TYPE FLOOR: ${floorClampCount()} setFont call(s) wanted <22px.`);
+      code = 1;
+    } else {
+      console.log('type-floor gate: PASS (0 clamps)');
+    }
     console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
-    process.exit(code ?? 0);
+    process.exit((code ?? 0) || (MANIFEST_GATE_FAIL ? 1 : 0));
   });
 } else {
   // the frames dir — one per render span, named for resume/chunk identity
@@ -286,6 +317,26 @@ if (mode === 'pipe') {
     console.log(`GATE ${pass ? 'PASS' : 'FAIL'}: min foreground ${worst ? worst.fgPct.toFixed(1) : '?'}% (frame ${worst?.f}), min lum-std ${worstStd ? worstStd.std.toFixed(1) : '?'} (frame ${worstStd?.f}) over ${gateStats.length} samples`);
     if (!pass) process.exitCode = 1;
   }
+  // U1 (audit F1 — THE SCENE-ERROR GATE): the chipsRow TDZ crash shipped
+  // 28.6s of empty rooms because the director's caught scene errors were
+  // only console noise. A broken beat now fails the render.
+  if (sceneRenderErrors.length) {
+    console.error(`SCENE RENDER ERRORS (${sceneRenderErrors.length}):`,
+      sceneRenderErrors.slice(0, 8));
+    process.exitCode = 1;
+  } else {
+    console.log('scene-error gate: PASS (0 scene render errors)');
+  }
+  // U12 (audit F12 — THE TYPE-FLOOR GATE): sub-floor setFont calls are
+  // counted by theme.floorClampCount(); the film's label floor is a
+  // contract, not a suggestion.
+  const clamps = floorClampCount();
+  if (clamps > 0) {
+    console.error(`TYPE FLOOR: ${clamps} setFont call(s) wanted <22px — fix the call sites, do not ship the clamp.`);
+    process.exitCode = 1;
+  } else {
+    console.log('type-floor gate: PASS (0 clamps)');
+  }
   // encode — image2 demuxer over the numbered files (start_number matches
   // the span so a mid-film chunk encodes with the right timestamps)
   const vf = shortMode ? 'scale=1080:1920' : 'scale=1920:1080';
@@ -300,6 +351,6 @@ if (mode === 'pipe') {
     console.log(`done: ${n} frames encoded · exit ${code} → ${outPath}`);
     console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
     console.log(`full-film concat (after per-chapter renders): ffmpeg -f concat -safe 0 -i chapters.txt -c copy beyond-the-spread.mp4`);
-    process.exit(code ?? 0);
+    process.exit((code ?? 0) || (MANIFEST_GATE_FAIL ? 1 : 0));
   });
 }

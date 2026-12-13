@@ -9,6 +9,14 @@
 # Usage:
 #   bash scripts/render-full.sh                 # master cut (repo length)
 #   CUT=1 bash scripts/render-full.sh           # 16.6-min retention cut
+#
+# U11 (audit R11 — RELEASE STRATEGY): the 16.6-minute retention cut is the
+# recommended RELEASE master (it keeps every hook/chapter opener/statement/
+# checklist beat; 20-min explainers land the format's 35-50% APV band), with
+# the 27.6-minute master as the "extended edition". The default here stays
+# the full-length master so the repo's render contract (same video length)
+# is unchanged; the release command is:
+#   CUT=1 SKIP_UPLOAD=0 bash scripts/render-full.sh
 #   SKIP_UPLOAD=1 bash scripts/render-full.sh   # render + mux only
 # Env:
 #   HF_TOKEN  huggingface token (required unless SKIP_UPLOAD=1)

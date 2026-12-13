@@ -15,7 +15,7 @@ import {
 } from './theme';
 import {
   clamp01, easeOutCubic, easeInOutSine, easeOutBack, springTo, hash01, hashStr, stagger,
-  window4, landPulse, fmtCountUp, settleSquash, anticipate,
+  window4, landPulse, fmtCountUp, settleSquash, anticipate, fadeFloor,
 } from './easing';
 import { Stickman, POSES, walkIn, accentPulse, nodPulse, blendPose } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
@@ -546,7 +546,8 @@ export function hostScene(g: SceneCtx): void {
         ctx.textAlign = 'left';
         ctx.fillStyle = TONE(c.tone ?? 'gold').vivid;
         ctx.fillText(c.big, cxc + 12, chipY + 21);
-        setFont(ctx, 18, 600, FONT_UI);
+        // U12: 18px wanted the silent 22px clamp — call the real size
+        setFont(ctx, 22, 600, FONT_UI);
         ctx.fillStyle = PALETTE.inkFaint;
         // wrap the label at the measured cell width instead of clipping it
         const labMax = cellW - 24;
@@ -735,11 +736,16 @@ export function letterRevealScene(g: SceneCtx): void {
   // now OPENS on the reaction close-up: the host's face at 2.6 scale, the
   // shock key (sclera eyes, full recoil) gasping at the letter's two
   // numbers, easing into the think key at ~800ms — a face with emotion
-  // inside the first two seconds. At 1500ms the face releases and the
-  // letter CRASHES in underneath it; the host's hand then physically
-  // LIFTS the card's corner at 2050ms (the reveal is touched, not shown).
+  // inside the first two seconds. The face holds ~700ms and the letter
+  // CRASHES in underneath it at 700ms (popAt below — the shipped constant;
+  // an earlier comment drift said 1500ms); the host's hand then physically
+  // LIFTS the card's corner from 1250ms (liftK's spring window — a drifted
+  // comment said 2050ms; the reveal is touched, not shown).
   // The distribution beat (second letter) keeps the fast pop — the face
   // has already registered.
+  // F15: comments reconciled with shipped constants so future retunes read
+  // the real choreography (comment-vs-code drift re-introduced certified
+  // bugs repeatedly in this repo's history).
   if (mode === 'gate') {
     // PART-3 R5 (F-10 / U-5 — THE COLD-OPEN TWO-SHOT): the rig-10.2 "close-up"
     // filled ≥40% of the frame with the head AND cropped the bowler's crown
@@ -748,7 +754,7 @@ export function letterRevealScene(g: SceneCtx): void {
     // TWO-SHOT: the banker at rig 3.0 on the right third — nothing crops,
     // the rail chips clear his head by 160px — holding the SHOCK key for the
     // full gasp window (no early think-blend; the gasp reads as a gasp),
-    // the letter crashes in beside him at 1500ms, and at 2050ms his near
+    // the letter crashes in beside him at 700ms, and from 1250ms his near
     // arm FIST-GRIPS the letter's right edge (a real arm from a real
     // shoulder — the disembodied lifting tube is retired). The block draws
     // AFTER the letter below, so the grip hand wraps the paper's edge.
@@ -772,16 +778,31 @@ export function letterRevealScene(g: SceneCtx): void {
   // its top edge (screen ≥209) clears the compensated headline's glyph
   // band (bottom ≤186 at the worst camera) and its bottom (742) stays
   // above the two-row pill top (808). No camera state re-introduces it.
-  const letterCx = mode === 'gate' ? W * 0.48 : W * 0.40;
+  // U2 (audit F2 — THE HOOK COLLISION): the distribution letter sat at
+  // 0.40W with its top edge at y252 — under the ch1 push (~1.14) + drift the
+  // card top rose into the serif headline's glyph band (baseline 190) and
+  // plated the tail of "The distribution rate"; the 0.60W numeral column's
+  // glyphs (measured half-width ~170px for "9.2%") reached past the paper's
+  // right edge (1038) and printed over its corner. Three measured moves:
+  //   • the letter seats at 0.36W — its left edge (421) stays clear of the
+  //     headline (ends ~580 ABOVE the card, y150-205);
+  //   • the card top FLOORS at design y 300 — at the worst camera state the
+  //     on-screen top is ~236, still ~30px under the headline band;
+  //   • the numeral column moves to 0.635W — glyph left edge ~1049, i.e.
+  //     ~11px right of the paper edge, and the numeral draws AFTER the
+  //     letter so any residual drift reads as layering, never clipping.
+  const letterCx = mode === 'gate' ? W * 0.48 : W * 0.36;
   // U6/U8: the letter bottoms at ~730 — clear of the 742 two-row pill
   // top — and the card REGISTERS so the guard owns it (it drew un-
   // registered before: the pill could plate its bottom edge unseen).
-  const lx = letterCx - lw / 2, ly = mode === 'gate' ? H * 0.44 - lh / 2 : H * 0.46 - lh / 2;
-  // U8: the gate-mode letter crashes AFTER the face registers (1500ms);
+  const lx = letterCx - lw / 2;
+  const ly = mode === 'gate' ? H * 0.44 - lh / 2 : Math.max(H * 0.46 - lh / 2, 285);
+  // U8: the gate-mode letter crashes AFTER the face registers (700ms — see
+  // popAt below; the drift audit F15 reconciles these comments):
   // distribution keeps the fast 120ms pop.
   const popAt = mode === 'gate' ? 700 : 120;
   const pop = springTo(0, 1, Math.min(Math.max(t - popAt, 0), 620), mode === 'gate' ? 190 : 170, 21);
-  // U8 + U7 (THE LETTERS STACK INTO THE GATE): at 2050ms the host's hand
+  // U8 + U7 (THE LETTERS STACK INTO THE GATE): from 1250ms the host's hand
   // enters from the desk edge, grips the card's bottom-right corner and
   // physically LIFTS it -1.3° (spring overshoot, held) — the reveal is
   // handled like an exhibit, not projected.
@@ -791,7 +812,8 @@ export function letterRevealScene(g: SceneCtx): void {
   // registered only while the card is actually drawn — the guard must
   // not pair an invisible card against the opening close-up's head bands
   if (pop > 0.01) registerRect('letter-card', lx, ly, lw, lh, 'content');
-  // U8: the gate-mode card is INVISIBLE until its crash (1500ms) — the
+  // U8: the gate-mode card is INVISIBLE until its crash (700ms — popAt
+  // above; F15 reconciled) — the
   // pop used to scale an always-drawn card, which kept the letter printed
   // over the opening face. Distribution keeps the fast fade.
   const cardA = mode === 'gate' ? clamp01((t - popAt) / 240) : 1;
@@ -898,7 +920,7 @@ export function letterRevealScene(g: SceneCtx): void {
   // caption band) is retired. The banker stands at rig 3.0 on the right
   // third — head top ≈223px, nothing crops, the room-rail chips clear him —
   // holds the SHOCK key through the gasp window, eases to think as the
-  // letter builds, and from 2050ms his near arm FIST-GRIPS the letter's
+  // letter builds, and from 1250ms his near arm FIST-GRIPS the letter's
   // right edge: the wrist solve wraps the paper's edge and the card lifts
   // -1.3° around his fist. Drawn AFTER the letter so the grip reads held.
   if (mode === 'gate') {
@@ -954,18 +976,35 @@ export function letterRevealScene(g: SceneCtx): void {
   // glyph — the fist kisses the "%" from the right flank and the press
   // shadow seals the junction, so the hero number stays readable.
   {
-    const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
+    // U10: the block's existence clock shares fadeFloor — the host's first
+    // drawn frame sits inside the ease-in, never a full-alpha pop.
+    const hp = mode === 'gate' ? 0 : fadeFloor(t, 900);
     if (hp > 0 && mode !== 'gate') {
       const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
-      const bx = W * 0.72, by = H * 0.42;
-      setFont(ctx, 200, 700, FONT_DISPLAY);
-      const halfBig = Math.min(170, ctx.measureText(String(s.big ?? '')).width / 2);
+      // U2 (audit F2): the press target must read the NUMERAL'S REAL
+      // geometry. The legacy 0.72W constant survived two numeral moves
+      // (0.72 → 0.66 → 0.60), so the palm pressed ~270px of air right of
+      // the glyphs. The column now seats at 0.635W (see the numeral block
+      // below) and the contact derives from the SAME formula.
+      const bx = mode === 'gate' ? W * 0.185 : W * 0.638, by = H * 0.42;
+      setFont(ctx, mode === 'gate' ? 200 : 160, 700, FONT_DISPLAY);
+      // F2 iterate-2 (panel: the re-staged column STILL collided — "9.2%" at
+      // 200px Fraunces measures ~560px wide, so the glyphs spanned ~939-1499:
+      // over the letter's right edge AND under the presenter's head). The
+      // distribution column runs 160px (~448px wide at 0.638W: 1001-1449 —
+      // ~40px clear of the paper, ~36px clear of the rig-2.0 envelope), and
+      // the press uses the MEASURED half-width: the old Math.min(170,...) cap
+      // sat 110px short of the real glyph edge, which parked the palm on the
+      // "%" in the first place.
+      const halfBig = ctx.measureText(String(s.big ?? '')).width / 2;
       const hostXd = keepOnScreenX(1705, 110);
       drawStickmanV2(ctx, hostXd, H * 0.66, 2.0, t, {
         pose,
         // F-08 (GHOST-FRAME LAW): the presenter never draws below 0.85
         // alpha — the fade ramp reads as a broken render at feed scale.
-        alpha: hp > 0 ? Math.max(0.85, hp) : 0,
+        // U10: the eased ghost-floor entrance — the 1-frame pop to 0.85
+        // reads as a dropped frame; the ramp keeps the floor from frame one.
+        alpha: fadeFloor(t, 900),
         look: -0.7,
         scarf: true,
         hostBody: true,
@@ -980,7 +1019,9 @@ export function letterRevealScene(g: SceneCtx): void {
         // fist spans ±38px. The brace moves 44px right of the glyph edge
         // with a POINT hand (fingertip, ~10px mass): the palm presents the
         // number's flank and every glyph stays readable.
-        contact: { x: bx + halfBig + 44, y: by + 2, hand: 'point', bend: 1 },
+        // +80px air: the point hand carries the marker bat (~60px tip) — the
+        // TIP must clear the glyph edge, not just the palm line
+        contact: { x: bx + halfBig + 80, y: by + 2, hand: 'point', bend: 1 },
       }, 21);
       declareHostContact('gate-numeral');
     }
@@ -997,13 +1038,23 @@ export function letterRevealScene(g: SceneCtx): void {
   // head band (1650-1760). The column moves to 0.60W: the glyph block ends
   // ≈100px clear of his face, and the letter (right edge 958) still keeps
   // ~190px of air off the numeral's left flank.
-  const bx = mode === 'gate' ? W * 0.185 : W * 0.60, by = H * 0.42;
+  // U2 (audit F2): 0.60W was still not true — the measured glyph block for
+  // "9.2%" at 200px spans ~340px, so its LEFT edge reached ~982 and printed
+  // over the letter's right corner (958+). The column seats at 0.635W
+  // (glyph left ~1049, ≥11px clear of the paper) and the numeral draws
+  // after the letter below, so overlap can only ever read as layering.
+  const bx = mode === 'gate' ? W * 0.185 : W * 0.638, by = H * 0.42;
+  // F2 iterate-2: the numeral block matches the host block's 160px column
+  // (see above) — the 200px glyphs measured ~560px wide and cannot fit the
+  // letter-to-envelope gap.
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
   const bp = clamp01((t - (mode === 'gate' ? 1100 : 420)) / 700);
   ctx.save();
   ctx.globalAlpha = bp;
-  const bSize = Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150;
+  const bSize = Number(big.replace(/[^0-9.]/g, '')) > 0
+    ? (mode === 'gate' ? 200 : 160)
+    : 150;
   setFont(ctx, bSize, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   // the gold glow behind the numeral
@@ -1078,7 +1129,11 @@ export function letterRevealScene(g: SceneCtx): void {
   // two-row pill top, and (as a registered rect) the pill yields around it
   // horizontally; the position also clears the caption-clearance band
   // (content must end above y 788).
-  noteChip(g, 'fund disclosures — dated as filed', 768);
+  // F2 iterate-2: distribution seats the letter at floor 285 (bottom 775) —
+  // the 768 chip lane plated its bottom strip ("capital returned in the same
+  // window"). Distribution drops the chip one lane (786, still clear of the
+  // pill top); gate keeps the certified 768 lane (its letter bottoms at 721).
+  noteChip(g, 'fund disclosures — dated as filed', mode === 'gate' ? 768 : 792);
 }
 
 // ── THE CHAIN — Borrower → Loan → Fund → Investor ────────────────────────────
@@ -1486,6 +1541,16 @@ export function chipsRowScene(g: SceneCtx): void {
   // before drawing: when a focus plate shares the beat and the rail wraps,
   // the whole rail lifts to 0.355H so row 2 clears the plate by ~9px+.
   let simX = 110, simRow = 0;
+  // U1 (audit F1 — THE TDZ CRASH): the sim below reads `sparse` in its width
+  // expression, but the const was declared AFTER the loop — any beat whose
+  // chip list takes the two-line branch (>22 chars) threw
+  // "Cannot access 'sparse' before initialization", the director caught it
+  // and painted a bare room: c2-investor (3:21-3:34) and c6-springing
+  // (12:47-13:04) shipped as empty frames with the presenter pointing at
+  // nothing. The declaration moves ABOVE the loop; the duplicate below is
+  // removed. The render gate (kaggle-render.mjs) now fails on any
+  // sceneRenderErrors entry, so this class can never ship silently again.
+  const sparse = chips.length <= 2;
   chips.forEach((c) => {
     let w: number;
     if (c.length > 22) {
@@ -1516,7 +1581,8 @@ export function chipsRowScene(g: SceneCtx): void {
   // chips read as a near-empty band. Sparse rails set their pills at the
   // 44px register and run the tape to the full safe width, so the frame
   // carries a real mid-band mass.
-  const sparse = chips.length <= 2;
+  // (U1: `sparse` is declared above the sim loop — this is the same const,
+  // the duplicate declaration that caused the TDZ crash is gone.)
   // F-B12 (market review — THE SPARSE RAIL): a two-pill beat on the 44px
   // register read as caption crumbs in a wide room. The sparse rail steps
   // up one size register (44 → 50) so the pills own their beat.
@@ -1649,7 +1715,8 @@ export function chipsRowScene(g: SceneCtx): void {
       ctx.fillStyle = rgba(PALETTE.gold, 0.9);
       roundRect(ctx, fx + 28, fy - 16, Math.max(190, ctx.measureText(tabTxt).width * 0 + 190), 34, 9);
       ctx.fill();
-      setFont(ctx, 19, 700, FONT_UI);
+      // U12: 19px wanted the silent 22px clamp — call the real size
+      setFont(ctx, 22, 700, FONT_UI);
       ctx.fillStyle = '#141B2E';
       ctx.textAlign = 'center';
       ctx.fillText(tabTxt, fx + 123, fy + 6);
@@ -1807,6 +1874,27 @@ export function upstreamFlowLayout(
     if (lastR > maxR) {
       gap = Math.max(240, (maxR - bw / 2 - x0) / (n - 1));
     }
+    // U8 (audit F8 — FILL THE FREE BAND): compression only prevents
+    // clipping; with no right-side competitor the compressed row still ended
+    // ~440px short of the camera-safe bound (5:04-5:34 shipped a dead right
+    // quadrant for three beats). The pitch now breathes OUT to the SAME
+    // bound the compression path trusts, capped at 420 so the four cards
+    // never read as a banner. THE INVESTOR lands at the frame margin, where
+    // the eye exits.
+    // U8 iterate-2 (panel finding: the fixed design bound was a half-fix —
+    // the pull/truck camera state (scale 0.94, dx -68) maps design 1660 to
+    // screen ~1548, leaving the same 370px screen void, so the panel measured
+    // the rows pixel-identical). The row now fills to the margin the LIVE
+    // camera actually shows: the design x whose projection lands on the
+    // screen safe margin (W-110). Pull states fill further out; push states
+    // clamp back to 1660 so nothing ever clips. Recomputed per frame from
+    // camState (the same source fitSpanToCamera reads) — scrub-safe.
+    const camS = camState.scale || 1;
+    const camDX = camState.dx || 0;
+    const projectedR = 960 + (W - 110 - 960 - camDX) / camS;
+    const maxR2 = Math.max(1660, Math.min(1900, projectedR));
+    const fillGap = Math.min(420, (maxR2 - bw / 2 - x0) / (n - 1));
+    if (fillGap > gap) gap = fillGap;
   }
   if (slotR) {
     const hostXR = (s.hostX as number | undefined) ?? 1650;
@@ -2758,6 +2846,15 @@ export function covLiteShiftScene(g: SceneCtx): void {
     ctx.textAlign = 'center';
     ctx.fillStyle = TONE(b.tone).main;
     ctx.fillText(`${countUp(b.pct, clamp01((t - 300 - i * 380) / 800))}%`, x + bw / 2, yBase - bh - 34);
+    // U3 (audit F3 — THE HERO NUMERAL IS GUARD-OWNED CONTENT): the 48% cap
+    // numeral is the beat's payoff; the presenter's IK hand landing on the
+    // column cap hid it behind two fists (12:40). The target moves to the
+    // column BODY (script-data) and the glyph box registers here so the
+    // collision guard owns it against the host band forever — a future
+    // staging that crosses the numeral fails the render, not the viewer.
+    if (b.pct >= 40) {
+      registerRect(`covlite-hero-${i}`, x - 14, yBase - bh - 92, bw + 28, 96, 'content');
+    }
     setFont(ctx, 30, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText(b.label, x + bw / 2, captionSafeY(yBase + 48, 30));
@@ -3026,7 +3123,8 @@ export function pikToggleScene(g: SceneCtx): void {
   // the accrual curve compounds — the PIK balance literally grows in his
   // hand (the balance is a live act, the prop's own design intent).
   {
-    const pp = clamp01((t - 900) / 500);
+    // U10: existence clock shares the fadeFloor ramp (no pop at t0)
+    const pp = fadeFloor(t, 900);
     if (pp > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'present', speaking: false, seed: 77 });
       // PART-3 R2 (F-21): the balance host rises 1.3 → 1.6 — at 1.3 the
@@ -3039,7 +3137,8 @@ export function pikToggleScene(g: SceneCtx): void {
       drawStickmanV2(ctx, W * 0.80, H * 0.72, 1.5, t, {
         pose,
         // F-08 (GHOST-FRAME LAW): no translucent-presenter frames.
-        alpha: pp > 0 ? Math.max(0.85, pp) : 0,
+        // U10: eased ghost-floor entrance (was a 1-frame pop to 0.85)
+        alpha: fadeFloor(t, 900),
         look: -0.7,
         gazeY: -0.35,
         prop: 'coinStack',
@@ -3244,13 +3343,15 @@ export function fraudDocsScene(g: SceneCtx): void {
   // so the point verb reads at the 320 twin; x pulls right to keep the
   // wider body inside the left margin.
   {
-    const profP = clamp01((t - 800) / 500);
+    // U10: existence clock shares the fadeFloor ramp (no pop at t0)
+    const profP = fadeFloor(t, 800);
     if (profP > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 800), { gesture: 'present', speaking: false, seed: 41 });
       drawStickmanV2(ctx, flipFD ? W * 0.885 : W * 0.115, H * 0.66, 1.42, t, {
         pose,
         // F-08 (GHOST-FRAME LAW): no translucent-presenter frames.
-        alpha: profP > 0 ? Math.max(0.85, profP) : 0,
+        // U10: eased ghost-floor entrance (was a 1-frame pop to 0.85)
+        alpha: fadeFloor(t, 800),
         look: flipFD ? -0.6 : 0.6,
         gazeY: 0.25,
         variant: 'prof',
@@ -3600,7 +3701,8 @@ export function valueLiquidityScene(g: SceneCtx): void {
   ctx.arc(hx2, hy2, 17, 0, Math.PI * 2);
   ctx.stroke();
   // the period label rides the baseline (a protected reading rect)
-  setFont(ctx, 21, 600, FONT_UI);
+  // U12: 21px wanted the silent 22px clamp — call the real size
+  setFont(ctx, 22, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkFaint;
   ctx.textAlign = 'left';
   // F14 (audit R4): the axis label clamps INSIDE the panel — at the tall

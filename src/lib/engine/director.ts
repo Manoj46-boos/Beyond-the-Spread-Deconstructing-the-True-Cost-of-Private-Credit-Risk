@@ -971,9 +971,24 @@ export function drawFrame(
     seamIdx,
   };
 
+  // U6 (audit F6 — THE CLEAN PLATE): the outgoing scene kept rendering under
+  // the chapter card, and the exit grammar's walk-out host poked into the
+  // card's outer margins as a white figure sliver on 8 of 10 chapter cards.
+  // When a card window is live the scene path is SKIPPED entirely: the plate
+  // is the room's own background, the card owns the frame, and the slivers
+  // are structurally impossible. The fixed chrome (rail/watermark/progress)
+  // still draws in screen space below — the C3 fixed-chrome law (chrome
+  // never flickers) holds; captions run above the plate as before.
+  const cardNow = tl.chapterCards.find((cc) => t >= cc.startMs && t < cc.endMs);
   // scale context for non-1080p targets (design grid is 1920×1080)
   const sx = W / 1920;
   const sy = H / 1080;
+  if (cardNow) {
+    paintBg(ctx, 1920, 1080, t, CHAPTER_TONES[Math.min(cardNow.chapter, CHAPTER_TONES.length - 1)]);
+    // the covered scene must not assert collisions against the card overlay
+    setGuardOverlay(true);
+  }
+  if (!cardNow) {
   ctx.save();
   ctx.scale(sx, sy);
   // camera v2: scene-aware push/pull + consistent drift (PATCH 5)
@@ -1126,8 +1141,14 @@ export function drawFrame(
       // mirrored target drops to that column's top (design y 645) instead
       // of floating at the un-mirrored height.
       const ROTATED_TARGET_Y: Record<string, number> = { covLiteShift: 645 };
+      // U3 (audit F3): the mirrored flank presents the 2023 column — its
+      // certified contact (774, 645: the column's edge at bar-top height)
+      // is PINNED here so the un-mirrored target's move to the column body
+      // (script-data, [1100, 560]) cannot drift the mirrored fingertip off
+      // the paper edge.
+      const ROTATED_TARGET_X: Record<string, number> = { covLiteShift: 774 };
       const targetEff = rotateSide && hostTarget0
-        ? ([1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
+        ? ([ROTATED_TARGET_X[String(sceneNow.type)] ?? 1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
         : hostTarget0;
       const hxRaw = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
       // A6 (market visual audit): the mirrored cov-lite host seats at 420 —
@@ -1214,12 +1235,20 @@ export function drawFrame(
           : 0;
         if (rk > 0) poseH3 = blendPose(poseH2, POSES.shock, 0.42 * rk);
       }
+      // U13 (THE CHART SATCHEL): data-chapter presenters carry the rig's
+      // designed satchel (strap, buckled flap, K chart plate) — the one-line
+      // silhouette journey beat the audit prescribed. Suppressed on carry
+      // beats (the hand is occupied by the held stat) and briefcase beats.
+      // beat.chapter is 1-based: c3 payment, c4 default model, c6 covenants,
+      // c7 statements, c8 maturity wall.
+      const SATCHEL_CHAPTERS = new Set([3, 4, 6, 7, 8]);
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
         slot: slotEff as 'left' | 'right', hostX: hx, rig, pose: poseH3,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
+        satchel: SATCHEL_CHAPTERS.has(beat.chapter) && !carry && !hostBriefcase,
       });
     }
   }
@@ -1240,6 +1269,7 @@ export function drawFrame(
   // stage world's own planes + the vignette; the lens plane is gone.
   // (fgBokeh skips statement frames above — now it skips every frame.)
   ctx.restore();
+  } // U6: end of the !cardNow scene path
   // B9 RE-SPEC (Visual Quality Audit §3.2 — FURNITURE COLLISIONS): the
   // chapter room-rail is FIXED room architecture — it draws HERE, in
   // screen space outside the camera, so its relationship to the fixed

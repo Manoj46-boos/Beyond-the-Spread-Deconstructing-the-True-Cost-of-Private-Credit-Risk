@@ -18,6 +18,7 @@
  *      (jaw2x) — the take is performed by the face, not only the camera.
  */
 
+import { fadeFloor } from './easing';
 import { drawStickmanV2 } from './stickman-v2';
 import { Stickman, POSES, blendPose } from './stickman';
 import { reactionAt } from './scene-context';
@@ -47,7 +48,10 @@ export function drawStatementHostUpgraded(
   // so presence survives the beat boundary the reaction camera is already
   // crossing — the hostless pushed frame is gone. The landing squash keeps
   // the per-beat slam via beatT.
-  const hp = t < 900 ? 0 : 0.85 + 0.15 * Math.min(1, (t - 900) / 180);
+  // U10: the eased ghost-floor entrance — the shipped line jumped 0 -> 0.85
+  // in one frame (a dropped-frame read on the film's loudest beats); the
+  // ramp keeps the 0.85 floor from frame one and eases the last 15%.
+  const hp = fadeFloor(t, 900);
   if (hp <= 0) return;
   const rP = reactionAt(sceneKey, t, d);
 

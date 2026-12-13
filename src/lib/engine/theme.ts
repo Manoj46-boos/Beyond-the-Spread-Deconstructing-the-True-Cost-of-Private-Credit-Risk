@@ -311,6 +311,14 @@ export function card(
   ctx.restore();
 }
 
+// U12 (audit F12): the clamp used to be SILENT in production — sub-floor
+// call sites shipped 22px type while their cell math assumed the requested
+// size, and nothing could fail the render on it. The clamp is now COUNTED;
+// the kaggle-render gate fails the run when floorClampCount() > 0.
+let FLOOR_CLAMPS = 0;
+export function floorClampCount(): number {
+  return FLOOR_CLAMPS;
+}
 export function setFont(
   ctx: CanvasRenderingContext2D,
   size: number,
@@ -318,7 +326,10 @@ export function setFont(
   family = FONT_UI
 ): void {
   const s = Math.max(size, 22);
-  if (s !== size) typeFloorWarn('setFont', size);
+  if (s !== size) {
+    FLOOR_CLAMPS++;
+    typeFloorWarn('setFont', size);
+  }
   ctx.font = `${weight} ${s}px ${family}`;
 }
 

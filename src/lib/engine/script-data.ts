@@ -456,7 +456,16 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "This is not a forecast or a model of any actual fund. It ignores timing, reinvestment, leverage and the possibility of repeated defaults. Its only purpose is to show why default frequency without recovery assumptions is an incomplete risk measure.",
         pauseAfter: 600,
-        scene: P('host', 'c4-host', { hostChips: [{ big: '9.4', label: 'defaults per 100 loans', tone: 'down' }, { big: '60%', label: 'recovery on default', tone: 'gold' }], stance: 'left', note: 'ILLUSTRATION — NOT A FORECAST' }),
+        scene: P('host', 'c4-host', { // U5 (audit F5 — THE NUMBER-LABEL PAIR MUST RECONCILE): the chip shipped
+        // "9.4 = defaults per 100 loans" while the film's own 100-loan model
+        // (on screen 40s in this chapter) states 6 defaults / 94 performing —
+        // 9.4 is the interest-units figure. A film about reading numbers
+        // carefully cannot ship one self-contradicting figure. The three
+        // chips now reconcile exactly with the model beats.
+        // F5 iterate-2: the 3-chip set wrapped the board row (the 60% chip
+        // clipped off). Two chips keep the certified grid; the 6-defaults
+        // figure already lives on the defaultGrid beat this chapter teaches.
+        hostChips: [{ big: '9.4', label: 'interest collected', tone: 'up' }, { big: '60%', label: 'recovery on default', tone: 'gold' }], stance: 'left', note: 'ILLUSTRATION — NOT A FORECAST' }),
       },
       {
         vo: "The real data make the same point more carefully. Fitch's October 2026 US private-credit default measure was 6.2 percent over the trailing twelve months. But within its default events, interest deferrals and newly introduced payment-in-kind accounted for 49 percent; stressed maturity extensions for 38 percent. Uncured payment defaults were eight percent.",
@@ -631,7 +640,17 @@ export const SCRIPT: ChapterSpec[] = [
         vo: "Proskauer's proprietary 2025 deal data found that covenant-lite structures reached 48 percent of transactions with borrower EBITDA above fifty million dollars, versus ten percent in 2023. That is a law firm's deal sample—not a census—and the pattern is concentrated in larger borrowers.",
         pauseAfter: 650,
         scene: P('covLiteShift', 'c6-covlite', {
-          hostSlot: 'right', hostX: 1420, hostRig: 1.5, hostTarget: [1146, 500],
+          // U3 (audit F3): the target sat at [1146, 500] — the 48% column's CAP band,
+          // so the IK hands landed on the numeral and hid it behind two fists.
+          // The aim moves to the column BODY (~95px below the glyph band) and
+          // the seat shifts right one step so the rig-1.93 envelope clears the
+          // column; the numeral itself registers with the collision guard in
+          // covLiteShiftScene.
+          hostSlot: 'right', hostX: 1520, hostRig: 1.5,
+          // F3 iterate-2 (panel: the far arm's fist/bat still clipped the
+          // "%" at y 560): the aim drops to the column's mid-body — both
+          // fists land ~100px below the numeral band.
+          hostTarget: [1100, 620],
           bars: [
             { label: '2023', pct: 10, tone: 'up' },
             { label: '2025', pct: 48, tone: 'gold' },
@@ -964,7 +983,12 @@ export const SCRIPT: ChapterSpec[] = [
           // film's own gate beat). The exit window is the liquidity test.
           // U-3: the labeled pair (5 requested vs 75 fulfilled — the beat's
           // own stated figures) as the micro-bar chart.
-          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 75% fulfilled in ~90 days', kind: 'bars', bars: [{ label: 'requested at the gate', v: 5 }, { label: 'fulfilled ~90 days', v: 75 }] },
+          // F13 (audit): the bars compared 5 vs 75 — different scales on one chart
+          // (a 10-total field labelled with a 75% stat). The pair becomes the
+          // film's like-for-like gate figures (10 requested vs 5 repurchased,
+          // the same pair c1 teaches), and the 75% fulfilment stat stays in
+          // the label where its unit is spoken.
+          dotPayoff: { total: 10, gold: 5, label: '10% requested at the gate — 5% repurchased · 75% fulfilled in ~90 days', kind: 'bars', bars: [{ label: 'requested 10%', v: 10 }, { label: 'repurchased 5%', v: 5 }] },
         }),
       },
     ],

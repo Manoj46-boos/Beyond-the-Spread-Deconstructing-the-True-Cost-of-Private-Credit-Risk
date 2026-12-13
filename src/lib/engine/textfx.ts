@@ -1,4 +1,4 @@
-import { chapterAccent, drawK3D } from './effects';
+import { chapterAccent, drawK3D, camState } from './effects';
 /**
  * On-screen text system: karaoke captions synced to word timings,
  * chapter transition cards, corner watermark, thin gold progress bar.
@@ -737,7 +737,15 @@ export function drawChapterCard(
     // A13: 0.55 → 0.85 — at 0.55 the guide rendered ~180px tall and read
     // as a smudge at feed scale; 0.85 clears the feed's figure floor while
     // keeping the left lane.
-    const w = walkIn(t, -90, 170, 1250, arrivePose, 0.85, 3);
+    // F6 (audit — THE WALKER NEVER READS AS A CLIPPED SLIVER): the 1250ms
+    // walk from -90 left the guide HALF OFF the frame for ~600ms of the
+    // 900ms card window — the "leftover figure sliver at the frame edge"
+    // the audit caught on 8 of 10 cards was this clipped half-body (the
+    // outgoing-scene remnant underneath is separately gone via the
+    // director's clean plate). The walk now starts AT the frame edge (x 30)
+    // inside the safe margin over 500ms — the figure is whole from its
+    // first frame and still lands on the sign at ~55% of the window.
+    const w = walkIn(t, 30, 170, 500, arrivePose, 0.85, 3);
     // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
     // guide on the card's lower lane, clear of the reserved zone.
     drawStickmanV2(ctx, w.x, sy + 30, 0.85, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
@@ -890,11 +898,56 @@ export function drawMidRollCTA(
 ): void {
   const WINDOWS = [0.40, 0.75].map((f) => f * durationMs);
   const HOLD = 4200;
-  for (const start of WINDOWS) {
+  // U4 (audit F4 — THE CTA OBEYS THE YIELD LAW): the chip registered itself
+  // as fixed furniture but never checked the frame's protected rects — at
+  // 11:03 it printed straight over a statCards kicker's wrapped second line.
+  // The chip rect is now tested against the caption pill's own yield
+  // sources (fixed furniture + content rects) under the live guard camera;
+  // when blocked, the window retries once at +2s (a pure function of t —
+  // scrub-safe) and otherwise stands down. Better silent than colliding.
+  const ctaBlocked = (): boolean => {
+    // The CTA chip is FIXED screen chrome; the yield rects are registered in
+    // DESIGN space. guardCamera() is only captured inside the guard's own
+    // draw window (null by the time the CTA draws), so the comparison runs
+    // in DESIGN space via camState — the always-current camera every scene
+    // reads (screen = 960 + dx + (x-960)*scale).
+    const cam = camState;
+    // U4: measure with the CHIP's own face — the ambient ctx font at this
+    // point is whatever the chrome last set (a 40px+ caption face measured
+    // 1039px vs the chip's real 627px, widening the test band over half the
+    // frame and mis-blocking both windows).
+    setFont(ctx, 26, 700, FONT_UI);
+    const cw0 = ctx.measureText('save the five questions — pinned comment').width + 74;
+    const ch0 = 48;
+    const toDesign = (sx: number, sy: number): [number, number] =>
+      [(sx - 960 - cam.dx) / (cam.scale || 1) + 960, (sy - 540 - cam.dy) / (cam.scale || 1) + 540];
+    // 12px expanded test band: the intent is "never GRAZE reading text" —
+    // the shipped kicker rect registers its block band ~25px below the drawn
+    // glyph caps (headline camera compensation), so an exact-rect test lets
+    // a 4px graze through. 6% of the expanded chip area = one text row's
+    // worth of overlap blocks the window.
+    const M = 12;
+    const [dx0, dy0] = toDesign(W - 48 - cw0 - M, 94 - M);
+    const [dx1, dy1] = toDesign(W - 48 + M, 94 + ch0 + M);
+    const rx0 = Math.min(dx0, dx1), ry0 = Math.min(dy0, dy1);
+    const rw = Math.abs(dx1 - dx0), rh = Math.abs(dy1 - dy0);
+    return [...guardYieldFixed(), ...guardYieldContent()].some((r) => {
+      // U4: never test against the CTA's own rect from an earlier window
+      // iteration of the same frame
+      if (r.id === 'midroll-cta') return false;
+      const ix = Math.min(rx0 + rw, r.x + r.w) - Math.max(rx0, r.x);
+      const iy = Math.min(ry0 + rh, r.y + r.h) - Math.max(ry0, r.y);
+      return ix > 0 && iy > 0 && ix * iy > 0.06 * (rw * rh);
+    });
+  };
+  for (const start0 of WINDOWS) {
+    // the blocked window retries once, 2s later (deterministic offsets)
+    const start = ctaBlocked() ? start0 + 2000 : start0;
     if (t < start || t > start + HOLD) continue;
     // never during a chapter card or the open/close books
     if (t < 8000 || t > durationMs - 8000) continue;
     if (chapterCards.some((c) => t >= c.startMs - 600 && t <= c.endMs + 600)) continue;
+    if (ctaBlocked()) continue;
     const aIn = clamp01((t - start) / 320);
     const aOut = 1 - clamp01((t - (start + HOLD - 320)) / 320);
     const a = aIn * aOut * 0.95;

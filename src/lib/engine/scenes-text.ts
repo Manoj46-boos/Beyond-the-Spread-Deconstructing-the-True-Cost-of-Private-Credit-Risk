@@ -3,7 +3,7 @@
  * cards, takeaways, comment prompt, and the end screen.
  */
 
-import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad } from './easing';
+import { clamp01, easeInOutSine, easeOutBack, easeOutCubic, easeOutQuad, fadeFloor } from './easing';
 import { PALETTE, TONE, card, rgba, roundRect, setFont, paintBg, scenePlate, glowBlob, FONT_DISPLAY, FONT_UI, CAPTION_ZONE_TOP, captionSafeY, fitLines } from './theme';
 import { bokehField, lightRays, softBloom, sparkles, drawK3D, kMotifs, floatCoins, impactRing, microShake, camState } from './effects';
 import { SceneCtx, declareOnScreenHeadline } from './scene-context';
@@ -320,7 +320,8 @@ export function bigTextScene(g: SceneCtx): void {
   // as cropped, washed type with no character. The gate moves to the group
   // clock (g.sceneT), matching the camera; the landing squash below keeps
   // the per-beat slam.
-  const hp = g.sceneT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180);
+  // U10: the eased ghost-floor entrance — same ramp, no 1-frame pop
+  const hp = fadeFloor(g.sceneT, 900);
   if (hp > 0) {
     // U5 (Visual Quality Review F11/F5): the statement host PERFORMS the
     // verdict — presence band 1.55 on the quoteCard-certified ground
@@ -646,7 +647,8 @@ export function stampCardScene(g: SceneCtx): void {
     const gripOk = gripDx <= reachStamp * 0.92;
     drawStickmanV2(ctx, hostXs, H * 0.597, 1.3, t, {
       pose,
-      alpha: hp > 0 ? Math.max(0.85, hp) : 0,
+      // U10: eased ghost-floor entrance (was a 1-frame pop to 0.85)
+      alpha: fadeFloor(t, 900),
       look: 0.6,
       parallax: true,
       ...(gripOk
@@ -903,7 +905,8 @@ export function quoteCardScene(g: SceneCtx): void {
     // presence band (1.55, ground H*0.72) — a full column figure presenting
     // beside the K mark, palm still ON the foot rule's end (contact verb
     // preserved; the guard sweep re-arbitrates the wider envelope).
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    // U10: eased ghost-floor entrance (quoteCard host, same pop class)
+    drawStickmanV2(ctx, 1585, H * 0.72, 1.55, t, { pose, alpha: fadeFloor(t, 800), look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
   }
 }
 
