@@ -233,6 +233,12 @@ if (mode === 'pipe') {
   }
   let n = 0, skipped = 0;
   const t0 = Date.now();
+  // AUDIT-PASS F04 — SILENT DEAD BEATS DIE LOUDLY: a scene-drawer exception
+  // renders an empty navy room and only logs into director.sceneRenderErrors;
+  // the default frames mode shipped dead beats silently. Every run now
+  // prints the summary and fails (unless --lenient) so a broken scene can
+  // never reach an upload.
+  const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
   // R10 gate sampling: 8 frames evenly across the span
   const gateIdx = new Set(gate ? Array.from({ length: 8 }, (_, i) => f0 + Math.round(((i + 0.5) / 8) * (f1 - f0))) : []);
   const gateStats = [];
@@ -289,6 +295,13 @@ if (mode === 'pipe') {
     }
   }
   console.log(`frames written: ${n} · resumed/skipped: ${skipped} → ${framesDir}`);
+  if (sceneRenderErrors.length > 0) {
+    console.error(`SCENE ERRORS: ${sceneRenderErrors.length} drawer exception(s):`);
+    for (const e of sceneRenderErrors) console.error(`  - ${e.scene}: ${e.message}`);
+    if (!process.argv.includes('--lenient')) process.exitCode = 1;
+  } else {
+    console.log('scene errors: 0 — every drawer completed');
+  }
   const totalMs = ((Date.now() - t0) / 1000).toFixed(1);
   console.log(`frame pass: ${totalMs}s (${(n / Math.max(0.001, (Date.now() - t0) / 1000)).toFixed(2)} fps render)`);
   if (gate) {

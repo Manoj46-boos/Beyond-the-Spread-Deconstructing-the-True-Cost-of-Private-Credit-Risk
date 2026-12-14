@@ -1125,7 +1125,12 @@ export const SCRIPT: ChapterSpec[] = [
           // A6: with the card pushed right (510-1750), the host flips to
           // the card's LEFT edge — the old right-side seat at 1700 stood
           // inside the card and crossed the checkbox rail.
-          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'fist', hostTarget: [540, 500],
+          // AUDIT-PASS F06/U04 — THE TOUCH/POINT LAW: the card edge sits
+          // 74px beyond this seat's grip reach (the engine's own violation
+          // log); a grip that cannot land reads as a hover. The verb is a
+          // point-at (honest max extension along the aim), which lands the
+          // fingertip exactly at the card-edge line.
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'point', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -1150,7 +1155,7 @@ export const SCRIPT: ChapterSpec[] = [
           // A6: with the card pushed right (510-1750), the host flips to
           // the card's LEFT edge — the old right-side seat at 1700 stood
           // inside the card and crossed the checkbox rail.
-          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'fist', hostTarget: [540, 500],
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'point', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },

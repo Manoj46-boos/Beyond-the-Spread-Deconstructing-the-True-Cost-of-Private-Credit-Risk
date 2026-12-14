@@ -1735,6 +1735,20 @@ export function drawStickmanV2(
     cx += camState.dx * pAmt;
     groundY += camState.dy * pAmt;
   }
+  // AUDIT-PASS F05/U01 — THE VERTICAL CONTENT FLOOR (hero figures): a hero
+  // staging (the host body, or any rig ≥ 2.2) whose registered apex band
+  // would cross design y = 100 — the fixed watermark's band — is drawn at
+  // a reduced rig instead of cropping at the frame top or plating the
+  // fixed chrome. The apex registration is this file's own hostBodyApex
+  // band (groundY − 271·scale is the apex top at any scale). Pure
+  // function of the caller's geometry — scrub-safe. The verified cold-open
+  // case: rig 3.0 at ground 0.80H shipped the bowler at y ≈ 0..35 and the
+  // chapter-1 camera push cropped the head fully out of frame by mid-beat;
+  // the floor caps that staging before the camera ever runs.
+  const apexTop = groundY - 271 * scale;
+  if ((r.hostBody === true || scale >= 2.2) && apexTop < 100) {
+    scale = Math.max(1.2, (groundY - 100) / 271);
+  }
   // v3 — THE PRESENCE GLOW: the luminous figure is lit from within. One
   // soft warm radial behind the whole body lifts him off the navy room
   // (the dark-theme replacement for the light film's subject halo).

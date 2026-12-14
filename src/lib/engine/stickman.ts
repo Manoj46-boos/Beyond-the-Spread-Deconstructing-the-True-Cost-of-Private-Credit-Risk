@@ -753,7 +753,7 @@ export class Stickman {
    *  coupled them ipsilaterally, an anatomy bug the still-frame audits
    *  never caught).
    *  Pure function of phase — scrub-determinism preserved exactly. */
-  static walkPose(phase: number, speed = 1): Pose {
+  static walkPose(phase: number, speed = 1, rigHint = 1): Pose {
     const ph = ((phase % 1) + 1) % 1;
     // ── THE KEY TABLE ─────────────────────────────────────────────────
     // One leg's cycle: it LIFTS at 0.00 (toe-off, trailing), swings
@@ -873,7 +873,13 @@ export class Stickman {
     // FORWARD-swing window (base 14, peak 56, gated 0.7..1.0 by the lift):
     // the trailing arm stays near-straight, the fist pumps only as the
     // arm swings front — the answer-the-gait read the benchmark walks have.
-    const armAmp = 1.15;
+    // AUDIT-PASS F27/U10 (THE ARM-AMP RIG LAW): at the enforced slot rigs
+    // (1.93+) the ±31° span still rendered as near-vertical arms — the
+    // verified 12-frame walk strip read "hands in pockets". The span now
+    // SCALES with the drawing rig (1.15 at rig 1.4 → 1.7 at rig 2.0+), so
+    // the fists pass the hip line exactly where the walk is seen largest.
+    // Pure function of rigHint — scrub-safe. Callers pass their rig.
+    const armAmp = 1.15 + 0.55 * clamp01((rigHint - 1.4) / 0.6);
     const lAUw = -lLU * armAmp - 7;
     const rAUw = -rLU * armAmp + 7;
     const swingL = liftL / (17 * Math.max(0.3, S) || 1); // 0..1 within the stride
@@ -1339,7 +1345,7 @@ export function walkIn(
   const phase = ((to - from) * e) / stridePx;
   let pose: Pose;
   if (walking) {
-    pose = Stickman.walkPose(phase, speed * (1 + cruiseWob));
+    pose = Stickman.walkPose(phase, speed * (1 + cruiseWob), rigScale);
     // PREMIUM UPGRADE M1: WALK ACCELERATION LEAN. The torso leans forward
     // during the first 22% of the walk (acceleration), returns to neutral
     // in the cruise, and leans back -4° in the last 22% (deceleration). A

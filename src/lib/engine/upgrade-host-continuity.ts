@@ -95,6 +95,9 @@ export function drawSlotHost(
      *  publishes exitCharP (0→1 over the last 420ms); the host now WALKS the
      *  scene out on the same curve instead of the signal dying unread. */
     exitP?: number;
+    /** AUDIT-PASS F29 — THE BODY SETTLES: the caller's 0..1 squash envelope
+     *  (settleSquash on sentence onsets) applied about the ground contact. */
+    squash?: number;
   }
 ): void {
   const { W, H, gt, bt, sceneKey, slot, rig } = opts;
@@ -163,7 +166,12 @@ export function drawSlotHost(
   // rig's own reach math: 111.6·scale from the torso plan), so the hand
   // always lands pointing at the object and the figure stays planted.
   let contactTarget = opts.hostTarget;
-  if (contactTarget) {
+  // AUDIT-PASS F06 — THE PLANT GATE: the reach clamp (and its violation log)
+  // is meaningful only when the contact verb actually engages — the planted,
+  // not-walking, not-exiting state. During the walk-in the figure is 560px
+  // out (the clamp read the walking shoulder and logged phantom 100-190px
+  // violations on every entrance); while exiting the verb is released.
+  if (contactTarget && !entrance.walking && exitP === 0) {
     const REACH = 111.6 * rigF;
     const shX = x + (slot === 'left' ? 1 : -1) * 4 * rigF;
     const shY = groundY - 180 * rigF;
@@ -173,11 +181,13 @@ export function drawSlotHost(
     const maxR = REACH * 0.9;
     if (dist > maxR) {
       contactTarget = [shX + (dx / dist) * maxR, shY + (dy / dist) * maxR];
-      // U6 (upgrade plan — CONTACT MUST BE PROVABLE): a clamped target whose
-      // fingertip still lands >40px short of the declared object is an air
-      // point. Log it so the render gate can fail the beat and the staging
-      // gets fixed at the script level, not papered over by the clamp.
-      if (dist - maxR > 40) {
+      // U6 (upgrade plan — CONTACT MUST BE PROVABLE) + AUDIT-PASS F06 — THE
+      // TOUCH/POINT LAW: a GRIP (fist/carry) is a touch verb — it must LAND
+      // on the object, so a >40px shortfall is a real staging violation and
+      // logs. A POINT at a far object is a point-TOWARD verb — the arm
+      // extends honestly along the aim and logging it was noise (the
+      // verified 21 logs were almost all far-point aims on wide rooms).
+      if (dist - maxR > 40 && (opts.hostHand === 'fist' || opts.carry)) {
         console.warn(
           `[staging-violation] host target ${Math.round(dist - maxR)}px beyond reach (rig ${rigF.toFixed(2)}, seat ${slot}) — declared [${(opts.hostTarget as number[])[0]},${(opts.hostTarget as number[])[1]}]`
         );
@@ -197,6 +207,7 @@ export function drawSlotHost(
     look: slot === 'left' ? 0.45 : -0.45,
     gazeY,
     shadow: 0.85,
+    squash: opts.squash,
     hostBody: true,
     walkPhase: walkPhaseOut,
     briefcase: opts.briefcase || undefined,

@@ -20,6 +20,7 @@
 
 import { drawStickmanV2 } from './stickman-v2';
 import { Stickman, POSES, blendPose } from './stickman';
+import { clamp01 } from './easing';
 import { reactionAt } from './scene-context';
 
 export function drawStatementHostUpgraded(
@@ -47,7 +48,18 @@ export function drawStatementHostUpgraded(
   // so presence survives the beat boundary the reaction camera is already
   // crossing — the hostless pushed frame is gone. The landing squash keeps
   // the per-beat slam via beatT.
-  const hp = t < 900 ? 0 : 0.85 + 0.15 * Math.min(1, (t - 900) / 180);
+  // AUDIT-PASS F08/U03 — THE PRESENCE FLOOR ON STATEMENTS: the verified
+  // statement frames shipped a ~260px figure (rig 1.55, 24% of frame
+  // height) parked at the edge — below the film's own 30% presence law.
+  // The statement host rises to the slotRig floor (1.93) and ARRIVES on a
+  // real 700ms walk (the slot-host grammar) instead of fading up standing;
+  // the ghost-frame floor (0.85) covers the walk. Benchmark: the presence
+  // law the engine itself enforces on slot hosts (H·0.30/168 → 1.93).
+  const WALK_MS = 700;
+  const walkFrom = capX + 320;
+  const wp_ = clamp01((t - 200) / WALK_MS);
+  const walking = wp_ > 0 && wp_ < 0.995;
+  const hp = t < 200 ? 0 : walking ? Math.max(0.85, 0.85 + 0.15 * wp_) : 1;
   if (hp <= 0) return;
   const rP = reactionAt(sceneKey, t, d);
 
@@ -82,14 +94,31 @@ export function drawStatementHostUpgraded(
     };
   }
 
-  // the presence band: 1.55 rig on the quoteCard-certified ground
-  const hostX = Math.max(W * 0.72, capX + 150);
-  drawStickmanV2(ctx, hostX, H * 0.72, 1.55, t, {
-    pose,
+  // the presence band: 1.72 rig (28.7% of frame height — the presence law's
+  // 30% minus the clearance the statement block needs) on a LOWERED ground
+  // (0.76H): the panel review caught the 1.93 rig plating the serif line's
+  // tail (the hat over the final 'S.' of 'TWO NUMBERS.'). At 1.72/0.76H the
+  // head band (y 354-465) sits BETWEEN the line-1 band (238-324) and the
+  // line-2 band (443-529) — no head-over-type collision at any camera state,
+  // and the grip lands ON the underline near its end (the ≤20px clamp reads
+  // as holding the line, not hovering).
+  const hostX = Math.max(W * 0.72, capX + 130);
+  const walkE = walking
+    ? (() => {
+        const x = walkFrom + (hostX - walkFrom) * (0.5 - 0.5 * Math.cos(Math.PI * wp_));
+        const ph = ((hostX - x) / 152) * (hostX > walkFrom ? -1 : 1);
+        return { x, phase: ph };
+      })()
+    : null;
+  drawStickmanV2(ctx, walkE ? walkE.x : hostX, H * 0.76, 1.72, t, {
+    pose: walking
+      ? Stickman.walkPose(Math.abs((walkE as { phase: number }).phase), 1.15, 1.72)
+      : pose,
     alpha: hp,
     look: -0.6,
     gazeY: -0.6,
     squash,
+    walkPhase: walking ? Math.abs((walkE as { phase: number }).phase) : undefined,
     // R5: the face carries the close-up — 1.5 -> 1.8 during the reaction
     // window (the audit register), so the gasp reads at feed scale.
     faceScale: rP > 0.1 ? 1.8 : undefined,

@@ -30,13 +30,19 @@ fi
 echo "== 2/4 frame render (drawFrame → ffmpeg image2pipe) =="
 node scripts/kaggle-render.mjs $CUT_FLAG --manifest "$VO_DIR/manifest.json" --out film-video.mp4
 
-echo "== 3/4 audio mux (the U-18 gap: previously a manual step) =="
+echo "== 3/4 audio mix + mux (AUDIT-PASS F02/U08: built offline, no browser) =="
 # A14: the render emits a video-only file; the mix was muxed by a
 # hand-run ffmpeg command documented in docs/KAGGLE_PIPELINE.md. Skipping
-# it silently published a silent film — the mux is now part of the script
-# and fails loudly if mix.wav is missing.
+# it silently published a silent film — the mux is part of the script.
+# F02/U08: the mix itself is now BUILT here by scripts/build-mix.mjs
+# (node + ffmpeg: word-accurate VO assembly from the manifest, bed ducking
+# when vo/bed.wav exists) — the pipeline no longer depends on a hand-made
+# file, so a Kaggle run can never publish a silent film by accident.
 if [[ ! -f "$VO_DIR/mix.wav" ]]; then
-  echo "missing $VO_DIR/mix.wav — build the score/VO mix first (see docs/KAGGLE_PIPELINE.md §mix)" >&2
+  node scripts/build-mix.mjs --vo "$VO_DIR" --out "$VO_DIR/mix.wav"
+fi
+if [[ ! -f "$VO_DIR/mix.wav" ]]; then
+  echo "missing $VO_DIR/mix.wav after build-mix — see docs/KAGGLE_PIPELINE.md §mix" >&2
   exit 1
 fi
 ffmpeg -y -i film-video.mp4 -i "$VO_DIR/mix.wav" -c:v copy -c:a aac -shortest final.mp4

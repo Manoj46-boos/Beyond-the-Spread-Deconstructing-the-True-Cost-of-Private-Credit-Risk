@@ -5,10 +5,10 @@
  * grain, vignette, and the global light fades.
  */
 
-import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr } from './easing';
+import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr, settleSquash } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 // Visual Quality Review (U3): the quiet rail replaces the chip rows.
-import { drawRoomRailQuiet } from './upgrade-rail-quiet';
+import { drawRoomRailQuiet, resetRailTag, railTagLive } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
 import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawMidRollCTA } from './textfx';
@@ -33,7 +33,7 @@ import {
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
-  returnColumnsScene, checklistScene,
+  returnColumnsScene, checklistScene, chainFlowTarget,
 } from './scenes-credit';
 // A5: the statCards row layout is shared — the scene draws from it and the
 // director computes the presenter's contact target from the same numbers.
@@ -118,7 +118,9 @@ interface Group {
   beatIdx: number; // index into timeline.beats
 }
 
-function computeGroups(tl: Timeline): Group[] {
+// AUDIT-PASS F23/U11: exported so the render gate can assert the group
+// structure (the hard-tail law) without re-deriving it.
+export function computeGroups(tl: Timeline): Group[] {
   const groups: Group[] = [];
   // 100-JUDGE PANEL / Phase 4 item 1 — HARD 12-SECOND SCENE CAPS (report
   // §6 Phase 4, p.18: "Split any group over 12s at its natural sentence
@@ -215,8 +217,16 @@ function computeGroups(tl: Timeline): Group[] {
         //     unit — no mid-sentence camera seams);
         //   • a LONGER tail splits at 0.85×cap from here (a deliberate
         //     seam event the scenes already stage for), then repacks.
-        if (runEnd - gFrom > SCENE_CAP_MS * 1.5) {
-          gTo = gFrom + Math.round(SCENE_CAP_MS * 0.85);
+        // AUDIT-PASS F23/U11 — THE HARD TAIL FOR DATA SCENES: the 1.5×cap
+        // tail law shipped verified 14-15.5s single-staging holds on data
+        // rooms (c9-vl 15.5s, c2-scope 15.2s, c11-host2 14.5s) — swipe
+        // windows against the 2.5-4s event benchmark. Data-family tails
+        // now split at 1.0×cap (the seam payloads — host grip / rule /
+        // pulse — stage the seam); host/statement tails keep the
+        // sentence-atomic 1.5×cap (a presenter mid-line is the event).
+        const tailData = familyOf(tl.beats[i].beat.scene.type) === 'data';
+        if (runEnd - gFrom > SCENE_CAP_MS * (tailData ? 1.0 : 1.5)) {
+          gTo = gFrom + Math.round(SCENE_CAP_MS * (tailData ? 0.95 : 0.85));
         } else {
           gTo = runEnd;
         }
@@ -321,7 +331,11 @@ Object.assign(HERO_MOVES, {
   // below — the host corridor has no headroom; its 24% empty-band fix
   // came from content, not camera). takeaways' push holds (the reading
   // column owns the width).
-  0: { scene: 'letterReveal', move: 'push', amt: 0.14 },       // c1 — into the letter's numbers
+  // AUDIT-PASS F05/U01: 0.14 → 0.08 — the verified cold-open crop came from
+  // the push stacking on the rig-3.0 two-shot; the retuned staging plus this
+  // softer dolly keeps the head clear at every camera state (the letter
+  // dolly in the scene itself carries the move).
+  0: { scene: 'letterReveal', move: 'push', amt: 0.08 },       // c1 — into the letter's numbers
   1: { scene: 'statCards', move: 'truck', amt: 90 },           // c2 — the survey travels
   2: { scene: 'upstreamFlow', move: 'truck', amt: 170 },       // c3 — follow the payment upstream
   3: { scene: 'defaultGrid', move: 'pullback', amt: 0.15 },    // c4 — the whole portfolio breathes out
@@ -847,6 +861,7 @@ export function drawFrame(
   resetFigureRegistry();
   resetOccupancy(); // PHASE 3: the area-occupancy registry resets with the rest
   resetPropLedger();
+  resetRailTag(); // AUDIT-PASS F25: the one-tag law's per-frame flag
   resetPropDraws();
   // PHASE-0 (§7-D2): the caption-vs-headline registry resets per frame, so
   // a scene's declared headline only suppresses captions on its own frame.
@@ -1165,7 +1180,20 @@ export function drawFrame(
       const phase = ((gt + hashStr(String((sceneNow.sceneKey as string) ?? '')) * 4000) % 4000);
       const takeP = phase < 900 ? clamp01(phase / 260) * (1 - clamp01((phase - 700) / 200)) : 0;
       const baseH = slotEff === 'left' ? { ...POSES.pointR } : { ...POSES.pointL };
-      const poseH = takeP > 0 ? blendPose(baseH, POSES.wry, takeP * 0.6) : baseH;
+      // AUDIT-PASS F28/U09 — THE SENTENCE-KEYED ACTING CYCLE: the slot host
+      // held ONE pointing silhouette for whole 10-20s holds (the verified
+      // holds on c11-host2/c9-vl). The base pose now re-keys PER SENTENCE
+      // across the contact-safe cycle [point, present, count] — the near
+      // arm stays owned by the contact verb, so the cycle restages the
+      // body (lean, far arm, attitude) while the hand keeps its data.
+      // Selection is a pure hash of the sentence id; the first 300ms of a
+      // sentence BLENDS in (no pose snap). Scrub-safe.
+      const sentStartLocal = activeSent ? Math.max(0, activeSent.startMs - beat.startMs) : 0;
+      const cycPool = [baseH, { ...POSES.present }, { ...POSES.count2 }];
+      const cycPick = Math.floor(hashStr(String(activeSent?.lineId ?? String(sceneNow.sceneKey ?? ''))) * 3) % 3;
+      const cycK = easeOutCubic(clamp01((bt - sentStartLocal) / 300));
+      const poseCycle = cycK > 0 ? blendPose(baseH, cycPool[cycPick], 0.85 * cycK) : baseH;
+      const poseH = takeP > 0 ? blendPose(poseCycle, POSES.wry, takeP * 0.6) : poseCycle;
       // U-03 (audit F-04/F-11 — THE ACTING PASS): a beat may arm
       // `hostReact: { atMs, pose }` — at beat-local time the presenter
       // blends toward the named pose (260ms in, 700ms hold, 250ms release)
@@ -1240,6 +1268,16 @@ export function drawFrame(
         const pullK = easeOutCubic(clamp01((bt - 5000) / 700));
         if (pullK > 0) hostTarget = [330, 540 + 45 * pullK];
       }
+      // AUDIT-PASS F06/U04 — THE CHAIN-FLOW CONTACT LAYOUT: the script's
+      // declared chain targets logged 48-249px beyond the effective rig's
+      // reach (the engine's own staging-violation log). The target now
+      // computes from the cascade's own geometry (chainFlowTarget — the
+      // same x0/nodeX/zoom math the scene draws with), so the fingertip
+      // lands ON the highlighted card's edge on every run, mirrored or not.
+      if (String(sceneNow.type) === 'chainFlow') {
+        hostTarget = chainFlowTarget(slotProps, seamIdx, 1920, 1080,
+          Math.max(0, Math.min(3, Number(slotProps.highlight ?? 0))));
+      }
       const hostHand0 = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
       const hostBriefcase = slotProps.hostBriefcase === true;
       // U-1c — PICK-UP-AND-CARRY: the beat may declare `hostCarry` (the
@@ -1272,7 +1310,7 @@ export function drawFrame(
         if (wK > 0) {
           walkShift = (slotEff === 'left' ? 1 : -1) * 90 * easeInOutSine(clamp01((bt - 6800) / 1500));
           const stridePhase = (((bt - 6800) / 850) % 1 + 1) % 1;
-          poseH4 = blendPose(poseH3, Stickman.walkPose(stridePhase, 1), 0.75 * wK);
+          poseH4 = blendPose(poseH3, Stickman.walkPose(stridePhase, 1, rig), 0.75 * wK);
         }
       }
       drawSlotHost(ctx, {
@@ -1282,6 +1320,14 @@ export function drawFrame(
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
         exitP: camState.exitCharP ?? 0,
+        // AUDIT-PASS F29 — THE BODY SETTLES: a volume-preserving squash on
+        // each sentence onset (settleSquash, the card-landing law) — the
+        // body answers its own re-keying instead of swapping poses dead.
+        // The panel review found the shipped 6% register sampled to ~1.3%
+        // vertical at the slot rig (sub-perceptual against the pose blend);
+        // the settle amplitude doubles-and-a-half (capped at the walk's own
+        // 12% feed register) so the settle READS at 1080p and at the twin.
+        squash: Math.min(0.12, (1 - settleSquash(bt - sentStartLocal).sy) * 2.5),
       });
     }
   }
@@ -1525,6 +1571,11 @@ export function drawFrame(
   })();
   const headTxt = getDeclaredHeadlineText();
   if ((inEntryWindow || heavyVeil) && headTxt && !isHostFamilyFrame) {
+    // AUDIT-PASS F03/U13 — THE CHROME GRID: this block computes DESIGN-space
+    // coordinates and draws them raw — at any canvas below 1920×1080 it drew
+    // at 2× its intended position. It draws under the chrome grid now.
+    ctx.save();
+    ctx.scale(W / 1920, H / 1080);
     const cs = camState.scale || 1;
     const hsx = 960 + camState.dx + (110 - 960) * cs;
     const hsy = 540 + camState.dy + (190 - 540) * cs;
@@ -1546,6 +1597,7 @@ export function drawFrame(
     }
     if (cur) hl.push(cur);
     hl.slice(0, 3).forEach((ln, i) => ctx.fillText(ln, hsx, hsy + i * 66 * cs));
+    ctx.restore();
     ctx.restore();
   }
   // P1-2: publish the exact camera so the guard asserts against what the
@@ -1632,7 +1684,17 @@ export function drawFrame(
   // texts fighting). One row keeps the pill high; the strip keeps its band.
   const isOneRowScene =
     isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
-  drawCaptions(ctx, W, H, t, tl.captionLines, {
+  // AUDIT-PASS F03/U13 — THE CHROME GRID: every fixed-chrome system from
+  // here to the progress bar draws in DESIGN space (1920×1080) under a
+  // uniform grid scale, so a non-1080p canvas lays chrome out identically
+  // to the shipped master instead of oversizing it (the verified 960p
+  // probe shipped ~2× chrome). At 1080p the scale is exactly 1 — zero
+  // pixel change on the master.
+  ctx.save();
+  ctx.scale(W / 1920, H / 1080);
+  const DW = 1920, DH = 1080;
+  const isStatementScene = ['bigText', 'stampCard', 'quoteCard'].includes(beat.beat.scene.type);
+  drawCaptions(ctx, DW, DH, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,
     maxWords: isOneRowScene ? 6 : 8,
@@ -1640,6 +1702,11 @@ export function drawFrame(
     // dedup — while a scene's serif headline is on screen, the karaoke
     // pill stands down for windows that repeat its words.
     dedup: true,
+    // AUDIT-PASS F26 — THE SOUND-OFF FLOOR: on statement beats the serif IS
+    // the sentence; a stood-down pill meant sound-off viewers lost the line
+    // exactly where the type carried it. Statement frames keep the pill at
+    // half alpha with the duplicated words dimmed instead.
+    dedupFloor: isStatementScene,
   });
 
   // chapter card overlay (after captions — the card covers its window)
@@ -1654,8 +1721,8 @@ export function drawFrame(
       // across the frame behind the card content for the first 420ms of
       // every chapter card: an owned piece of motion grammar that no
       // template video has. Cheap (one clipped drawK), deterministic.
-      kWipe(ctx, W, H, cct);
-      drawChapterCard(ctx, W, H, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      kWipe(ctx, DW, DH, cct);
+      drawChapterCard(ctx, DW, DH, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
     }
   }
 
@@ -1663,7 +1730,7 @@ export function drawFrame(
   // prompts at 40% and 75% of the film (the mid-video conversion points the
   // retention plan calls for), drawn in screen space, skipped during
   // chapter cards and the film's first/last 8s.
-  drawMidRollCTA(ctx, W, H, t, tl.durationMs, tl.chapterCards);
+  drawMidRollCTA(ctx, DW, DH, t, tl.durationMs, tl.chapterCards);
 
   // chapter label (first seconds of each chapter, except during chapter card)
   const chIdx = tl.chapters.findIndex((c) => t >= c.startMs && t < c.endMs);
@@ -1671,14 +1738,18 @@ export function drawFrame(
     const chT = t - tl.chapters[chIdx].startMs;
     const inCard = tl.chapterCards.some((c) => t >= c.startMs && t < c.endMs);
     if (!inCard && chT < 5000 && chIdx > 0) {
-      // C3 FIX: the chapter label rides the sparse-frame chrome fade.
-      if (chromeA < 1) {
+      // AUDIT-PASS F25 — THE ONE-TAG LAW: while the quiet rail's chapter tag
+      // is live this frame, the chapter-label pill stands down (it printed
+      // the same title a second time in the same band).
+      if (railTagLive()) {
+        // stand down — the rail tag owns the band this frame
+      } else if (chromeA < 1) {
         ctx.save();
         ctx.globalAlpha = chromeA;
-        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
+        drawChapterLabel(ctx, DW, tl.chapters[chIdx].title, chT);
         ctx.restore();
       } else {
-        drawChapterLabel(ctx, W, tl.chapters[chIdx].title, chT);
+        drawChapterLabel(ctx, DW, tl.chapters[chIdx].title, chT);
       }
     }
   }
@@ -1691,13 +1762,18 @@ export function drawFrame(
   // C3 FIX: the watermark and progress bar ride the same sparse-frame fade
   // (half alpha below the 18% content floor).
   if (opts.watermark) {
-    if (chromeA < 1) {
+    // AUDIT-PASS F25 — THE ENTRY BREATH: during a chapter's first 520ms the
+    // watermark eases to half alpha (the entry veil + K-wipe own that band)
+    // instead of plating four systems into the top edge at once. Pure
+    // function of t — scrub-safe.
+    const wmAlpha = inEntryWindow ? 0.5 : 1;
+    if (chromeA < 1 || wmAlpha < 1) {
       ctx.save();
-      ctx.globalAlpha = chromeA;
-      drawWatermark(ctx, W, opts.channelName);
+      ctx.globalAlpha = chromeA * wmAlpha;
+      drawWatermark(ctx, DW, opts.channelName);
       ctx.restore();
     } else {
-      drawWatermark(ctx, W, opts.channelName);
+      drawWatermark(ctx, DW, opts.channelName);
     }
   }
 
@@ -1707,12 +1783,13 @@ export function drawFrame(
     if (chromeA < 1) {
       ctx.save();
       ctx.globalAlpha = chromeA;
-      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
+      drawProgressBar(ctx, DW, DH, t / tl.durationMs, fracs);
       ctx.restore();
     } else {
-      drawProgressBar(ctx, W, H, t / tl.durationMs, fracs);
+      drawProgressBar(ctx, DW, DH, t / tl.durationMs, fracs);
     }
   }
+  ctx.restore(); // the chrome grid
 
   // v9 (P0-1): stash this frame's violations for the harness to read
   // (pill + fixed furniture + frame edges — guard v2, PANEL-10)
@@ -1756,24 +1833,30 @@ export function drawFrame(
     // this theme — so the film's last frame exited on a near-white plate
     // against a midnight brand. The exit now fades to the brand's own
     // deep navy (the fade-in still lands on the brand plate over it).
+    // (AUDIT-PASS F03/U13: the plate draws under the chrome grid — the
+    // 84px/34px faces and the 300px K are design-space constants.)
+    ctx.save();
+    ctx.scale(W / 1920, H / 1080);
     ctx.fillStyle = rgba(PALETTE.shadow, veil);
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, 1920, 1080);
     if (fadeIn > 0.02) {
       // the brand plate — navy ground so the K and the title own frame 0
+      // (design-space coordinates under the chrome grid)
       ctx.fillStyle = '#0B1326';
-      ctx.fillRect(0, 0, W, H);
+      ctx.fillRect(0, 0, 1920, 1080);
       ctx.save();
       ctx.globalAlpha = fadeIn * 0.95;
-      drawK3D(ctx, W / 2, H / 2 - 110, 300, 1, 0, false);
+      drawK3D(ctx, 960, 430, 300, 1, 0, false);
       ctx.textAlign = 'center';
       ctx.fillStyle = '#F2EFE6';
       ctx.font = `700 84px ${FONT_DISPLAY}`;
-      ctx.fillText('BEYOND THE SPREAD', W / 2, H / 2 + 190);
+      ctx.fillText('BEYOND THE SPREAD', 960, 730);
       ctx.fillStyle = PALETTE.captionUp;
       ctx.font = `600 34px ${FONT_UI}`;
-      ctx.fillText('where the yield comes from — and where it breaks', W / 2, H / 2 + 250);
+      ctx.fillText('where the yield comes from — and where it breaks', 960, 790);
       ctx.restore();
     }
+    ctx.restore();
   }
   ctx.restore();
 }

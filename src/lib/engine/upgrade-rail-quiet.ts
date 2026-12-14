@@ -26,6 +26,15 @@ const CHAPTER_TAGS = [
   'THE COVENANTS', 'THE PAPER', 'THE WALL', 'THE EXIT', 'THE EVIDENCE', 'THE CHECKLIST',
 ];
 
+// AUDIT-PASS F25/U12 — THE ONE-TAG LAW: the rail's chapter tag and the
+// chapter-label pill printed the SAME chapter title in the top band for the
+// first 4.2s of every chapter (the verified 114.9s/699.4s stacking). The
+// flag below publishes whether the rail tag drew this frame; the chapter
+// label reads it and stands down. Reset per frame by the director.
+let railTagDrawn = false;
+export function resetRailTag(): void { railTagDrawn = false; }
+export function railTagLive(): boolean { return railTagDrawn; }
+
 export function drawRoomRailQuiet(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -37,6 +46,7 @@ export function drawRoomRailQuiet(
   t = 0
 ): void {
   void family;
+  railTagDrawn = false;
   const fy = 44;
   ctx.save();
   ctx.lineCap = 'round';
@@ -66,6 +76,7 @@ export function drawRoomRailQuiet(
   const tagW = ctx.measureText(tag).width;
   ctx.fillStyle = rgba(PALETTE.gold, 0.92);
   ctx.fillText(tag, x0 + 4, fy);
+  railTagDrawn = true;
   // the tag's gold tick — the brand accent
   ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
   ctx.lineWidth = 3;

@@ -1315,7 +1315,13 @@ export function commentPromptScene(g: SceneCtx): void {
   // fixed 84px and ran off the frame edge ("…IC meetin|"). Auto-fit: shrink
   // to the frame's safe width, then fall back to a balanced two-line wrap —
   // a 62px floor keeps the editorial weight.
-  const safeW = W - 200;
+  // AUDIT-PASS F09/U05 — THE QUESTION NEVER ENTERS THE HELD-CARD LANE: the
+  // auto-fit measured against W−200 while the presenter's held comment card
+  // occupies x≈1610-1860 — the verified 1619.8s/1633.8s frames shipped the
+  // question's last letters UNDER the card ("IC m|eting", "man|ate?"). The
+  // question column now ends ≥76px before the held-card lane (W·0.60, with
+  // the card lane clamped ≥1612 by its own registration).
+  const safeW = W * 0.60;
   setFont(ctx, 84, 700);
   let qSize = 84;
   while (ctx.measureText(q).width > safeW && qSize > 62) {

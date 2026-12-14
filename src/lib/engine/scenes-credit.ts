@@ -262,7 +262,13 @@ export function hostScene(g: SceneCtx): void {
   // 8:51 burst showed a full stride cycle through the PIK line). The walk
   // compresses to 1.0s — a brisk, purposeful entrance that PLANTS on the
   // mark before the sentence settles; the object/gate windows follow.
-  const WALK_MS = 1000;
+  // AUDIT-PASS F07/U02 — THE FULLY-DRESSED FIRST SECOND: the walk compresses
+  // to 700ms and the object/quote clocks open at 60ms/120ms, so a host beat
+  // never opens on a lone figure in an empty room (the verified sparse
+  // openings at 51.4s/284.6s/476.2s/536.9s/603.5s/1576.2s). The room is
+  // dressed BEFORE the presenter finishes arriving; contact verbs still
+  // wait for the plant (hasObject keeps the WALK_MS gate).
+  const WALK_MS = 700;
   const entrance = walkIn(t, hx - 330, hx, WALK_MS,
     Stickman.poseAt(Math.max(0, t - WALK_MS), { gesture: 'idle', speaking: false, seed }), rig, seed);
   const x = entrance.walking ? entrance.x : hx;
@@ -409,8 +415,13 @@ export function hostScene(g: SceneCtx): void {
   // board carries the brand's spread-gate story — a rising gold sparkline
   // that dips at the gate and recovers — so the host presents real
   // information at figure scale instead of an empty slab.
-  if (hasObject && !numeral) {
-    const op = clamp01((t - WALK_MS) / 620);
+  // AUDIT-PASS F07/U02 — THE BOARD IS FURNITURE, NOT A PROP: the desk chart
+  // board no longer waits for the walk to plant — it draws from the 60ms
+  // op clock on the figure's parallax plane, so the room is dressed while
+  // the presenter still walks in (the verified +400ms empty openings).
+  // The CONTACT (the bracing palm at line ~629) stays gated by hasObject.
+  if (!numeral) {
+    const op = clamp01((t - 60) / 300);
     ctx.save();
     ctx.translate(pax, pay); // the figure's parallax plane — hand and board travel together
     ctx.globalAlpha = op * 0.95;
@@ -637,7 +648,7 @@ export function hostScene(g: SceneCtx): void {
   // THE OBJECT — held stat card or braced console (drawn after the figure
   // so the held card rides IN FRONT of the gripping hand).
   if (hasObject) {
-    const op = clamp01((t - WALK_MS) / 620);
+    const op = clamp01((t - 60) / 300);
     if (numeral) {
       // the held stat card — the beat's own number on a glass plate
       ctx.save();
@@ -711,7 +722,7 @@ export function hostScene(g: SceneCtx): void {
     const qwRaw = center ? 640 : 700;
     const qw = fitSpanToCamera(qx, qwRaw, 70);
     ctx.save();
-    ctx.globalAlpha = clamp01((t - 500) / 500);
+    ctx.globalAlpha = clamp01(t / 120);
     setFont(ctx, 54, 700, FONT_DISPLAY);
     // F-11: the quote used to slice at 4 lines silently — a 5-line quote lost
     // its ending mid-sentence. Shrink to fit, ellipsize only as the last resort.
@@ -983,7 +994,14 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.stroke();
       ctx.restore();
     }
-    drawStickmanV2(ctx, hostXg, H * 0.80, 3.0, t, {
+    // AUDIT-PASS F05/U01 — THE HOOK TWO-SHOT: rig 3.0 at ground 0.80H shipped
+  // the banker's bowler at y≈0..35 (plating the watermark band) and the
+  // chapter-1 camera push cropped his head fully out of frame by mid-beat
+  // (verified 2.5–8.5s clip). The verified retune: rig 2.55 at ground
+  // 0.74H — head top ≈ y208 design, clear of the 92px watermark band at
+  // every certified camera state. (drawStickmanV2's vertical content floor
+  // is the generic guarantee for every other hero staging.)
+  drawStickmanV2(ctx, hostXg, H * 0.74, 2.55, t, {
       pose: facePose2,
       alpha: 1,
       look: -0.55,
@@ -1247,7 +1265,11 @@ const NODE_GLYPH: Record<string, (ctx: CanvasRenderingContext2D, x: number, y: n
 
 export function chainFlowScene(g: SceneCtx): void {
   bg(g, 'gold');
-  const { ctx, W, H, t, s } = g;
+  // AUDIT-PASS F13/U06 — THE RUN-CLOCK LAW: the cascade's build clocks key
+  // to the RUN clock so the established room never erases and re-staggers
+  // at a beat boundary; the per-beat highlight zoom keeps the beat clock.
+  const { ctx, W, H, t: bt, s } = g;
+  const t = g.sceneT;
   const nodes = (s.nodes as string[]) ?? ['Borrower', 'Loan', 'Fund', 'Investor'];
   const highlight = (s.highlight as number) ?? -1;
   const title = String(s.title ?? '');
@@ -1356,7 +1378,8 @@ export function chainFlowScene(g: SceneCtx): void {
     const isHi = highlight === i;
     const cx = nodeX(i);
     // U-04: the beat's node zooms — deterministic spring, scrub-safe.
-    const zoom = isHi ? 1 + 0.18 * springTo(0, 1, Math.min(Math.max(t - 260, 0), 520), 190, 18) : 1;
+    // (per-beat clock — the highlight CHANGES per beat, so the zoom re-pops)
+    const zoom = isHi ? 1 + 0.18 * springTo(0, 1, Math.min(Math.max(bt - 260, 0), 520), 190, 18) : 1;
     // F27 (V17 review): the zoomed card's bottom reached 785 — inside the
     // caption band. The zoom now lifts the card as it scales, so even the
     // fully-zoomed INVESTOR card bottoms at ~763.
@@ -1408,6 +1431,59 @@ export function chainFlowScene(g: SceneCtx): void {
     }
     ctx.restore();
   });
+}
+
+/**
+ * AUDIT-PASS F06/U04 — THE CHAIN-FLOW CONTACT LAYOUT (shared by the scene
+ * and the director's slot-host target). The script's declared chain targets
+ * ([1393.7,488]/[1398,600]/[1530,600]) were certified against a rig the
+ * presence floor overrode — the engine logged them 48–249px beyond reach and
+ * the fingertip parked short of the card. The target is now COMPUTED from
+ * the cascade's own geometry (the same x0/nodeX/zoom math the scene draws
+ * with): the fingertip aims at the highlighted card's near edge at
+ * mid-height, inside the effective rig's reach on every run, mirrored or
+ * not. Pure function of (props, seamIdx, highlight) — scrub-safe.
+ */
+export function chainFlowTarget(
+  s: Record<string, unknown>,
+  seamIdx: number,
+  W = 1920,
+  H = 1080,
+  highlight = 0
+): [number, number] {
+  const nodes = (s.nodes as string[]) ?? ['Borrower', 'Loan', 'Fund', 'Investor'];
+  const n = nodes.length;
+  const stepX = 310, stepY = 68;
+  const hostXc = (s.hostX as number | undefined) ?? null;
+  const hostRigC = slotRig((s.hostRig as number | undefined) ?? 1.5);
+  const cardW = 250, cardH = 226;
+  let x0 = W / 2 - ((n - 1) * stepX) / 2;
+  if (hostXc != null && seamIdx % 2 === 0) {
+    const limit = hostXc - 110 * hostRigC - (n - 1) * stepX - cardW / 2 - 24;
+    if (x0 > limit) x0 = Math.max(236, limit);
+  }
+  const flip = seamIdx % 2 === 1;
+  const nodeX = (i: number): number => (flip ? W - (x0 + i * stepX) : x0 + i * stepX);
+  const y0 = H * 0.415;
+  const hi = Math.max(0, Math.min(n - 1, highlight));
+  const zoomK = 1.25;
+  const cxN = nodeX(hi);
+  const cyN = y0 + hi * stepY;
+  const side = hostXc != null && cxN > hostXc ? -1 : 1;
+  const target: [number, number] = [cxN + side * (cardW * zoomK) / 2 - side * 6, cyN - 8];
+  // THE REACH LAW (the same envelope drawSlotHost enforces): when the
+  // highlighted card sits beyond the effective rig's arm (a far cascade
+  // node), the aim degrades HONESTLY to the max-extension point ON the
+  // line toward the card — the arm points along the data without logging
+  // a false violation or straining past its skeleton.
+  const seatX = hostXc ?? (side < 0 ? W - 230 : 230);
+  const shX = seatX + (side < 0 ? -1 : 1) * 4 * hostRigC;
+  const shY = 756 - 180 * hostRigC;
+  const REACH = 111.6 * hostRigC * 0.9;
+  const dx = target[0] - shX, dy = target[1] - shY;
+  const dist = Math.hypot(dx, dy) || 1;
+  if (dist > REACH) return [shX + (dx / dist) * REACH, shY + (dy / dist) * REACH];
+  return target;
 }
 
 // ── STAT CARDS — the duo/trio reveal ─────────────────────────────────────────
@@ -1767,7 +1843,14 @@ export function chipsRowScene(g: SceneCtx): void {
 
 export function loanTicketScene(g: SceneCtx): void {
   bg(g, 'up', true);
-  const { ctx, W, H, t, s } = g;
+  // AUDIT-PASS F11/U06 — THE RUN-CLOCK LAW: the ticket is one continuous
+  // document across the run's beats (build → ref → spread); its build and
+  // count-up clocks key to the RUN clock so the card stops ghost-rebuilding
+  // at every mode boundary. (No per-beat zoom on this scene — the highlight
+  // washes rows in place.)
+  const { ctx, W, H, t: bt, s } = g;
+  const t = g.sceneT;
+  void bt;
   const mode = (s.mode as string) ?? 'build';
   const rows = (s.rows as string[]) ?? [];
   const highlight = (s.highlight as number) ?? -1;
@@ -1919,7 +2002,13 @@ export function upstreamFlowLayout(
 
 export function upstreamFlowScene(g: SceneCtx): void {
   bg(g, 'up', true);
-  const { ctx, W, H, t, s } = g;
+  // AUDIT-PASS F10/U06 — THE RUN-CLOCK LAW: the stage cards' build stagger
+  // keys to the RUN clock (g.sceneT) so a multi-beat run EXTENDS its room
+  // instead of erasing and re-staggering it at every beat boundary (the
+  // verified 310.8s frame shipped 2 of 4 cards mid-rebuild). Per-beat
+  // content — the highlight zoom — keeps the beat clock (bt).
+  const { ctx, W, H, t: bt, s } = g;
+  const t = g.sceneT;
   const highlight = (s.highlight as number) ?? 0;
   const stages = [
     { label: 'THE BUSINESS', sub: 'sells · pays · invests' },
@@ -1943,7 +2032,7 @@ export function upstreamFlowScene(g: SceneCtx): void {
     // U-04 (F-09 — CONTENT ADVANCES WITH THE SCRIPT): the beat's stage
     // ZOOMS 1.25x and its caption lifts to the gold register — three ops
     // beats stop rendering as one composition.
-    const zoom = isHi ? 1 + 0.25 * springTo(0, 1, Math.min(Math.max(t - 420, 0), 520), 185, 16) : 1;
+    const zoom = isHi ? 1 + 0.25 * springTo(0, 1, Math.min(Math.max(bt - 420, 0), 520), 185, 16) : 1;
     ctx.save();
     ctx.translate(cx, y);
     ctx.scale((0.92 + 0.08 * e) * zoom, (0.92 + 0.08 * e) * zoom);
@@ -2016,7 +2105,14 @@ export function seesawScene(g: SceneCtx): void {
   bg(g, 'down', true);
   const { ctx, W, H, t, s } = g;
   const mode = (s.mode as string) ?? 'intro';
-  const cx = W / 2, cy = H * 0.52;
+  // AUDIT-PASS F14 — THE SEESAW OWNS ITS FRAME: the plank centered at W/2
+  // put the left-slot presenter's solved arm across the "LENDER: coupon
+  // rises" end label (verified 370s still) and left the right 40% of the
+  // frame as empty deck. The fulcrum moves to 0.56W: the end labels clear
+  // the presenter's envelope, the bill stack + BORROWER label land inside
+  // the right safe margin, and the dead half fills. All end furniture is
+  // plank-local, so it moves with the span by construction.
+  const cx = Math.round(W * 0.56), cy = H * 0.52;
   // F-B3 (market review — THE SMALL METAPHOR): the plank spanned 45% of the
   // frame while both host stagings reached across empty deck. The seesaw is
   // the beat's hero object — it now owns ~54% of the frame width (±520).
@@ -2297,7 +2393,11 @@ export function defaultGridScene(g: SceneCtx): void {
     // stagger, 260ms spring) so the between-beat gap where the room shows
     // no numbers shrinks to ~0.1s. The red default stamps above ARE run
     // state and stay on the run clock.
-    const e = springTo(0, 1, Math.min(Math.max(t - 80 - i * 100, 0), 260), 180, 20);
+    // AUDIT-PASS F15 — NO COUNTER FLASH: the counter column is persistent
+    // furniture; its stagger keys to the RUN clock so a beat boundary swaps
+    // values in place (with the settle pop) instead of blanking the column
+    // for ~0.4s per beat.
+    const e = springTo(0, 1, Math.min(Math.max(rt - 80 - i * 100, 0), 260), 180, 20);
     if (e <= 0.01) return;
     const cx = counterX;
     const y = cy0 + i * 130;
@@ -2506,12 +2606,18 @@ export function capWaterfallScene(g: SceneCtx): void {
     const y = y0 + i * (bh + gapY);
     const w = bw * wK;
     const isHi = highlight === i;
-    const pulse = isHi ? 1 + Math.sin(t / 700) * 0.012 : 1;
+    // AUDIT-PASS F16 — THE PULSE REGISTER: ±1.2% died in the transcode;
+    // ±3% is the film's own readable highlight floor (chainFlow's law).
+    const pulse = isHi ? 1 + Math.sin(t / 700) * 0.03 : 1;
     ctx.save();
     ctx.translate(bx + w / 2, y + bh / 2);
     ctx.scale(pulse * (0.95 + 0.05 * e), pulse * (0.95 + 0.05 * e));
     ctx.translate(-(bx + w / 2), -(y + bh / 2));
-    if (isHi) glowBlob(ctx, bx + w / 2, y + bh / 2, 320, PALETTE.gold, 0.22);
+    // AUDIT-PASS F16 — THE HIGHLIGHT MUST READ: the ±1.2% pulse was
+    // invisible after transcode (the audit's "subtle to the point of
+    // invisible"). The register rises to the engine's own zoom law
+    // (±3%, the chainFlow highlight's floor) with the glow to match.
+    if (isHi) glowBlob(ctx, bx + w / 2, y + bh / 2, 320, PALETTE.gold, 0.30);
     card(ctx, bx + (bw - w) / 2, y, w, bh, {
       r: 16,
       glow: isHi ? rgba(PALETTE.gold, 0.32) : undefined,
@@ -2804,7 +2910,11 @@ export function covenantClockScene(g: SceneCtx): void {
   // beat carries) — seats there as a quiet glass chip, left of the host's
   // certified envelope (hostX 1500 − reach 213 → chip ends ≤1264).
   if (mode2 !== 'compare' && hostRight) {
-    const cp = clamp01((t - 2600) / 600);
+    // AUDIT-PASS F17 — THE CHIP ARRIVES WITH THE BEAT: 2600ms left the
+    // lane's upper band idle through the beat's first 2.6s (the verified
+    // sparse window); 1600ms seats it while the lane labels are still
+    // landing.
+    const cp = clamp01((t - 1600) / 600);
     if (cp > 0) {
       ctx.save();
       ctx.globalAlpha = cp * 0.95;
@@ -2913,10 +3023,20 @@ export function covLiteShiftScene(g: SceneCtx): void {
     // centered label.
     const isHeroBar = b.pct >= Math.max(...bars.map((o) => o.pct)) - 0.01;
     setFont(ctx, 64, 700, FONT_DISPLAY);
-    ctx.textAlign = isHeroBar ? 'right' : 'center';
-    ctx.fillStyle = TONE(b.tone).main;
-    ctx.fillText(`${countUp(b.pct, clamp01((t - 300 - i * 380) / 800))}%`,
-      isHeroBar ? x - 18 : x + bw / 2, yBase - bh - 34);
+    // AUDIT-PASS F18 (panel send-back) — THE VALUE LIVES IN ITS COLUMN: the
+    // hero bar's value floated at the tower's top-left corner, hung on the
+    // Δ38 bracket ("48% floats half-off its column" — identical before and
+    // after the first fix). The hero value now sits INSIDE its own column,
+    // near the cap, in the bar's own light ink: numeral and column are one
+    // object; the Δ bracket keeps the air around it.
+    ctx.textAlign = 'center';
+    if (isHeroBar && bh > 150) {
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(`${countUp(b.pct, clamp01((t - 300 - i * 380) / 800))}%`, x + bw / 2, yBase - bh + 96);
+    } else {
+      ctx.fillStyle = TONE(b.tone).main;
+      ctx.fillText(`${countUp(b.pct, clamp01((t - 300 - i * 380) / 800))}%`, x + bw / 2, yBase - bh - 34);
+    }
     setFont(ctx, 30, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.fillText(b.label, x + bw / 2, captionSafeY(yBase + 48, 30));
@@ -3279,7 +3399,12 @@ export function pikToggleScene(g: SceneCtx): void {
 
 export function fraudDocsScene(g: SceneCtx): void {
   bg(g, 'down', true);
+  // AUDIT-PASS F21/U06 — THE RUN-CLOCK LAW: masthead, amount numeral and the
+  // paper chain build ONCE per run (g.sceneT); the per-beat ALLEGED stamps
+  // keep the beat clock. The verified near-empty 908.3s entry and the
+  // per-beat chain re-stagger die together.
   const { ctx, W, H, t, s } = g;
+  const rt = g.sceneT;
   const entity = String(s.entity ?? '');
   const amount = String(s.amount ?? '');
   const amountLabel = String(s.amountLabel ?? '');
@@ -3305,7 +3430,7 @@ export function fraudDocsScene(g: SceneCtx): void {
     ctx.fillText(entity, 96, 122);
     const etw = ctx.measureText(entity).width;
     ctx.fillStyle = PALETTE.gold;
-    roundRect(ctx, 96, 138, etw * easeOutCubic(clamp01(t / 420)), 7, 3.5);
+    roundRect(ctx, 96, 138, etw * easeOutCubic(clamp01(rt / 420)), 7, 3.5);
     ctx.fill();
     registerFixed('fraud-masthead', 96, 76, Math.max(240, etw), 72);
     ctx.restore();
@@ -3321,7 +3446,7 @@ export function fraudDocsScene(g: SceneCtx): void {
   const amtX = flipFD ? W * 0.24 : W * 0.76;
 
   // the amount — the hero numeral
-  const ap = clamp01((t - 260) / 650);
+  const ap = clamp01((rt - 260) / 650);
   if (ap > 0) {
     ctx.save();
     ctx.globalAlpha = ap;
@@ -3360,7 +3485,7 @@ export function fraudDocsScene(g: SceneCtx): void {
   // chain lifts to 0.60H and the labels move INSIDE the paper (D5).
   const y = H * 0.60;
   chain.forEach((label, i) => {
-    const e = springTo(0, 1, Math.min(Math.max(t - 500 - i * 260, 0), 520), 185, 20);
+    const e = springTo(0, 1, Math.min(Math.max(rt - 500 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
     const cx = docX(i);
     ctx.save();
@@ -3952,7 +4077,9 @@ export function valueLiquidityScene(g: SceneCtx): void {
     ctx.fill();
     ctx.fillStyle = PALETTE.goldInk;
     ctx.fillText(reqTxt, rx + 52, ry + 338 * qk);
-    setFont(ctx, 22, 400, FONT_UI);
+    // AUDIT-PASS F22 — THE NOTE AT THE LABEL FLOOR: 22px dissolved at the
+    // 320px feed twin; 26px is the film's own enforced floor (theme.TYPE_FLOOR).
+    setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText(gate.note, rx + 52, ry + 376 * qk);
   }
@@ -4044,7 +4171,11 @@ export function valueLiquidityScene(g: SceneCtx): void {
 
 export function returnColumnsScene(g: SceneCtx): void {
   bg(g, 'gold', true);
-  const { ctx, W, H, t, s } = g;
+  // AUDIT-PASS F12/U06 — THE RUN-CLOCK LAW: the three evidence columns
+  // build ONCE per run (g.sceneT); per-beat emphasis keeps the beat clock.
+  const { ctx, W, H, t: bt, s } = g;
+  const t = g.sceneT;
+  void bt;
   const cols = (s.cols as Array<{ big: string; label: string; tag: string; tone: string }>) ?? [];
   headline(g, String(s.title ?? ''), 110, 190);
 

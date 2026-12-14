@@ -44,6 +44,11 @@ export interface CaptionStyle {
    *  stay ALWAYS-ON (feed viewers watch muted), so it never opts in and
    *  never inherits a 16:9 headline declaration. */
   dedup?: boolean;
+  /** AUDIT-PASS F26 — THE SOUND-OFF FLOOR: when set, a majority-duplicate
+   *  window never fully stands down — the pill draws at half alpha with the
+   *  duplicated words dimmed (statement beats: the serif IS the sentence,
+   *  and the market's muted-feed viewer must keep a readable line). */
+  dedupFloor?: boolean;
 }
 
 /**
@@ -239,11 +244,20 @@ export function drawCaptions(
   // words) keeps the pill and dims only those words to 0.35 — the narration
   // stays readable, the duplicated words stop competing with the serif.
   let dimWords: Set<string> | null = null;
+  let dedupDim = 1;
   if (style.dedup) {
     const rowWords = rows.flat().map((wd) => wd.w);
-    if (captionDuplicatesHeadline(rowWords)) return;
-    const dups = rowWords.filter((w) => wordInHeadline(w));
-    if (dups.length >= 2) dimWords = new Set(dups);
+    if (captionDuplicatesHeadline(rowWords)) {
+      // AUDIT-PASS F26: statement frames keep a half-alpha pill (the floor);
+      // every other frame keeps the shipped full stand-down. The words keep
+      // their normal in-pill weight — the floor dims the PLATE, not the
+      // letters (dimming both stacked to 0.25 effective alpha).
+      if (!style.dedupFloor) return;
+      dedupDim = 0.5;
+    } else {
+      const dups = rowWords.filter((w) => wordInHeadline(w));
+      if (dups.length >= 2) dimWords = new Set(dups);
+    }
   }
 
   // F44 (V17 review): rowH fontSize+22 put the 2-row pill's top at 796 —
@@ -335,6 +349,12 @@ export function drawCaptions(
   };
   let shift = 0;
   let vShift = 0;
+  // AUDIT-PASS F26 — THE STABLE SEAT: the raw yield search moves in 40px
+  // steps, so a drifting camera envelope walked the pill horizontally
+  // mid-sentence (the verified slide on valueLiquidity stats). The chosen
+  // offset quantizes to a 120px seat grid — same collision freedom, no
+  // sub-jitter migration. Pure function of the frame's protected rects.
+  const seatQ = (ox: number): number => Math.round(ox / 120) * 120;
   if (blocked(0)) {
     const steps = [40, 80, 120, 160, 200, 240, 280, 320, 380, 440, 520, 600];
     outer:
@@ -342,7 +362,7 @@ export function drawCaptions(
       for (const sDir of [1, -1]) {
         const ox = sMag * sDir;
         if (pillX0 + ox < 8 || pillX0 + pillW + ox > W - 8) continue;
-        if (!blocked(ox)) { shift = ox; break outer; }
+        if (!blocked(ox)) { shift = seatQ(ox); break outer; }
       }
     }
     // U-10 (vertical escape): full-width obstacles (wider than the pill's
@@ -361,7 +381,7 @@ export function drawCaptions(
   ctx.save();
   const px = pillX0 + shift;
   const py = pillY + vShift;
-  ctx.globalAlpha = fade;
+  ctx.globalAlpha = fade * dedupDim;
   ctx.translate(0, enterDy);
   // PHASE-0 (panel report §7-D4 — ONE LIGHT): the pill's whisper shadow
   // used to fall (+1, +4) — LOWER-RIGHT, the one shadow in the film that
@@ -394,7 +414,7 @@ export function drawCaptions(
   // 260ms with a gold fill (goldInk, the AA-safe register), then hands back
   // to ink as the teal sweep carries the duration.
   ctx.save();
-  ctx.globalAlpha = fade;
+  ctx.globalAlpha = fade * dedupDim;
   ctx.translate(0, enterDy);
   ctx.textBaseline = 'middle';
   setFont(ctx, fontSize, 700, FONT_UI);
@@ -505,7 +525,15 @@ export function drawChapterCard(
   // gold in the frame per the audit's prescription — at 0.88 effective
   // alpha, still behind every element (z-order unchanged).
   ctx.globalAlpha = a * 0.88 * easeOutCubic(clamp01(t / 400));
-  setFont(ctx, 460, 700, FONT_DISPLAY);
+  // AUDIT-PASS F01/U07 — THE CARD IS RESOLUTION-SAFE: the ghost numeral was
+  // an absolute 460px against an H-dependent baseline — at any canvas below
+  // 1080p the assert `capTop < 12` threw and EVERY chapter card crashed the
+  // render (verified: a 1280×720 render died at the first card). The numeral
+  // scales with the frame and the assert floor becomes relative, so the
+  // shipped layout contract holds at 1080p (identical pixels) and renders
+  // correctly everywhere else.
+  const numFs = Math.round(H * 0.426); // 460px at 1080p
+  setFont(ctx, numFs, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = rgba(PALETTE.gold, 0.30);
@@ -526,8 +554,8 @@ export function drawChapterCard(
   // (The draw is the layout contract; this guard trips a build-gate
   // regression the same way the collision guard does.)
   {
-    const capTop = H * 0.335 - 460 * 0.73; // Fraunces cap-height ~0.73em
-    if (capTop < 12) {
+    const capTop = H * 0.335 - numFs * 0.73; // Fraunces cap-height ~0.73em
+    if (capTop < 12 * (H / 1080)) {
       throw new Error('chapterCard: ghost numeral cap enters the top crop-safe area (B6 regression)');
     }
   }
@@ -558,7 +586,7 @@ export function drawChapterCard(
     const total = Math.max(2, totalChapters); // the film's real chapter count
     const gapFrac = Math.min(0.16, 0.86 / Math.max(1, total - 1));
     const mapY = H * 0.76;
-    setFont(ctx, 40, 700, FONT_DISPLAY);
+    setFont(ctx, Math.round(40 * (H / 1080)), 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     for (let i = 1; i <= total; i++) {
