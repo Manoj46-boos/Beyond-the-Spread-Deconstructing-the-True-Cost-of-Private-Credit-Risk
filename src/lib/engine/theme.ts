@@ -11,7 +11,7 @@ import { settleSquash } from './easing';
  */
 
 import { registerRect, registerFixed, declareHostContact } from './collision';
-import { drawStageWorld } from './stage';
+import { drawStageWorld, stageState } from './stage';
 
 export interface Palette {
   bgTop: string;
@@ -653,9 +653,9 @@ export function scenePlate(
   // F22 (review — THE LOWER-THIRD MUD): this plate band stacked with the
   // stage world's own floor plane (paintBg → drawStageWorld) — the lower
   // third carried stacked whisper gradients and read as mud at the feed
-  // twin. The band halves: the stage floor owns the ground, the plate
-  // only seats it.
-  {
+  // twin. When the stage world drew this frame, the plate band SKIPS
+  // entirely: one ground plane owns the lower third.
+  if (!stageState.worldDrawn) {
     const bandTop = H * 0.66;
     const fg = ctx.createLinearGradient(0, bandTop, 0, H);
     fg.addColorStop(0, rgba(PALETTE.shadow, 0));
@@ -1014,6 +1014,7 @@ export function paintBg(
     ctx.fillStyle = key;
     ctx.fillRect(-96, -96, W + 192, H + 192);
   }
+  stageState.worldDrawn = false;
   if (opts.stage !== false) drawStageWorld(ctx, W, H, t);
 }
 

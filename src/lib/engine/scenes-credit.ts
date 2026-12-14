@@ -2543,66 +2543,49 @@ export function defaultMixScene(g: SceneCtx): void {
   });
   // MARKET VISUAL REVIEW D2 (THE SOURCE NOTE): the 26px inkFaint line at
   // 0.78H sat in the caption band AND the sub-gate register. It lifts
-  // into a readable glass chip directly under the bars, REGISTERED.
+  // into a readable glass chip, REGISTERED.
+  // F07 iteration 3: the right-of-host band (1188..1740) is narrower than
+  // this text at ANY legal size — every anchor variant either clipped the
+  // tail or slid the chip behind the presenter's hat. The chip moves to
+  // the LEFT column (under the 6.2% numeral block, x 110, clear of the
+  // host envelope at 810+) and wraps to TWO lines at a measured 24px —
+  // the full caveat reads, nothing is plated.
   const np = clamp01((t - 1300) / 500);
   if (np > 0) {
     ctx.save();
     ctx.globalAlpha = np;
-    // F7 (Visual Quality Review): the chip rode a fixed 25px font — at this
-    // anchor its right edge crossed the frame and the text died mid-word
-    // ("…definitions d|"). The font shrinks until the chip fits the safe
-    // margin; the chip can never clip again.
-    // F03/F10 (V17 review): the chip (a) moved under the HEADLINE — its old
-    // spot at H*0.66 collided with a 4-row mix's last track; (b) its floor
-    // lifted 17 → 24px (17px was the film's smallest text, dead at feed).
-    setFont(ctx, 25, 600, FONT_UI);
     const noteTxt = 'shares of default events, not of the portfolio — samples and definitions differ';
-    let noteFs = 25;
-    let ntw = ctx.measureText(noteTxt).width;
-    // camera-aware: the chip's SCREEN right edge must clear the safe margin
-    // (the beat's push maps design 1856 past the frame — the shrink loop
-    // reads the live transform, the third application of the F1 lesson)
-    // F07/U06 iteration: this is a MEASURED-FIT chip — its shrink loop sets
-    // ctx.font directly (the global 30px reading floor would block the
-    // shrink and re-clip the tail).
-    const camM = ctx.getTransform();
-    const chipScreenRight = (designX: number) => designX * camM.a + camM.e;
-    while (chipScreenRight(W * 0.46 - 16 + ntw + 64) > 1860 && noteFs > 24) {
-      noteFs -= 1;
-      ctx.font = `600 ${noteFs}px ${FONT_UI}`;
-      ntw = ctx.measureText(noteTxt).width;
+    const noteFs = 24;
+    ctx.font = `600 ${noteFs}px ${FONT_UI}`;
+    const noteLines: string[] = [];
+    let noteCur = '';
+    for (const wd of noteTxt.split(' ')) {
+      const cand = noteCur ? noteCur + ' ' + wd : wd;
+      if (ctx.measureText(cand).width <= 560) noteCur = cand;
+      else { if (noteCur) noteLines.push(noteCur); noteCur = wd; }
     }
-    const chipYm = 240;
-    // V17 panel iterate: under the headline the chip kept its left anchor
-    // and clipped mid-text at the right frame edge — it right-clamps to the
-    // safe margin (the shrink loop's own law, applied to the anchor too).
-    // F07 iteration 2: the anchor and the shrink loop are SCREEN-aware —
-    // the design 1856 bound maps past the frame edge under the beat's push,
-    // so the live transform converts the 1856 screen bound to design space.
-    const designRightMax = (1856 - camM.e) / (camM.a || 1);
-    let chipXm = Math.min(bx - 16, designRightMax - (ntw + 38));
-    while (chipXm + 26 + ntw > designRightMax && noteFs > 22) {
-      noteFs -= 1;
-      ctx.font = `600 ${noteFs}px ${FONT_UI}`;
-      ntw = ctx.measureText(noteTxt).width;
-      chipXm = Math.min(bx - 16, designRightMax - (ntw + 38));
-    }
+    if (noteCur) noteLines.push(noteCur);
+    const chipWm = 610;
+    const chipHm = noteLines.length > 1 ? 84 : 52;
+    const chipXm2 = 110, chipYm = 636;
     ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
-    roundRect(ctx, chipXm, chipYm, ntw + 64, 44, 22);
+    roundRect(ctx, chipXm2, chipYm, chipWm, chipHm, 20);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.8);
     ctx.lineWidth = 2;
-    roundRect(ctx, chipXm, chipYm, ntw + 64, 44, 22);
+    roundRect(ctx, chipXm2, chipYm, chipWm, chipHm, 20);
     ctx.stroke();
     ctx.fillStyle = PALETTE.gold;
     ctx.beginPath();
-    ctx.arc(chipXm + 8, chipYm + 22, 6, 0, Math.PI * 2);
+    ctx.arc(chipXm2 + 24, chipYm + chipHm / 2, 6, 0, Math.PI * 2);
     ctx.fill();
     ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
     ctx.font = `600 ${noteFs}px ${FONT_UI}`;
-    ctx.fillText(noteTxt, chipXm + 26, chipYm + 28);
-    registerRect('mix-note', chipXm, chipYm, ntw + 64, 44, 'content');
+    noteLines.forEach((ln, li) => {
+      ctx.fillText(ln, chipXm2 + 44, chipYm + (chipHm - noteLines.length * 30) / 2 + 22 + li * 30);
+    });
+    registerRect('mix-note', chipXm2, chipYm, chipWm, chipHm, 'content');
     ctx.restore();
   }
   // F31 (V17 review): the headline was hardcoded — the beat's own title

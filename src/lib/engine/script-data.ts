@@ -401,7 +401,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('defaultGrid', 'c4-grid', {
           mode: 'build',
           title: 'ILLUSTRATION — NOT A FORECAST',
-          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [258, 430],
+          hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [258, 525],
           count: 100, defaults: 0, recovery: 60,
           // U-11 (F-17): the build frame shows the model's zero-default
           // baseline (100 loans × 10% coupon = 10.0 units; 0 defaults →

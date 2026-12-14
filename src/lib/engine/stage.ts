@@ -44,12 +44,20 @@ const STAGE_SCENE_OVERRIDES: Record<string, Partial<{ floorLines: number; floorA
   splitNumbers: { floorLines: 2, floorAlpha: 0.10 },
 };
 
+/** F22: per-frame "the stage floor already drew" flag — reset by paintBg
+ *  before it calls drawStageWorld, read by scenePlate's floor band. */
+export const stageState = { worldDrawn: false };
+
 export function drawStageWorld(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   t: number
 ): void {
+  // F22 (review — THE LOWER-THIRD MUD): the plate's floor band stacked on
+  // this stage floor. The flag below lets scenePlate skip its band when
+  // the stage world already drew this frame — one ground plane, not two.
+  stageState.worldDrawn = true;
   const family = frameContext().family;
   const sceneType = frameContext().sceneType;
   const ov = STAGE_SCENE_OVERRIDES[sceneType] ?? {};
