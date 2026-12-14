@@ -43,7 +43,13 @@ export function drawRoomRailQuiet(
   channelName?: string,
   chapterIdx = 0,
   /** absolute film ms — the tick is a pure function of t (scrub-safe). */
-  t = 0
+  t = 0,
+  /** F15 (review — THE TRIPLE LOCKUP): data scenes draw their own serif
+   *  headline at the top-left — watermark + rail tag + headline stacked
+   *  three text systems in one corner. When the scene carries a headline
+   *  the caller passes false: the rail keeps its hairline + tick, the tag
+   *  stands down, and the top band reads as ONE identity system. */
+  showTag = true
 ): void {
   void family;
   railTagDrawn = false;
@@ -69,28 +75,36 @@ export function drawRoomRailQuiet(
   ctx.stroke();
 
   // 3. the chapter tag — the ONE readable element, at the rail's left end
+  //    (F15: skipped on scenes that already carry the serif headline)
   const tag = CHAPTER_TAGS[Math.min(chapterIdx, CHAPTER_TAGS.length - 1)] ?? '';
-  ctx.font = '700 ' + Math.round(TYPE_FLOOR * 0.72) + 'px Inter, sans-serif';
-  ctx.textAlign = 'left';
-  ctx.textBaseline = 'middle';
-  const tagW = ctx.measureText(tag).width;
-  ctx.fillStyle = rgba(PALETTE.gold, 0.92);
-  ctx.fillText(tag, x0 + 4, fy);
-  railTagDrawn = true;
-  // the tag's gold tick — the brand accent
-  ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(x0 + tagW + 18, fy - 8);
-  ctx.lineTo(x0 + tagW + 18, fy + 8);
-  ctx.stroke();
+  if (showTag && tag) {
+    ctx.font = '700 ' + Math.round(TYPE_FLOOR * 0.72) + 'px Inter, sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const tagW = ctx.measureText(tag).width;
+    ctx.fillStyle = rgba(PALETTE.gold, 0.92);
+    ctx.fillText(tag, x0 + 4, fy);
+    railTagDrawn = true;
+    // the tag's gold tick — the brand accent
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.55);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(x0 + tagW + 18, fy - 8);
+    ctx.lineTo(x0 + tagW + 18, fy + 8);
+    ctx.stroke();
+  }
 
   // 4. the walking tick — a gold tick travels the rule on a ~6s clock.
   //    Pure function of t — scrub-safe like every other engine clock.
   const tickP = (t % 6000) / 6000;
-  const tx = x0 + tagW + 34 + (x1 - x0 - tagW - 40) * tickP;
+  const tx = x0 + 34 + (x1 - x0 - 40) * tickP;
   ctx.fillStyle = rgba(PALETTE.goldDisplay, 0.5);
   roundRect(ctx, tx, fy - 4, 14, 8, 4);
   ctx.fill();
+  // F15 iteration: the chapter-label pill reads railTagLive() to stand
+  // down — it must stand down whether or not the TAG drew (on headline
+  // scenes the tag yields to the serif headline, but the pill must NOT
+  // reappear in the freed band, or the lockup count never drops).
+  railTagDrawn = true;
   ctx.restore();
 }

@@ -132,13 +132,18 @@ export function drawStageWorld(
       for (let c = 0; c < cols; c++) {
         const px = gx0 + c * pw, py = gy0 + r * ph;
         const u = hash01(r * 17.3 + c * 7.7 + 5);
-        const a = 0.028 + u * 0.022;
+        // F16 (review — THE INVISIBLE SET ROTATION): the variants sat at
+        // 0.028-0.05 fill / 0.055 stroke — below the perception floor, so
+        // the four sets rendered as one room. They rise to a VISIBLE but
+        // still-structural register (fills ≤ 0.16, strokes 0.13): the set
+        // rotation lands as architecture, never as competing mass.
+        const a = 0.09 + u * 0.055;
         ctx.fillStyle = c * rows + r === litPane
-          ? rgba(warm, 0.09)
+          ? rgba(warm, 0.16)
           : rgba(ink, a);
         roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
         ctx.fill();
-        ctx.strokeStyle = rgba(ink, 0.055);
+        ctx.strokeStyle = rgba(ink, 0.13);
         ctx.lineWidth = 2;
         roundRect(ctx, px + 5, py + 5, pw - 10, ph - 10, 6);
         ctx.stroke();
@@ -160,19 +165,20 @@ export function drawStageWorld(
       ctx.fillRect(x, bandTop, wBand, bandBottom - bandTop);
     }
     const dcx = W * 0.845, dR = W * 0.115;
-    ctx.strokeStyle = rgba(warm, 0.16);
+    // F16: the vault arc lifts to the visible-structural register too.
+    ctx.strokeStyle = rgba(warm, 0.24);
     ctx.lineWidth = 7;
     ctx.beginPath();
     ctx.arc(dcx, horizonY, dR, Math.PI * 1.02, Math.PI * 1.98);
     ctx.stroke();
-    ctx.strokeStyle = rgba(warm, 0.10);
+    ctx.strokeStyle = rgba(warm, 0.16);
     ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(dcx, horizonY, dR * 0.86, Math.PI * 1.02, Math.PI * 1.98);
     ctx.stroke();
     // the dial — the vault's wheel, spokes + hub
     const dcy = horizonY - dR * 0.52;
-    ctx.strokeStyle = rgba(warm, 0.14);
+    ctx.strokeStyle = rgba(warm, 0.20);
     ctx.lineWidth = 5;
     ctx.beginPath();
     ctx.arc(dcx, dcy, dR * 0.26, 0, Math.PI * 2);
@@ -185,7 +191,7 @@ export function drawStageWorld(
       ctx.lineTo(dcx + Math.cos(ang) * dR * 0.26, dcy + Math.sin(ang) * dR * 0.26);
       ctx.stroke();
     }
-    ctx.fillStyle = rgba(warm, 0.18);
+    ctx.fillStyle = rgba(warm, 0.26);
     ctx.beginPath();
     ctx.arc(dcx, dcy, dR * 0.06, 0, Math.PI * 2);
     ctx.fill();
@@ -201,13 +207,16 @@ export function drawStageWorld(
       // alpha and read as unloaded UI panels behind content. They halve into
       // a whisper (0.05-0.08) and every building gains a key-light edge
       // stroke — architecture by line, not by mass.
-      ctx.fillStyle = rgba(ink, 0.05 + hash01(b * 3.1) * 0.03);
+      // F16 (review): the whisper overcorrected — at 0.05-0.08 the skyline
+      // vanished and the four sets read as one room. One visible-but-
+      // structural register (0.10-0.15 fill, 0.12 stroke, lit windows 0.16).
+      ctx.fillStyle = rgba(ink, 0.10 + hash01(b * 3.1) * 0.05);
       ctx.fillRect(bx, horizonY - bh, bw, bh + H * 0.01);
-      ctx.strokeStyle = rgba(warm, 0.05);
+      ctx.strokeStyle = rgba(warm, 0.12);
       ctx.lineWidth = 2;
       ctx.strokeRect(bx, horizonY - bh, bw, bh + H * 0.01);
       // the lit windows — two per building, the city awake
-      ctx.fillStyle = rgba(warm, 0.09);
+      ctx.fillStyle = rgba(warm, 0.16);
       for (let wd = 0; wd < 2; wd++) {
         const wu = hash01(b * 23.7 + wd * 9.1);
         const wx = bx + bw * (0.18 + wu * 0.55);

@@ -130,10 +130,37 @@ export function drawWorkedExample(
   ctx.fillStyle = PALETTE.gold;
   roundRect(ctx, x + 22, yy + 20, 46, 6, 3);
   ctx.fill();
-  setFont(ctx, titleFs, 700, FONT_UI);
   ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.goldDisplay;
-  const titleLines = fitLines(ctx, (compact && ex.short) ? ex.short : ex.title, w - 44, compact ? 1 : 2, titleFs, 700, FONT_UI, 24);
+  // U06 iteration: the panel title is a MEASURED-FIT element — it shrinks
+  // via direct ctx.font (below the global 30px reading floor) and wraps to
+  // its line budget, so the compact panel keeps its full label instead of
+  // ellipsizing ("RECOVERY …").
+  const fitTitle = (text: string, maxW: number, maxLines: number): string[] => {
+    for (let fs = titleFs; fs >= 22; fs -= 2) {
+      ctx.font = `700 ${fs}px Inter, sans-serif`;
+      const lines: string[] = [];
+      let cur = '';
+      for (const wd of text.split(' ')) {
+        const cand = cur ? cur + ' ' + wd : wd;
+        if (ctx.measureText(cand).width <= maxW) cur = cand;
+        else { if (cur) lines.push(cur); cur = wd; }
+      }
+      if (cur) lines.push(cur);
+      if (lines.length <= maxLines) return lines;
+    }
+    ctx.font = `700 22px Inter, sans-serif`;
+    const lines: string[] = [];
+    let cur = '';
+    for (const wd of text.split(' ')) {
+      const cand = cur ? cur + ' ' + wd : wd;
+      if (ctx.measureText(cand).width <= maxW) cur = cand;
+      else { if (cur) lines.push(cur); cur = wd; }
+    }
+    if (cur) lines.push(cur);
+    return lines.slice(0, maxLines);
+  };
+  const titleLines = fitTitle((compact && ex.short) ? ex.short : ex.title, w - 44, compact ? 1 : 2);
   titleLines.forEach((ln, i) => ctx.fillText(ln, x + 22, yy + 64 + i * (titleFs + 4)));
 
   // the rows — label left, value right, tone-true, at the film's reading

@@ -76,7 +76,11 @@ export function drawDotPayoffFixed(
       ...payoff,
       kind: 'bars',
       bars: [
-        { label: (label || 'the few that matter').slice(0, 18), v: Math.max(1, goldN) },
+        // F12 (review — THE SLICED EVIDENCE LINE): the default conversion
+        // truncated the label at 18 chars — "of 53 defaulting i…" was a
+        // hard slice, not a clip. The full label carries; the bar-row
+        // draw wraps it (below).
+        { label: label || 'the few that matter', v: Math.max(1, goldN) },
         { label: 'in total', v: Math.max(totalDots, goldN + 1) },
       ],
     };
@@ -141,9 +145,16 @@ export function drawDotPayoffFixed(
         ctx.fillText(String(b.v), cx, baseYb - bh - 14);
       }
       // the label — at the reading floor under the baseline
+      // F12 (review): long labels centered on the bar's cx ran past the
+      // band/frame edges. The label wraps (2 rows max, shrink-then-fit)
+      // inside a width clamped to the band's edges — never a slice, never
+      // a clip: the evidence line reads IN FULL at the payoff moment.
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkFaint;
-      ctx.fillText(b.label, cx, baseYb + 32);
+      const labMaxW = Math.max(160, Math.min(560, (1856 - cx) * 2, (cx - (bandX0 - 24)) * 2));
+      fitLines(ctx, String(b.label), labMaxW, 2, 26, 600, FONT_UI, 26).forEach((ln, li) => {
+        ctx.fillText(ln, cx, baseYb + 32 + li * 30);
+      });
     });
     ctx.restore();
     registerFixed('payoff-bars', bandX0 - 10, 640, span + 20, 160);

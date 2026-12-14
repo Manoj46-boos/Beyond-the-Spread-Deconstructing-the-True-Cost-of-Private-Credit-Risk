@@ -11,7 +11,7 @@ import { reactionAt } from './scene-context';
 import { Stickman, POSES, blendPose, take } from './stickman';
 import { pivotTakeStart } from './pivots';
 import { HERO } from './perception';
-import { drawStickmanV2 } from './stickman-v2';
+import { drawStickmanV2, talkAt } from './stickman-v2';
 import { wrapText } from './charts';
 import { registerRect, registerText } from './collision';
 // Visual Quality Review (U1/U5): clip-proof payoff field + statement sub,
@@ -661,6 +661,11 @@ export function stampCardScene(g: SceneCtx): void {
       ...(gripOk
         ? { contact: { x: plateLeft - 6, y: cy + 40, hand: 'fist', easeAt: 700 } }
         : { pointAt: { x: plateLeft + 40, y: cy + 30, w: 120, h: 140, hand: 'point' } }),
+      // U01 (review — THE MUTE CAST): the verdict presenter speaks in sync.
+      talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+      wordTimes: g.wordTimes,
+      wordTexts: g.wordTexts,
+      beatT: g.beatT,
     }, 32);
   }
 }
@@ -912,7 +917,7 @@ export function quoteCardScene(g: SceneCtx): void {
     // presence band (1.55, ground H*0.72) — a full column figure presenting
     // beside the K mark, palm still ON the foot rule's end (contact verb
     // preserved; the guard sweep re-arbitrates the wider envelope).
-    drawStickmanV2(ctx, 1585, H * 0.72, 1.9, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' } }, 33);
+    drawStickmanV2(ctx, 1585, H * 0.72, 1.9, t, { pose, alpha: hp > 0 ? Math.max(0.85, hp) : 0, look: -0.7, parallax: true, contact: { x: 1428, y: footY - 6, hand: 'palm' }, talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0, wordTimes: g.wordTimes, wordTexts: g.wordTexts, beatT: g.beatT }, 33);
   }
 }
 
@@ -1244,6 +1249,11 @@ export function takeawaysScene(g: SceneCtx): void {
           faceScale: 1 + 0.8 * rP,
           parallax: true,
           contact: { x: 546, y: 460, hand: 'palm' },
+          // U01 (review — THE MUTE CAST): the takeaway presenter speaks.
+          talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+          wordTimes: g.wordTimes,
+          wordTexts: g.wordTexts,
+          beatT: g.beatT,
         }, 35);
     }
   }
@@ -1448,7 +1458,11 @@ export function commentPromptScene(g: SceneCtx): void {
       const txt = comments[prevIdx];
       const tw2 = ctx.measureText(txt).width;
       const bw2 = tw2 + 88;
-      const bx2 = 40, by2 = H * 0.762;
+      // F13 (review — THE ANSWERED CHIP IN THE CAPTION BAND): the chip rode
+      // 0.762H — inside the caption-clearance band, where the karaoke pill
+      // plated its text ("recovery pro…"). It rises to 0.66H: below the
+      // bubble rows' tails, clear of the 788 caption band.
+      const bx2 = 40, by2 = H * 0.66;
       ctx.fillStyle = PALETTE.chipBg;
       roundRect(ctx, bx2, by2, bw2, 54, 27);
       ctx.fill();
@@ -1537,12 +1551,48 @@ export function commentPromptScene(g: SceneCtx): void {
   const hcw = 216, hch = 146;
   // V17 panel iterate: the card rides the host's hand at the right flank —
   // clamp its center so the card never crosses the safe margin.
-  hcx = Math.min(hcx, 1860 - hcw / 2 - 10);
+  // F13 (review — THE DESIGN-SPACE OVERRIDE): the flat `min(hcx, 1860−…)`
+  // clamp ran in DESIGN space and could violate the screen-space bound the
+  // F16 clamp had just solved (a positive camera dx maps design 1850 past
+  // the frame edge). The final clamp re-solves the SCREEN bound: the card's
+  // right edge clears 1880 screen px at any camera state, and the extra
+  // shift couples to the host (their relative offset is the design).
+  {
+    const camS2 = camState.scale || 1;
+    const camDX2 = camState.dx || 0;
+    const pax2 = camDX2 * 0.4;
+    const screenOf2 = (dxLocal: number): number =>
+      960 + camDX2 + (dxLocal + pax2 - 960) * camS2;
+    const overR2 = screenOf2(hcx + hcw / 2) - (1920 - 40);
+    if (overR2 > 0) {
+      const extra = overR2 / camS2;
+      hcx -= extra;
+      hostAdj += extra; // the host follows the card (fist grips its edge)
+    }
+  }
   const hop = clamp01((t - 500) / 500);
   // MARKET REVIEW A3 (THE PLANE LAW): the held card rides the figure's own
   // parallax plane (camState × 0.4) — card and grip travel together under
   // the camera, the same contract the end screen's 0.45 plane obeys.
   const pax = camState.dx * 0.4, pay = camState.dy * 0.4;
+  // F13 (review — THE FIGURE PLATES THE HELD CARD): the card drew BEFORE
+  // the figure, so at working camera states the presenter's own leg and
+  // belt printed over the comment's first characters ("li", "we", "b", "2"
+  // vanished). The card moves AFTER the figure — the hostScene held-card
+  // grammar ("the held card rides IN FRONT of the gripping hand"); the
+  // fist still solves to the card's left edge, and the comment reads in
+  // full at every camera state.
+  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: g.speaking });
+  drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.5, t, { // F-32 iteration: 1.9 plated the reply bubble — 1.5 keeps the bubble's first words clear (documented exception to the one-rig law)
+    // F-08 (GHOST-FRAME LAW): the entrance floors at 0.85 alpha.
+    pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01(t / 700)), look: -0.5, parallax: true,
+    contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
+    // U01 (review — THE MUTE CAST): the comment presenter speaks.
+    talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    wordTimes: g.wordTimes,
+    wordTexts: g.wordTexts,
+    beatT: g.beatT,
+  }, 36);
   if (hop > 0) {
     ctx.save();
     ctx.translate(pax, pay);
@@ -1573,12 +1623,6 @@ export function commentPromptScene(g: SceneCtx): void {
     ctx.restore();
     registerRect('host-object-comment', hcx + pax - hcw / 2, hcy + pay - hch / 2, hcw, hch, 'content');
   }
-  const pose = Stickman.poseAt(t, { gesture: 'present', speaking: false });
-  drawStickmanV2(ctx, W * 0.805 - hostAdj, H * 0.635, 1.5, t, { // F-32 iteration: 1.9 plated the reply bubble — 1.5 keeps the bubble's first words clear (documented exception to the one-rig law)
-    // F-08 (GHOST-FRAME LAW): the entrance floors at 0.85 alpha.
-    pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01(t / 700)), look: -0.5, parallax: true,
-    contact: { x: hcx + pax - hcw / 2 - 4, y: hcy + pay + 8, hand: 'fist', easeAt: 500 },
-  }, 36);
 }
 
 // ── endScreen v2: next-video teaser + host, YouTube-safe (PATCH 6) ──────────
@@ -1699,6 +1743,10 @@ export function endScreenScene(g: SceneCtx): void {
         ctx.fill();
       }
       // the value badge — the chart's one number, data-true
+      // F09 (review — THE BADGE UNDER THE ARM): the badge anchored to the
+      // chart's right edge — exactly where the presenting fist's sweep
+      // zone sits. It moves to the chart's LEFT edge: the number clears
+      // the figure and reads first.
       const bp3 = clamp01((t - 900) / 400);
       if (bp3 > 0) {
         ctx.globalAlpha *= bp3;
@@ -1706,11 +1754,11 @@ export function endScreenScene(g: SceneCtx): void {
         const bt2 = '+22% · 12 mo';
         const bw2 = ctx.measureText(bt2).width;
         ctx.fillStyle = PALETTE.up;
-        roundRect(ctx, px1 - bw2 - 26, py0 - 34, bw2 + 26, 34, 17);
+        roundRect(ctx, px0 + 10, py0 - 34, bw2 + 26, 34, 17);
         ctx.fill();
         ctx.fillStyle = '#FFFFFF';
         ctx.textAlign = 'left';
-        ctx.fillText(bt2, px1 - bw2 - 13, py0 - 11);
+        ctx.fillText(bt2, px0 + 23, py0 - 11);
         ctx.globalAlpha /= Math.max(bp3, 1e-6);
       }
     }
@@ -1770,7 +1818,7 @@ export function endScreenScene(g: SceneCtx): void {
   // joins the SAME plane (parallax 0.45) so grip and card travel together
   // under the camera (reach check: shoulder (849, 463) → (806, 500) =
   // 58px, inside the 145px envelope).
-    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.9, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' } }, 37);
+    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.9, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' }, talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0, wordTimes: g.wordTimes, wordTexts: g.wordTexts, beatT: g.beatT }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially
@@ -1974,19 +2022,25 @@ export function endScreenScene(g: SceneCtx): void {
         // with only ~30px of air — the two read as one mashed line. It
         // right-aligns under the subscribe box instead, ending at x 1056
         // (the left-55% safe boundary): same channel-page pattern, real air.
+        // F08 (review — THE ZERO-AIR STACK): the shipped y (by+bh+38 = 214)
+        // still landed the chip's top edge ON the tagline's baseline — the
+        // descenders touched the border and the band read as one block.
+        // The chip drops below the tagline band with 38px of real air
+        // (y 259), still clear of the teaser card (top 324).
         const cw = ctx.measureText(srcLabel).width + 18;
         const chipX = 1056 - cw;
+        const chipY = H * 0.155 + 92;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
-        roundRect(ctx, chipX, by + bh + 38, cw, 36, 18);
+        roundRect(ctx, chipX, chipY, cw, 36, 18);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.cardBorder, 0.85);
         ctx.lineWidth = 2.5;
         // F-A8: the border registers on the SAME rect as the fill — the
         // offset stroke drew a phantom outline 24px above the chip
-        roundRect(ctx, chipX, by + bh + 38, cw, 36, 18);
+        roundRect(ctx, chipX, chipY, cw, 36, 18);
         ctx.stroke();
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText(srcLabel, chipX + 9, by + bh + 62);
+        ctx.fillText(srcLabel, chipX + 9, chipY + 24);
       }
       ctx.restore();
     }

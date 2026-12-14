@@ -568,13 +568,14 @@ export function drawChapterCard(
   // 0.20 alpha — a committed tonal mass behind the numeral/title stack
   // (the same ghost-grammar the film already runs on statements), so the
   // card reads as THE FILM'S frame at every scale, not a loading screen.
-  drawK3D(ctx, W * 0.80, H * 0.17, 190, 0.9, t, false);
-  // PHONE-GATE (the 27% empty band, frame 20): the card's BOTTOM zone
-  // carried no committed ink after the B19 atmosphere cut. The chapter's
-  // own complement accent (the designed per-chapter object — gold K,
-  // coral gauge, teal bars) lands in that band at its declared register:
-  // brand ink, not atmosphere, breaking the loading-screen read.
-  chapterAccent(ctx, W, H, t, tone);
+  // F10 (review — THE BRAND-MARK COLLISION): the large K drew at
+  // (0.80W, 0.17H) — its lower-left edge touched the ghost numeral's
+  // upper-right glyph at every chapter. The mark moves clear of the
+  // numeral band (0.845W, 0.24H, size 170) so the card's brand mass and
+  // its numeral never kiss. (chapterAccent's second framed glyph on the
+  // same card is retired with it — one brand mark per card, the report's
+  // "one identity band" law; the bottom chapter map carries the band.)
+  drawK3D(ctx, W * 0.845, H * 0.24, 170, 0.9, t, false);
   // PHONE-GATE (the 27% empty band, frame 20): the card's bottom zone
   // carried no full-width committed ink after the B19 atmosphere cut.
   // The fix is data-true, not decoration: the CHAPTER MAP — the film's
@@ -783,7 +784,11 @@ export function drawChapterCard(
     // with the settle nudged to x150 — a ~240px banker on the emptiest
     // frames of the film, still clear of the numeral row (torso ends ~x196
     // vs the numeral at x216) and of the reserved zone.
-    const w = walkIn(t, -90, 150, 1250, arrivePose, 1.15, 3);
+    // F11 (review — THE GUIDE NEVER ARRIVES): the walk took 1250ms inside
+    // a 900ms card window — the guide was still a half-off-frame sliver
+    // when the card ended, on every transition. The walk now fits the
+    // window (700ms): he plants fully on-frame before the dissolve.
+    const w = walkIn(t, -90, 150, 700, arrivePose, 1.15, 3);
     // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
     // guide on the card's lower lane, clear of the reserved zone.
     drawStickmanV2(ctx, w.x, sy + 30, 1.15, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);

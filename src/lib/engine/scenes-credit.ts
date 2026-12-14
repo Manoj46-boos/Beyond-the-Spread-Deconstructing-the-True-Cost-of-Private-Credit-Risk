@@ -900,7 +900,11 @@ export function letterRevealScene(g: SceneCtx): void {
     // visibly BUILDS instead of fading in. Rows ride the gate-mode clock
     // (1750ms, after the letter crash); distribution keeps the stagger.
     const rowP = mode === 'gate'
-      ? springTo(0, 1, Math.min(Math.max(t - 950 - i * 260, 0), 640), 170, 15)
+      // U07 (review — THE HOOK'S FIRST READ): the letter strips used to
+      // land at 950ms — before the two hero numerals existed. The strips
+      // delay +350ms so the 10%/5% numerals are the hook's FIRST read and
+      // the letter builds underneath them (the paradox leads).
+      ? springTo(0, 1, Math.min(Math.max(t - 1300 - i * 260, 0), 640), 170, 15)
       : stagger(t, i, 320, 560, 260);
     const pileSink = mode === 'gate' ? (rows.length - 1 - i) * 0 : 0;
     const dropY = (1 - rowP) * -64;
@@ -1010,6 +1014,11 @@ export function letterRevealScene(g: SceneCtx): void {
       parallax: false,
       subject: true,
       figureTag: 'host',
+      // U01 (review — THE MUTE CAST): the cold-open banker speaks.
+      talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+      wordTimes: g.wordTimes,
+      wordTexts: g.wordTexts,
+      beatT: g.beatT,
       contact: liftK > 0.03
         ? { x: lx + lw + 4, y: ly + lh * 0.42, hand: 'fist', bend: 1 }
         : undefined,
@@ -1090,7 +1099,10 @@ export function letterRevealScene(g: SceneCtx): void {
   const bx = mode === 'gate' ? W * 0.185 : W * 0.657, by = H * 0.42;
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
-  const bp = clamp01((t - (mode === 'gate' ? 1100 : 420)) / 700);
+  // U07 (review — THE HOOK'S FIRST READ): the gate numeral lands at 700ms
+  // (was 1100) — the two paradox numbers are on screen BEFORE the letter
+  // strips build, so the hook's first read is the 10% vs 5% itself.
+  const bp = clamp01((t - (mode === 'gate' ? 700 : 420)) / 700);
   ctx.save();
   ctx.globalAlpha = bp;
   const bSize = mode === 'gate'
@@ -2314,7 +2326,14 @@ export function defaultGridScene(g: SceneCtx): void {
     const ap = stagger(rt, i, 9, 300, 100);
     if (ap <= 0) break;
     const isDef = i < defaults;
-    const defPop = isDef ? clamp01((rt - 1300 - i * 90) / 260) : 0;
+    // U5 (review — THE 52s STAGE HOLD): the default stamps keyed to the run
+    // clock only, so the room went silent after the first beat's build. The
+    // stamps now RE-POP on every beat (500ms stagger — one per ~half-second,
+    // the report's one-per-second register): each new question is a visible
+    // event in the model room, and the grid never freezes.
+    const defPop = isDef
+      ? Math.max(clamp01((rt - 1300 - i * 90) / 260), clamp01((g.beatT - 200 - i * 500) / 260))
+      : 0;
     ctx.save();
     ctx.globalAlpha = ap;
     if (isDef && defPop > 0) {
@@ -2477,7 +2496,20 @@ export function defaultMixScene(g: SceneCtx): void {
   // fills breathe ±3% of their width on a slow 2.7s clock (phase-shifted
   // per row) — the sampling wobble the note describes, ACTED by the bars;
   // ~±14px of travel at 1080p, clearly visible in any burst.
-  const bx = W * 0.46, bw = W * 0.44;
+  // F07 (review — THE PRESENTER PLATES THE LABELS): the bar block anchored
+  // at 0.46W while the beat stages the slot host at 920 — the row labels
+  // printed behind his body ("…d maturity extensions"). The block anchors
+  // to the measured host envelope: labels can never sit behind him.
+  {
+    const envR = (s.hostX != null)
+      ? Number(s.hostX) + 118 * slotRig((s.hostRig as number | undefined) ?? 1.93)
+      : 0;
+    var mixBx = Math.max(W * 0.46, envR + 40);
+    // F07 iteration: the % column also caps at 1740 design — the beat's
+    // push camera maps anything past it past the safe right margin.
+    var mixBw = Math.min(W - 110 - mixBx, 1740 - mixBx);
+  }
+  const bx = mixBx, bw = mixBw;
   bars.forEach((b, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
@@ -2530,18 +2562,31 @@ export function defaultMixScene(g: SceneCtx): void {
     // camera-aware: the chip's SCREEN right edge must clear the safe margin
     // (the beat's push maps design 1856 past the frame — the shrink loop
     // reads the live transform, the third application of the F1 lesson)
+    // F07/U06 iteration: this is a MEASURED-FIT chip — its shrink loop sets
+    // ctx.font directly (the global 30px reading floor would block the
+    // shrink and re-clip the tail).
     const camM = ctx.getTransform();
     const chipScreenRight = (designX: number) => designX * camM.a + camM.e;
     while (chipScreenRight(W * 0.46 - 16 + ntw + 64) > 1860 && noteFs > 24) {
       noteFs -= 1;
-      setFont(ctx, noteFs, 600, FONT_UI);
+      ctx.font = `600 ${noteFs}px ${FONT_UI}`;
       ntw = ctx.measureText(noteTxt).width;
     }
     const chipYm = 240;
     // V17 panel iterate: under the headline the chip kept its left anchor
     // and clipped mid-text at the right frame edge — it right-clamps to the
     // safe margin (the shrink loop's own law, applied to the anchor too).
-    const chipXm = Math.min(bx - 16, 1856 - (ntw + 64));
+    // F07 iteration 2: the anchor and the shrink loop are SCREEN-aware —
+    // the design 1856 bound maps past the frame edge under the beat's push,
+    // so the live transform converts the 1856 screen bound to design space.
+    const designRightMax = (1856 - camM.e) / (camM.a || 1);
+    let chipXm = Math.min(bx - 16, designRightMax - (ntw + 38));
+    while (chipXm + 26 + ntw > designRightMax && noteFs > 22) {
+      noteFs -= 1;
+      ctx.font = `600 ${noteFs}px ${FONT_UI}`;
+      ntw = ctx.measureText(noteTxt).width;
+      chipXm = Math.min(bx - 16, designRightMax - (ntw + 38));
+    }
     ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
     roundRect(ctx, chipXm, chipYm, ntw + 64, 44, 22);
     ctx.fill();
@@ -2555,7 +2600,7 @@ export function defaultMixScene(g: SceneCtx): void {
     ctx.fill();
     ctx.fillStyle = rgba(PALETTE.inkSoft, 0.95);
     ctx.textAlign = 'left';
-    setFont(ctx, noteFs, 600, FONT_UI);
+    ctx.font = `600 ${noteFs}px ${FONT_UI}`;
     ctx.fillText(noteTxt, chipXm + 26, chipYm + 28);
     registerRect('mix-note', chipXm, chipYm, ntw + 64, 44, 'content');
     ctx.restore();
@@ -3390,6 +3435,11 @@ export function pikToggleScene(g: SceneCtx): void {
         parallax: false,
         subject: true,
         figureTag: 'host',
+        // U01 (review — THE MUTE CAST): the balance presenter speaks.
+        talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+        wordTimes: g.wordTimes,
+        wordTexts: g.wordTexts,
+        beatT: g.beatT,
       }, 76);
     }
   }
@@ -3477,13 +3527,25 @@ export function fraudDocsScene(g: SceneCtx): void {
   // "ASSET-BACKED SECURITIES" never truncates against its neighbour again.
   const n = chain.length;
   const gap = 360;
-  const x0 = Math.max(W * 0.28 - ((n - 1) * gap) / 2, flipFD ? 450 : 380); // INDEPENDENT-AUDIT FIX (F-25): the mirrored chain anchored at W-380 put the INVOICES paper inside the prof body (W*0.885). The mirrored floor pulls the anchor 70px left; the prof seats at W*0.935 — paper right edge and body left edge keep ~90px at certified camera.
+  // F14 iteration: on mirrored runs the anchor floor rises to 700 so the
+  // INVOICES paper clears the ALLEGED stamp column (the stamp owns the
+  // left band at amtX 0.24W).
+  const x0 = Math.max(W * 0.28 - ((n - 1) * gap) / 2, flipFD ? 700 : 380);
   // the mirrored run anchors the chain from the RIGHT edge, building left
-  const docX = (i: number): number => (flipFD ? W - x0 - i * gap : x0 + i * gap);
+  // F14 iteration: the chain geometry un-mirrors — papers always sit
+  // left→right in causal order; only the anchor shifts per run.
+  const docX = (i: number): number => x0 + i * gap;
   // MARKET VISUAL REVIEW D1 (THE TILE LABELS THE PILL CUT): the chain sat
   // at 0.66H with its labels at y+104 = 817 — under the caption pill. The
   // chain lifts to 0.60H and the labels move INSIDE the paper (D5).
   const y = H * 0.60;
+  // F14 (review — THE BACKWARDS CHAIN): the mirrored run placed the chain
+  // labels right-to-left (LENDER ← FINANCING VEHICLE ← INVOICES) — English
+  // viewers parsed the causal chain backwards, and a label-only reversal
+  // leaves the arrowheads contradicting the text. The chain now ALWAYS
+  // builds left→right in causal order (INVOICES → FINANCING VEHICLE →
+  // LENDER, arrows right-pointing) on every run; the mirrored run keeps
+  // its composition variety via the amount/ALLEGED column + presenter side.
   chain.forEach((label, i) => {
     const e = springTo(0, 1, Math.min(Math.max(rt - 500 - i * 260, 0), 520), 185, 20);
     if (e <= 0.01) return;
@@ -3568,20 +3630,17 @@ export function fraudDocsScene(g: SceneCtx): void {
         ctx.setLineDash([6, 12]);
         ctx.lineDashOffset = -t / 18;
         ctx.beginPath();
-        if (flipFD) {
-          ctx.moveTo(cx - 128, y);
-          ctx.lineTo(cx - gap + 128, y);
-        } else {
-          ctx.moveTo(cx + 128, y);
-          ctx.lineTo(cx + gap - 128, y);
-        }
+        // F14 iteration: the money path always flows LEFT→RIGHT on screen
+        // (invoices → financing vehicle → lender), both runs.
+        ctx.moveTo(cx + 128, y);
+        ctx.lineTo(cx + gap - 128, y);
         ctx.stroke();
         ctx.setLineDash([]);
         // F-18 (verdict report — THE FLOW HAS A DIRECTION): a solid arrowhead
         // at the target end — the accusation chain reads along the money's
         // path on mirrored and straight runs alike.
-        const tipX = flipFD ? cx - gap + 128 : cx + gap - 128;
-        const dirX = flipFD ? -1 : 1;
+        const tipX = cx + gap - 128;
+        const dirX = 1;
         ctx.fillStyle = rgba(PALETTE.down, 0.85);
         ctx.beginPath();
         ctx.moveTo(tipX, y);
@@ -3627,6 +3686,11 @@ export function fraudDocsScene(g: SceneCtx): void {
         // edge (y+92 vs bottom y+74) — the presenter presented the corner
         // shadow, not the exhibit. The aim lands on the edge center (y+60).
         pointAt: { x: flipFD ? W - x0 - 256 : x0 - 24, y: y + 60, w: 280, h: 180, hand: 'point', strength: 0.8 },
+        // U01 (review — THE MUTE CAST): the documents presenter speaks.
+        talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+        wordTimes: g.wordTimes,
+        wordTexts: g.wordTexts,
+        beatT: g.beatT,
       }, 71);
     }
   }
@@ -4232,6 +4296,18 @@ export function returnColumnsScene(g: SceneCtx): void {
   cols.forEach((c, i) => {
     const e = springTo(0, 1, Math.min(Math.max(t - 250 - i * 320, 0), 560), 180, 20);
     if (e <= 0.01) return;
+    // U5 (review — THE 65s STAGE HOLD): on beats after the first, the
+    // NEWEST pillar re-arrives as a visible event — a slide up from the
+    // reserved bay with a settle (the bay converts to the real column).
+    // Pure function of (t, beatT) — scrub-safe.
+    const baySlide = (i === cols.length - 1 && cols.length > 1)
+      ? 1 - easeOutCubic(clamp01((g.beatT - 100) / 500))
+      : 0;
+    if (baySlide > 0) {
+      ctx.save();
+      ctx.translate(0, baySlide * 46);
+      ctx.globalAlpha *= 1 - baySlide * 0.45;
+    }
     const cx = bx0 + pw / 2 + i * (pw + 90);
     const grow = easeOutCubic(clamp01(e));
     const colH = ph * grow;
@@ -4300,12 +4376,15 @@ export function returnColumnsScene(g: SceneCtx): void {
     // always yields around it.
     ctx.strokeStyle = rgba(TONE(c.tone).main, 0.65);
     ctx.lineWidth = 2.5;
+    // U06 iteration: this chip is a MEASURED-FIT element — it must be
+    // allowed to shrink below the global 30px floor or adjacent chips
+    // collide (the floor is for reading text, not for fit-to-pitch chips).
     let tagFs = 28;
-    setFont(ctx, tagFs, 700, FONT_UI);
+    ctx.font = `700 ${tagFs}px ${FONT_UI}`;
     let tagW = ctx.measureText(c.tag.toUpperCase()).width + 44;
     while (tagW > 360 && tagFs > 22) {
       tagFs -= 2;
-      setFont(ctx, tagFs, 700, FONT_UI);
+      ctx.font = `700 ${tagFs}px ${FONT_UI}`;
       tagW = ctx.measureText(c.tag.toUpperCase()).width + 44;
     }
     // F39 (V17 review): the tag travelled with its pillar's own top — a
@@ -4323,6 +4402,7 @@ export function returnColumnsScene(g: SceneCtx): void {
     ctx.fillStyle = TONE(c.tone).main;
     ctx.fillText(c.tag.toUpperCase(), cx, tagY + tagFs + 6);
     ctx.restore();
+    if (baySlide > 0) ctx.restore();
   });
   // the lintel band is protected content — the caption pill always yields
   // (baseY − ph − 70 clears the tallest pillar's head by ~70px)
@@ -4440,6 +4520,11 @@ export function statVersusScene(g: SceneCtx): void {
     hostBody: true,
     parallax: false,
     walkPhase: walking2 ? cross!.phase : undefined,
+    // U01 (review — THE MUTE CAST): the versus presenter speaks.
+    talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+    wordTimes: g.wordTimes,
+    wordTexts: g.wordTexts,
+    beatT: g.beatT,
     ...(contact ? { contact } : {}),
   }, 44);
   declareHostContact('statversus-grip');
@@ -4639,7 +4724,34 @@ export function checklistScene(g: SceneCtx): void {
     // three rows in that budget, so the plate never touches the card.
     const panelY = Math.max(cy - 236, minYDesign, 100);
     const panelH = Math.max(120, Math.min(224, cy - 12 - panelY));
-    drawWorkedExample(g, panelX, panelY, 380, panelH, items.length - 1);
+    // U5 (review — THE 89s STAGE HOLD): the worked example SWAPS with a
+    // directional slide per question (each new question is a new framing),
+    // and the card header gains the film's own 5-cell progress strip —
+    // filled = answered. The checklist visibly advances every beat.
+    {
+      const qDir = ((s.side as string) === 'right') ? -1 : 1;
+      const slide = (1 - easeOutCubic(clamp01((g.beatT - 150) / 500))) * 60 * qDir;
+      ctx.save();
+      ctx.translate(slide, 0);
+      ctx.globalAlpha = 1 - (1 - easeOutCubic(clamp01((g.beatT - 150) / 500))) * 0.35;
+      drawWorkedExample(g, panelX, panelY, 380, panelH, items.length - 1);
+      ctx.restore();
+    }
+    // the answered-progress strip — five cells in the header band, RIGHT
+    // side (F19 iteration: the first placement at cy+100 overlapped the
+    // row-1 numeral's glyph top; the header band right side is clear of
+    // the left-aligned header text and of the items).
+    {
+      const cells = 5;
+      const filled = items.length;
+      const stripW = cells * 46 - 8;
+      const stripX = cx + cw - 64 - stripW, stripY = cy + 62;
+      for (let i = 0; i < cells; i++) {
+        ctx.fillStyle = i < filled ? PALETTE.gold : rgba('#FFFFFF', 0.18);
+        roundRect(ctx, stripX + i * 46, stripY, 38, 8, 4);
+        ctx.fill();
+      }
+    }
   }
 
   if (items.length === 0) {

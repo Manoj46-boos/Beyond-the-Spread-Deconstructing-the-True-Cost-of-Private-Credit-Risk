@@ -222,10 +222,13 @@ export const INK = {
   armNear: [16, 12.5, 10] as [number, number, number],
   /** Far arm taper (keeps the film's 0.66 near/far ratio). */
   armFar: [11, 9, 7] as [number, number, number],
-  /** Near leg taper — the silhouette's spine. */
-  legNear: [20, 16, 12] as [number, number, number],
-  /** Far leg taper. */
-  legFar: [13, 10.5, 8] as [number, number, number],
+  /** Near leg taper — the silhouette's spine. F05 (review — SPINDLY LEGS):
+   *  the working rigs read "big head, wire legs" — the legs take one step
+   *  of mass so the lower body holds the figure's weight (the Becker
+   *  silhouette test: the outline reads as a body, not a coat hanger). */
+  legNear: [23, 18, 13] as [number, number, number],
+  /** Far leg taper (keeps the film's near/far ratio). */
+  legFar: [15, 12, 9] as [number, number, number],
   /** Torso taper: hips → shoulders — the torso carries the mass band. */
   torso: [23, 36] as [number, number],
   /** Head outline stroke. */

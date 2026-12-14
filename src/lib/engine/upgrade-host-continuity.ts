@@ -98,6 +98,13 @@ export function drawSlotHost(
     /** AUDIT-PASS F29 — THE BODY SETTLES: the caller's 0..1 squash envelope
      *  (settleSquash on sentence onsets) applied about the ground contact. */
     squash?: number;
+    /** U01 (review — THE MUTE CAST): the talk envelope + word timings, so
+     *  the slot host's mouth speaks in sync with the narration like the
+     *  hostScene presenter already does. */
+    talk?: number;
+    wordTimes?: number[];
+    wordTexts?: string[];
+    beatT?: number;
   }
 ): void {
   const { W, H, gt, bt, sceneKey, slot, rig } = opts;
@@ -201,6 +208,13 @@ export function drawSlotHost(
   const gazeY = contactTarget
     ? Math.max(-1, Math.min(1, (contactTarget[1] - (groundY - 168 * rigF)) / 320))
     : 0.05;
+  // F18 (review — SUB-THRESHOLD BODY ACTION): at the working rigs (< 2.2)
+  // the contact verb's body read is small — the presenter leans one step
+  // INTO the target so the point reads as intent at feed scale.
+  if (contactTarget && !entrance.walking && exitP === 0 && rigF < 2.2) {
+    const leanDir = slot === 'left' ? 1 : -1;
+    poseOut = { ...poseOut, lean: (poseOut.lean ?? 0) + leanDir * 2.5 };
+  }
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
     pose: poseOut,
     alpha,
@@ -211,6 +225,12 @@ export function drawSlotHost(
     hostBody: true,
     walkPhase: walkPhaseOut,
     briefcase: opts.briefcase || undefined,
+    // U01 (review — THE MUTE CAST): the viseme machinery rides the same
+    // fields the hostScene path passes — the presenter speaks everywhere.
+    talk: opts.talk ?? 0,
+    wordTimes: opts.wordTimes,
+    wordTexts: opts.wordTexts,
+    beatT: opts.beatT,
     // PART-3 R1 (CONTACT IS MANDATORY): the near arm IK-solves onto the
     // scene's hero object as soon as the figure has planted — the walk
     // keeps the body's own arm grammar until then. A carry beat grips the

@@ -693,7 +693,9 @@ export function limb2(
   // C4 FIX (market review §2.1 — THE PIPE-CLEANER READ): the drawn bow
   // gains a floor (1.5) so even near-straight rest limbs carry the drawn
   // curve's life instead of reading as two straight columns.
-  const BOW = Math.max(2.8 * bend, 1.5);
+  // F01 (review — THE ROD-ARM READ): the bow deepens one step so the limb
+  // reads as DRAWN ink with pressure, not as two straight rods.
+  const BOW = Math.max(3.4 * bend, 2.0);
   const n1x = -v1y / L1, n1y = v1x / L1;
   const side1 = (n1x * v2x + n1y * v2y) < 0 ? 1 : -1;
   const n2x = -v2y / L2, n2y = v2x / L2;
@@ -738,10 +740,15 @@ export function limb2(
   // without a joint mass and the seam read as a break in the limb. The
   // gate lowers to 0.32 so every visible bend carries the hinge; the disc
   // stays a hinge hint (0.42×wJ), so straight limbs still stay clean.
-  if (rawBend > 0.32) {
+  // F01 (review — THE ROD-ARM READ): at working rigs the chain
+  // elbow-disc → forearm → wrist-disc → hand read as "beads on a string".
+  // The knuckle gate tightens to a REAL articulation (0.45) and the disc
+  // shrinks to a hinge hint (0.30×wJ): the joint appears only where the
+  // limb visibly bends, and never wider than the bone it joins.
+  if (rawBend > 0.45) {
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.arc(jx, jy, wJ * 0.42 * jointK, 0, Math.PI * 2);
+    ctx.arc(jx, jy, wJ * 0.30 * jointK, 0, Math.PI * 2);
     ctx.fill();
   }
   // PHASE-1 VISUAL AUDIT (Fix 1 — the WRIST TAPER): the end disc was
@@ -750,9 +757,11 @@ export function limb2(
   // (0.46×w1): the forearm now visibly narrows before the hand glyph's
   // mass flares past it — the drawn-character wrist every glyph below
   // inherits for free.
+  // F01 (review): the wrist ball shrinks one more step (0.36×w1) so
+  // forearm, wrist and hand read as ONE continuous limb mass.
   ctx.fillStyle = col;
   ctx.beginPath();
-  ctx.arc(ex, ey, w1 * 0.46 * t1, 0, Math.PI * 2);
+  ctx.arc(ex, ey, w1 * 0.36 * t1, 0, Math.PI * 2);
   ctx.fill();
   return { ex, ey };
 }
@@ -843,7 +852,10 @@ export function handGlyph(
   // caps at 38% of the head's width (F24, V17 review: at the 1.3-1.6 rigs
   // the 45% cap still rendered hands wider than the jaw — the proportion
   // tell. 38% keeps the hand a hand at every certified staging).
-  s = Math.min(s, 70 * 0.38);
+  // F01 (review — THE ROD-ARM READ): the palm cap steps down to 34% of the
+  // head width — with the smaller wrist/knuckle discs the whole arm reads
+  // as one continuous limb instead of rods ending in a ball.
+  s = Math.min(s, 70 * 0.34);
   // P1-2 (100-judge audit, Table 3 — HANDS): the FIST + COUNT glyphs.
   // "Featureless mitts in every pose" / "a withered claw" — and the
   // count poses had nothing to count WITH. The fist: a rounded mass + a
@@ -2084,7 +2096,10 @@ export function drawStickmanV2(
     // shrinks a FURTHER 13% at the working rigs (below 1.4) so the foot
     // never outsizes the shin at the side stagings either — the report's
     // "wedge length −15% at rigs < 1.4".
-    ctx.scale(scale < 1.4 ? 0.74 : 0.85, scale < 1.4 ? 0.74 : 0.85);
+    // F05 (review — UNDERWEIGHT FEET): the shoe takes one step back UP from
+    // the clown-shoe shrink so the foot grounds the figure's mass (the
+    // ground contact is the weight read); still under the pre-C5 size.
+    ctx.scale(scale < 1.4 ? 0.78 : 0.92, scale < 1.4 ? 0.78 : 0.92);
     ctx.fillStyle = col;
     ctx.beginPath();
     // 100-JUDGE VISUAL AUDIT (Fix 1 — THE CLEAN WEDGE): the old four-curve
@@ -2438,11 +2453,15 @@ export function drawStickmanV2(
       // and breaks the collar line (it rides 1.5 units ABOVE the collar
       // band), the blade opens at 7.4 units (~6px of screen width at rig 1)
       // so the film's one owned colour reads in every host frame.
+      // F04 (review — THE ARROW BADGE): at the working rigs the knot+blade
+      // rendered as a small upward arrow pinned to the jacket. The knot
+      // widens to 8.5 units and the blade opens at 10.5 units — a real
+      // tie's proportion, readable as the brand accent at every rig.
       const tieSway = Math.sin(t / 900 + seed * 1.3) * 2.2
         + (r.walkPhase !== undefined ? Math.sin(t / 260 + seed) * 6.5 : 0)
         + (r.smear ?? 0) * 3;
       const knotY = rY(0.995, 0) - 1.5, knotX = rX(0.995, 0);
-      const knotR = idFloor(6.2, 8);
+      const knotR = idFloor(8.5, 11);
       ctx.fillStyle = FIG.tie;
       ctx.beginPath();
       ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
@@ -2465,7 +2484,7 @@ export function drawStickmanV2(
       });
       const tieChain = followChain(t, seed, tieAnchor, { x: 0.12, y: 0.995 }, 13, 14, -0.0002, 0.0011, 0.86);
       const tipX = tieChain[1].x, tipY = tieChain[1].y;
-      taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(7.4, 9), 3.0, FIG.tie);
+      taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(10.5, 13), 4.0, FIG.tie);
       // the blade's centre crease — the silk read
       ctx.strokeStyle = rgba(FIG.tieDeep, 0.75);
       ctx.lineWidth = 1.5;
@@ -2650,10 +2669,15 @@ export function drawStickmanV2(
     let bend: 1 | -1 = r.contact.bend ?? 1;
     let ik = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, bend);
     const elbowY = shY2 + Math.cos((ik.aU * Math.PI) / 180) * U_ARM;
-    if (tLy2 >= shY2 - 2 && elbowY < shY2 - 6) {
+    // F17 (review — ELBOW-UP POINT GEOMETRY): the flip gate only caught
+    // elbows ≥6px ABOVE the shoulder — near-level elbows (the slot host's
+    // long side reaches) kept the dislocated read. The gate widens: any
+    // target at/below the shoulder line (−40px tolerance) whose solved
+    // elbow is not clearly BELOW the shoulder flips to the lower bend.
+    if (tLy2 >= shY2 - 40 && elbowY < shY2 + 2) {
       const ik2 = armIk(shX2, shY2, tLx2, tLy2, U_ARM, L_ARM, (-bend) as 1 | -1);
       const elbowY2 = shY2 + Math.cos((ik2.aU * Math.PI) / 180) * U_ARM;
-      if (elbowY2 >= elbowY) { bend = (-bend) as 1 | -1; ik = ik2; }
+      if (elbowY2 > elbowY) { bend = (-bend) as 1 | -1; ik = ik2; }
     }
     if (rigDist > NATURAL * 1.02) {
       const leanTo = Math.sign(tLx - shX2 || 1) * Math.min(6, (rigDist - NATURAL) * 0.05);
@@ -3553,39 +3577,45 @@ export function drawStickmanV2(
     // hat + band + brim pass the three-second silhouette test.
     ctx.save();
     // the crown — hard felt ABOVE the skull's arc (no clip)
+    // F03 (review — THE PERCHED BERET): the crown was a small dome sitting
+    // ON the skull — at feed scale it read as a sailor cap. The crown
+    // grows one register (30×25 at y −40) so it reads as a real bowler
+    // dome with mass, and the brim widens past the crown's footprint.
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -36, 27, 21, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -40, 30, 25, 0, 0, Math.PI * 2);
     ctx.fill();
     // the crown's sheen — the key light's arc on the upper right
     ctx.strokeStyle = rgba('#FFFFFF', 0.20);
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.ellipse(0, -36, 27, 21, 0, Math.PI * 1.08, Math.PI * 1.52);
+    ctx.ellipse(0, -40, 30, 25, 0, Math.PI * 1.08, Math.PI * 1.52);
     ctx.stroke();
     // the crown's ivory rim — hat and skull separate at every side rig
     ctx.strokeStyle = rgba('#F5F2E9', 0.4);
     ctx.lineWidth = Math.max(1.2, 2.2 / hatS);
     ctx.beginPath();
-    ctx.ellipse(0, -36, 27, 21, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -40, 30, 25, 0, 0, Math.PI * 2);
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
-    const bandH = Math.max(6, 8 / hatS);
+    const bandH = Math.max(7, 9 / hatS);
     ctx.fillStyle = FIG.tie;
-    ctx.fillRect(-24, -26, 48, bandH);
+    ctx.fillRect(-27, -28, 54, bandH);
     ctx.fillStyle = rgba('#FFFFFF', 0.18);
-    ctx.fillRect(-24, -26, 48, Math.max(2, bandH * 0.3));
+    ctx.fillRect(-27, -28, 54, Math.max(2, bandH * 0.3));
     ctx.restore();
     // the brim — the stiff curled rim, just past the skull's width
-    const brimRy = Math.max(6.5, 9 / hatS);
+    // F03: the brim drops below the band and widens past the crown so the
+    // hat's T-silhouette survives the 320px feed.
+    const brimRy = Math.max(8, 11 / hatS);
     ctx.fillStyle = FIG.hair;
     ctx.beginPath();
-    ctx.ellipse(0, -19, 35, brimRy, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, -21, 37, brimRy, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.strokeStyle = rgba('#FFFFFF', 0.18);
     ctx.lineWidth = Math.max(2, 2.6 / hatS);
     ctx.beginPath();
-    ctx.ellipse(0, -19, 35, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
+    ctx.ellipse(0, -21, 37, brimRy, 0, Math.PI * 1.06, Math.PI * 1.55);
     ctx.stroke();
   }
   // 100-JUDGE PANEL / Phase 1 item 4 — CAST BY SILHOUETTE (report §6

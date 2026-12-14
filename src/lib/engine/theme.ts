@@ -61,7 +61,9 @@ export const PALETTE: Palette = {
   // U22: the small description ink lifts one step (#8B93A9 → #9FA9C0) —
   // card descriptions, source tags and kickers read as soft ivory at the
   // feed instead of dissolving into grey mush.
-  inkFaint: '#AAB3CC',
+  // U06 (review — THE FEED TRANSCODE): the smallest ink lifts one more
+  // step (#AAB3CC → #B8C1DC) so 26-30px chips survive the 320px twin.
+  inkFaint: '#B8C1DC',
   // ── glass furniture ──
   // U22 (Market Visual Review defect #11 — DARK-ON-DARK LIFTS ONE STEP):
   // the card fill and border sat one value step above the room — chain
@@ -126,11 +128,19 @@ export const TYPE_FLOOR = 40;
 /** The LABEL floor — legends, axis tags, kickers, source tags. */
 export const LABEL_FLOOR = 34;
 /** The hard setFont clamp (was 22). */
-export const SETFONT_FLOOR = 26;
+// U06 (review — THE FEED-SAFETY FLOOR): 26px chips (source tags, worked
+// example rows, rail tags) land at 8-9px on the 320px feed twin —
+// borderline. The floor rises to 30 so the smallest reading text survives
+// the transcode at every staging.
+export const SETFONT_FLOOR = 30;
 
 export function typeFloorWarn(site: string, size: number): void {
-  if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined') {
-    console.warn(`[theme] TYPE_FLOOR clamp at ${site}: text wanted <${size}px>`);
+  // F21 (review — THE WARNING SPAM): the Kaggle render runs with NODE_ENV
+  // unset, so every clamp call printed a warning line — thousands per
+  // render. The warning fires ONCE per process (still visible in dev).
+  if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined' && !(globalThis as { __tfWarned?: boolean }).__tfWarned) {
+    (globalThis as { __tfWarned?: boolean }).__tfWarned = true;
+    console.warn(`[theme] TYPE_FLOOR clamp at ${site}: text wanted <${size}px> (further clamps suppressed)`);
   }
 }
 
@@ -640,12 +650,17 @@ export function scenePlate(
   }
   // the FLOOR BAND — the stage plane under the figures (deeper, with a
   // thin horizon catch-light the key light paints)
+  // F22 (review — THE LOWER-THIRD MUD): this plate band stacked with the
+  // stage world's own floor plane (paintBg → drawStageWorld) — the lower
+  // third carried stacked whisper gradients and read as mud at the feed
+  // twin. The band halves: the stage floor owns the ground, the plate
+  // only seats it.
   {
     const bandTop = H * 0.66;
     const fg = ctx.createLinearGradient(0, bandTop, 0, H);
     fg.addColorStop(0, rgba(PALETTE.shadow, 0));
-    fg.addColorStop(0.4, rgba(PALETTE.shadow, 0.20));
-    fg.addColorStop(1, rgba(PALETTE.shadow, 0.34));
+    fg.addColorStop(0.4, rgba(PALETTE.shadow, 0.10));
+    fg.addColorStop(1, rgba(PALETTE.shadow, 0.17));
     ctx.fillStyle = fg;
     ctx.fillRect(0, bandTop, W, H - bandTop);
     // the horizon catch-light — one warm line where the wall meets the floor

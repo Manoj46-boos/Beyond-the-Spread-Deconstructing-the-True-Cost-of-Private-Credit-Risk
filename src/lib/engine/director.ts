@@ -25,7 +25,7 @@ import { resetFigureRegistry } from './scale-law';
 import { setFrameContext, resetOccupancy, familyOf } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
 import { Stickman, POSES, blendPose, type Pose } from './stickman';
-import { drawStickmanV2 } from './stickman-v2';
+import { drawStickmanV2, talkAt } from './stickman-v2';
 // Visual Quality Review (U2): run-persistent slot host, presence floor.
 import { slotPropsFor, slotRig, drawSlotHost } from './upgrade-host-continuity';
 import {
@@ -1189,7 +1189,11 @@ export function drawFrame(
       // Selection is a pure hash of the sentence id; the first 300ms of a
       // sentence BLENDS in (no pose snap). Scrub-safe.
       const sentStartLocal = activeSent ? Math.max(0, activeSent.startMs - beat.startMs) : 0;
-      const cycPool = [baseH, { ...POSES.present }, { ...POSES.count2 }];
+      // F06 (review — THE FIST-AT-CHIN IDLE): the cycle's third pose was
+      // count2 — the far fist parked at the chin like a microphone. The
+      // slot cycles to talkC instead: a low, symmetric-register talking
+      // gesture that never lifts a hand to the face.
+      const cycPool = [baseH, { ...POSES.present }, { ...POSES.talkC }];
       const cycPick = Math.floor(hashStr(String(activeSent?.lineId ?? String(sceneNow.sceneKey ?? ''))) * 3) % 3;
       const cycK = easeOutCubic(clamp01((bt - sentStartLocal) / 300));
       const poseCycle = cycK > 0 ? blendPose(baseH, cycPool[cycPick], 0.85 * cycK) : baseH;
@@ -1328,6 +1332,12 @@ export function drawFrame(
         // the settle amplitude doubles-and-a-half (capped at the walk's own
         // 12% feed register) so the settle READS at 1080p and at the twin.
         squash: Math.min(0.12, (1 - settleSquash(bt - sentStartLocal).sy) * 2.5),
+        // U01 (review — THE MUTE CAST): the slot host speaks in sync with
+        // the narration — the same fields the hostScene path passes.
+        talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+        wordTimes: g.wordTimes,
+        wordTexts: g.wordTexts,
+        beatT: g.beatT,
       });
     }
   }
@@ -1377,7 +1387,14 @@ export function drawFrame(
       // colored mini-pills are replaced by ONE readable identity element —
       // a hairline tape rule, the chapter's own label in readable type,
       // and a gold tick walking the rule (pure function of t, scrub-safe).
-      drawRoomRailQuiet(ctx, 1920, 1080, rf, opts.channelName, beat.chapter, t);
+      // F15 (review — THE TRIPLE LOCKUP): the data scenes draw their own
+      // serif headline — the rail tag stands down on those frames so the
+      // top band reads as one identity system, not three stacked lockups.
+      const NO_HEADLINE_TYPES = new Set([
+        'host', 'bigText', 'stampCard', 'quoteCard', 'commentPrompt', 'endScreen', 'takeaways',
+      ]);
+      drawRoomRailQuiet(ctx, 1920, 1080, rf, opts.channelName, beat.chapter, t,
+        NO_HEADLINE_TYPES.has(String(beat.beat.scene.type)));
       // P2 U12 (ONE DESIGNED ROOM PER CHAPTER FAMILY): the wall object, the
       // horizon prop and the desk surface — the fundSplit grade — land right
       // after the rail, same screen-space call site, same fixed relationship
