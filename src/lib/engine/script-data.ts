@@ -729,6 +729,19 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['FALSE COLLATERAL', 'BREAKS MODELS'],
           sub: 'no covenant prices deliberate deception',
           tone: 'down',
+          // PART-2 FIX (F-14 — THE SPARSE STATEMENT): the film's scariest
+          // claim shipped on its emptiest frame (lower-left third bare
+          // navy, verified ~885s). The statement now carries the film's own
+          // alleged pair as its payoff field — the two numbers the chapter
+          // is about, drawn by the certified clip-proof payoff renderer.
+          dotPayoff: {
+            total: 11, gold: 0, kind: 'bars',
+            label: 'the alleged register — charged, not convicted',
+            bars: [
+              { label: 'First Brands — $9bn+ alleged', v: 9 },
+              { label: 'Tricolor — $1.9bn alleged', v: 1.9 },
+            ],
+          },
         }),
       },
       {
@@ -817,7 +830,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('maturityWall', 'c8-wall', {
           mode: 'build',
           title: 'The maturity schedule — one sample, not the market',
-          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600],
+          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [495, 640],
           caption: '32 public BDCs · $112.2bn principal · as of 31 March 2026',
           bars: [
             { label: '2026', pct: 13, tone: 'gold' },
@@ -832,7 +845,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is a meaningful sample. It is not the whole market. And a maturity is not automatically a default.',
         pauseAfter: 600,
-        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [388, 600], title: '', caption: 'a meaningful sample — not the whole market' }),
+        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [495, 640], title: '', caption: 'a meaningful sample — not the whole market' }),
       },
       {
         vo: 'A healthy borrower may refinance normally. A weaker one may pay a higher spread. Another may need an extension, fresh sponsor equity or a more complicated restructuring. Only a subset may fail.',

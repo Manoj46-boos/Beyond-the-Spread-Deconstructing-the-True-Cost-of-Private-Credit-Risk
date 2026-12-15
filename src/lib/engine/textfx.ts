@@ -789,9 +789,16 @@ export function drawChapterCard(
     // when the card ended, on every transition. The walk now fits the
     // window (700ms): he plants fully on-frame before the dissolve.
     const w = walkIn(t, -90, 150, 700, arrivePose, 1.15, 3);
+    // PART-2 FIX (F-06 — THE TWO-BANKER HAND-OFF): the card rides 900ms into
+    // the chapter's first beat while the real host walk-in starts at ~250ms
+    // — for ~0.4s TWO bankers were on screen (the card's guide ghosting out
+    // beside the arriving presenter, verified 112.3s). The guide now
+    // dissolves at the card's 520-680ms mark, BEFORE the real host finishes
+    // arriving: one figure per frame at the hand-over, card timing unchanged.
+    const walkerFade = clamp01(1 - Math.max(0, t - 520) / 160);
     // F45 (V17 review): ground 900 sat in the caption band; 872 keeps the
     // guide on the card's lower lane, clear of the reserved zone.
-    drawStickmanV2(ctx, w.x, sy + 30, 1.15, t, { pose: w.pose, alpha: a, look: 0.9, scarf: true }, 3);
+    drawStickmanV2(ctx, w.x, sy + 30, 1.15, t, { pose: w.pose, alpha: a * walkerFade, look: 0.9, scarf: true }, 3);
     ctx.restore();
   }
   ctx.restore();

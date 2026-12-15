@@ -520,8 +520,13 @@ export function stampCardScene(g: SceneCtx): void {
     // v8.1 recheck: the mark sat at cx+250 — inside the word's extent,
     // its strokes striking the letterforms. It clears the stamp frame
     // entirely (frame edge is cx + tw/2 + 60).
-    const cxx = cx + tw / 2 + 130;
-    const cyy = cy + 40;
+    // PART-2 FIX (F-13 — THE DETACHED VERDICT MARK): the mark sat at
+    // frame-edge + 130 — on wide stamps a small floating dash far from any
+    // object (verified 984s, 1064s). It anchors to the stamp frame's own
+    // top-right corner and overlaps the border, reading as the rubber
+    // stamp's own annotation (the same attachment the ALLEGED plate uses).
+    const cxx = cx + tw / 2 + 66;
+    const cyy = cy - 104;
     if (verdict === 'up') {
       ctx.strokeStyle = PALETTE.up;
       ctx.lineWidth = 14;

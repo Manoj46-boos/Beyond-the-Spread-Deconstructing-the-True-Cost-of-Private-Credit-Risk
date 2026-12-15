@@ -28,12 +28,16 @@ import { Stickman, POSES, blendPose, type Pose } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
 // Visual Quality Review (U2): run-persistent slot host, presence floor.
 import { slotPropsFor, slotRig, drawSlotHost } from './upgrade-host-continuity';
+// PART-5 UPGRADE A — THE ANNOTATOR PASS: the host draws on the hero object
+// during long data holds (the measured 2.2s frozen windows). Env-gated so
+// before/after evidence renders come from the same engine.
+import { annotatorWants, drawAnnotatorPass } from './upgrade-annotator';
 import {
   hostScene, letterRevealScene, chainFlowScene, statCardsScene, statVersusScene, chipsRowScene,
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
-  returnColumnsScene, checklistScene, chainFlowTarget,
+  returnColumnsScene, checklistScene, chainFlowTarget, keepOnScreenX,
 } from './scenes-credit';
 // A5: the statCards row layout is shared — the scene draws from it and the
 // director computes the presenter's contact target from the same numbers.
@@ -1356,11 +1360,28 @@ export function drawFrame(
       const sameRunNext = nextGroupP2
         ? ((tl.beats[nextGroupP2.beatIdx].beat.scene as { sceneKey?: string }).sceneKey ?? '') === sceneKeyStr
         : false;
-      const exitPEff = sameRunNext ? 0 : (camState.exitCharP ?? 0);
+      // PART-2 FIX (F-01 — THE EMPTY HAND-OFF FRAME): at a run's end the
+      // character walked OUT during the last ~420ms while the next group's
+      // statement slam only lands ~350ms in — the hand-off rendered a
+      // near-empty room at full attention (verified ch0 21.1s). When the
+      // next group is a STATEMENT scene the presenter HOLDS his mark to the
+      // cut; the slam itself is the change (cut-on-motion, the Becker/
+      // Kurzgesagt grammar — never dead air before a beat change).
+      const nextSceneType = nextGroupP2
+        ? String((tl.beats[nextGroupP2.beatIdx].beat.scene as { type?: string }).type ?? '')
+        : '';
+      const STATEMENT_NEXT = nextSceneType === 'bigText' || nextSceneType === 'stampCard';
+      const exitPEff = sameRunNext || STATEMENT_NEXT ? 0 : (camState.exitCharP ?? 0);
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
-        slot: slotEff as 'left' | 'right', hostX: (seatOverride ?? hx) + walkShift, rig, pose: poseH4,
+        // PART-2 FIX (F-08 — THE EDGE-CLIPPED SEAT): a declared seat plus the
+        // hero camera truck could push the body envelope past the frame
+        // (loanTicket intro ~186s: body bisected). The seat clamps with the
+        // scenes' keepOnScreenX law (margin = half body + 40) BEFORE the
+        // walk shift is added.
+        slot: slotEff as 'left' | 'right',
+        hostX: keepOnScreenX((seatOverride ?? hx), 110 * rig + 40) + walkShift, rig, pose: poseH4,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
         exitP: exitPEff,
@@ -1379,6 +1400,27 @@ export function drawFrame(
         wordTexts: g.wordTexts,
         beatT: g.beatT,
       });
+      // PART-5 UPGRADE A — THE ANNOTATOR PASS: on long data holds the host's
+      // hand draws a gold circle / underline ON the hero object (the declared
+      // hostTarget), keyed to the RUN clock so cap seams never replay it.
+      // BTA_BEFORE=1 renders the un-upgraded film for evidence pairs.
+      const annotD = beat.endMs - tl.beats[group.beatIdx].startMs;
+      if (process.env.BTA_BEFORE !== '1' && hostTarget
+        && annotatorWants(String(sceneNow.type), runT)
+        && (groupDur - gt) > 600) {
+        drawAnnotatorPass(ctx, {
+          x: hostTarget[0],
+          y: hostTarget[1],
+          // PART-2 (panel round-2): on statCards the ring hugs the numeral —
+          // the 150px ring's left arc crossed the card's own text line.
+          rx: String(sceneNow.type ?? '') === 'statCards' ? 112 : 150,
+          ry: String(sceneNow.type ?? '') === 'statCards' ? 64 : 92,
+          gt: runT,
+          sceneKey: sceneKeyStr,
+          seamIdx,
+          sceneType: String(sceneNow.type ?? ''),
+        });
+      }
     }
   }
   // MARKET VISUAL REVIEW B4 (FURNITURE THAT READS AS ARTIFACTS): the

@@ -173,17 +173,30 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
 //     chapter MP4s concat losslessly into the full film;
 //   • same output — identical frames, same duration, same encode settings.
 // `--mode pipe` keeps the old streaming path for small test renders.
-const mode = arg('mode', 'frames');
-const resume = process.argv.includes('--resume');
-if (mode === 'pipe') {
-  const ff = spawn('ffmpeg', [
-    '-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
-    '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
-    '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath,
-  ], { stdio: ['pipe', 'inherit', 'inherit'] });
+  const mode = arg('mode', 'frames');
+  const resume = process.argv.includes('--resume');
+  // QC speed path: stream raw BGRA frames into ffmpeg (rawvideo demuxer) —
+  // skips the per-frame PNG encode (~2x faster wall clock, identical pixels).
+  // Default (PNG image2pipe) is untouched.
+  const rawPipe = process.argv.includes('--raw');
+  if (mode === 'pipe') {
+    const ffArgs = rawPipe
+      ? ['-y', '-f', 'rawvideo', '-pix_fmt', 'bgra', '-s', `${W}x${H}`, '-r', String(FPS), '-i', '-',
+         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', crf,
+         '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath]
+      : ['-y', '-f', 'image2pipe', '-framerate', String(FPS), '-i', '-',
+         '-c:v', 'libx264', '-preset', 'medium', '-crf', crf,
+         '-pix_fmt', 'yuv420p', '-movflags', '+faststart', outPath];
+    const ff = spawn('ffmpeg', ffArgs, { stdio: ['pipe', 'inherit', 'inherit'] });
 
   let n = 0;
   const t0 = Date.now();
+  // raw path: an 8.3MB BGRA frame per write — honor stdin backpressure so
+  // the node process never buffers the whole film in RAM.
+  const writeFrame = (buf) => new Promise((res) => {
+    if (ff.stdin.write(buf)) res();
+    else ff.stdin.once('drain', res);
+  });
   // REVIEW FIX (U1/C3 — THE SHIP GATE): a scene drawer that throws renders
   // an empty room and is only logged in director.sceneRenderErrors — the
   // film used to ship with dead beats. The render now FAILS (exit 1) if
@@ -191,7 +204,7 @@ if (mode === 'pipe') {
   const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
   for (let f = f0; f <= f1; f++) {
     drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
-    ff.stdin.write(canvas.toBuffer('image/png'));
+    await writeFrame(rawPipe ? canvas.toBuffer('raw') : canvas.toBuffer('image/png'));
     n++;
     if (n % 500 === 0) {
       const rate = n / ((Date.now() - t0) / 1000);
