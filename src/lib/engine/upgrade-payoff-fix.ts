@@ -91,7 +91,7 @@ export function drawDotPayoffFixed(
   // left 55% of the stage under the statement (design x 190..1140).
   const bandTop = H * 0.585 + 34;
   const bandH = Math.max(72, captionSafeY(H * 0.80, 34) - 64 - bandTop);
-  const bandX0 = 190, bandX1 = 1140;
+  const bandX0 = 190, bandX1 = 1240; // P6: the payoff band widens past the old 1140
   const cols = Math.min(50, Math.max(10, Math.round((bandX1 - bandX0) / 19)));
   const rows = Math.ceil(totalDots / cols);
   const pitchX = (bandX1 - bandX0) / cols;
@@ -105,13 +105,19 @@ export function drawDotPayoffFixed(
     // film's own glass-and-gold grammar, rising with the house spring.
     // The bars own the whole payoff band (652..788) — the dot field's label
     // row stands down for chart kinds (the bars carry the figures).
+    // UPGRADE-PACK P6 — THE PAYOFF OWNS ITS BAND: the shipped 92px/190px
+    // bars rendered as a footnote under a 118px serif statement — the
+    // "evidence" the beat exists to show was the frame's weakest mass. The
+    // bars now rise to 148px on a 256px column and span the full payoff
+    // band (190..1240): the statement's evidence reads as a first-class
+    // chart, not a caption decoration.
     const bars = payoff.bars.slice(0, 3);
     const maxV = Math.max(...bars.map((b) => b.v), 1);
     const span = bandX1 - bandX0;
     const slotW = span / bars.length;
-    const barW = Math.min(190, slotW * 0.42);
+    const barW = Math.min(256, slotW * 0.56);
     const baseYb = 744;
-    const barMax = 92;
+    const barMax = 148;
     ctx.save();
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
     ctx.lineWidth = 2.5;
@@ -133,11 +139,11 @@ export function drawDotPayoffFixed(
       roundRect(ctx, cx - barW / 2, baseYb - bh, barW, bh, 8);
       ctx.fill();
       // the value — on the bar's head for short bars, INSIDE the cap for
-      // tall ones (a label above a 92px bar would graze the statement's
+      // tall ones (a label above a 148px bar would graze the statement's
       // own underline band at y 632).
       setFont(ctx, 36, 700, FONT_UI);
       ctx.textAlign = 'center';
-      if (bh > 64) {
+      if (bh > 110) {
         ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
         ctx.fillText(String(b.v), cx, baseYb - bh + 44);
       } else {

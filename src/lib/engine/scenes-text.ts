@@ -142,7 +142,11 @@ export function bigTextScene(g: SceneCtx): void {
   // frame instead of a cut.
   const drawBlock = (dx: number, alphaMul: number): void => {
     lines.forEach((ln, i) => {
-      const ap = clamp01((t - 80) / 260);
+      // UPGRADE-PACK P9 — THE SLAM CUTS ITS AIR: the block snapped at
+      // 80+260ms and the statement group opened on ~0.4s of bare room
+      // (verified 21.6s). The words now start landing at 40ms and are solid
+      // by ~240ms — the hard cut carries the slam with almost no dead frame.
+      const ap = clamp01((t - 40) / 200);
       if (ap <= 0 || alphaMul <= 0) return;
       ctx.save();
       ctx.globalAlpha = ap * alphaMul;
@@ -198,7 +202,7 @@ export function bigTextScene(g: SceneCtx): void {
       ctx.restore();
     });
   };
-  const SMEAR = t >= 340 && t < 380; // the frame the block lands (ap completes at 340)
+  const SMEAR = t >= 240 && t < 280; // the frame the block lands (P9: ap completes at ~240)
   drawBlock(SMEAR ? W * 0.015 : 0, SMEAR ? 0.35 : 0); // the motion-blur ghost, UNDER
   drawBlock(0, 1); // the solid block
   // AUDIT-2 / §10.4: the impact triple's visible members — ring + glow
@@ -212,9 +216,9 @@ export function bigTextScene(g: SceneCtx): void {
   // supportive underline
   // PHASE-0 round 2: the underline sits at 0.62H between line 2 (0.50H)
   // and the host (0.672H) — the three-element stack leaves no 20% gap.
-  // U-09 (F-12): the underline draws at 900ms (was 1500) — the second
+  // U-09 (F-12): the underline draws at 650ms (P9: was 900) — the second
   // event of the statement lands inside the market's 2.5–4s event bar.
-  const up2 = clamp01((t - 900) / 700);
+  const up2 = clamp01((t - 650) / 700);
   // MARKET REVIEW A4 (THE RULE BECOMES AN OBJECT): the underline was a bare
   // gold rule the host's fingertip hovered beside — the "stick balancing a
   // stick" read. The rule now ends in a gold end-cap knob the fist WRAPS,
@@ -320,7 +324,9 @@ export function bigTextScene(g: SceneCtx): void {
   // as cropped, washed type with no character. The gate moves to the group
   // clock (g.sceneT), matching the camera; the landing squash below keeps
   // the per-beat slam.
-  const hp = g.sceneT < 900 ? 0 : 0.85 + 0.15 * clamp01((g.sceneT - 900) / 180);
+  // P9: arrival 900 → 600ms — the presenter lands inside the event bar
+  // with the underline, not a second after it.
+  const hp = g.sceneT < 600 ? 0 : 0.85 + 0.15 * clamp01((g.sceneT - 600) / 160);
   if (hp > 0) {
     // U5 (Visual Quality Review F11/F5): the statement host PERFORMS the
     // verdict — presence band 1.55 on the quoteCard-certified ground
@@ -1410,8 +1416,11 @@ export function commentPromptScene(g: SceneCtx): void {
     if (x + halfBW > hostLeftEdge - 20) return; // the row is full — the comment stays in the VO, never prints under the host
     rowX[row] = x + halfBW + 28;
     // F-22c (verdict report — THE DENSITY FLOOR): the bubble rows lift to
-    // 0.47/0.61 — the band above the one-row caption pill stops idling.
-    const y = H * (0.47 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
+    // 0.505/0.645 — UPGRADE-PACK P8: the shipped 0.47 row put each bubble's
+    // top edge (y−34) straight onto the wrapped sub's second line (its
+    // descenders reach ~0.47H), printing the comment card THROUGH the sub's
+    // tail. The rows drop below the sub's wrap envelope: no shared pixels.
+    const y = H * (0.505 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
     const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
     ctx.globalAlpha = bp * 0.95;
@@ -1828,7 +1837,7 @@ export function endScreenScene(g: SceneCtx): void {
   // pointing gesture sells it. Geometry-checked: clears the teaser card
   // (ends y≈659), the host (x≥785). (P2-3: the coins it used to clear are gone.)
   {
-    const ap = clamp01((t - 1400) / 600);
+    const ap = clamp01((t - 600) / 600); // U10: the WATCH NEXT arrow lands inside the first second (was 1400ms) — the click mechanism is on screen before the viewer decides to leave
     if (ap > 0) {
       ctx.save();
       ctx.globalAlpha = ap;
@@ -1916,7 +1925,7 @@ export function endScreenScene(g: SceneCtx): void {
   // A quiet channel-mark + subscribe line occupies it without fighting the
   // pill or YouTube's right-zone elements.
   {
-    const sp = clamp01((t - 2200) / 700);
+    const sp = clamp01((t - 1000) / 700); // U10: the subscribe line lands at 1s (was 2200ms) — both end-screen affordances sit inside the event bar
     if (sp > 0) {
       ctx.save();
       ctx.globalAlpha = sp * 0.95;

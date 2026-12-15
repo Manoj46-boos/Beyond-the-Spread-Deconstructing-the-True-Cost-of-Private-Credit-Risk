@@ -363,11 +363,15 @@ export function hostScene(g: SceneCtx): void {
   // board's series now rotates through three per-kind shapes keyed to the
   // run's own sceneKey hash, so consecutive host beats present different
   // data shapes (the label keeps its truthful chapter semantics).
+  // UPGRADE U5 — THE BOARD ROTATES PER BEAT: the variant hash now mixes the
+  // beat index with the sceneKey, so consecutive host beats inside one run
+  // present different chart shapes (the shipped hash was per-run, which
+  // still repeated across a chapter's host beats).
   // FIX (THE FRACTIONAL-HASH CRASH): hashStr returns a FLOAT in [0,1) —
   // `hashStr(...) % 3` stayed fractional, SERIES[fraction] was undefined,
   // and the swallowed scene exception blanked EVERY no-numeral host beat
   // past its first second (ch3/ch8 host frames). Floor the bucket.
-  const boardVar = Math.floor(hashStr(String(g.beat.scene.sceneKey ?? 'host')) * 3) % 3;
+  const boardVar = Math.floor(hashStr(String(g.beat.scene.sceneKey ?? 'host') + ':' + String(g.beatIdx ?? 0)) * 3) % 3;
   const SERIES: Record<string, number[][]> = {
     gate: [
       [0.30, 0.40, 0.50, 0.62, 0.44, 0.36, 0.55, 0.72, 0.88], // rise, gate dip, recover
@@ -465,6 +469,13 @@ export function hostScene(g: SceneCtx): void {
     // U-04: the board's own data — accrual knee (PIK chapters), mini-bars
     // (risk chapters) or the gate dip (market chapters); UPGRADE C: three
     // shapes per kind, picked by the run's sceneKey hash.
+    // UPGRADE U5 — THE BEAT'S OWN NUMBERS ARE THE CHART: when the beat
+    // carries numeric hostChips, the invented sparkline retires and the
+    // chart plane draws the chips' own values as the payoff-bars grammar
+    // (two columns, value on the head, label under the baseline, the same
+    // draw-on clock as the pen). The board now argues the beat's data, not
+    // set dressing. Benchmarks: props carry the beat's own numbers (U5).
+    const chartChips = hostChips.filter((c) => /\d/.test(c.big)).slice(0, 2);
     const vals = (SERIES[boardKind] ?? SERIES.gate)[boardVar];
     const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
     const pyTop = consoleY + 58, pyBase = baseY - 8;
@@ -479,8 +490,9 @@ export function hostScene(g: SceneCtx): void {
     const drawP = clamp01((t - 1200) / 900);
     // F-A3: on the DEFAULT MIX board the bars ARE the chart — the gate-dip
     // sparkline no longer draws through them (the two encodings printed
-    // over each other on every mix board frame).
-    if (boardKind !== 'mix') {
+    // over each other on every mix board frame). U5: the sparkline also
+    // stands down whenever the beat's own numeric chips own the chart.
+    if (boardKind !== 'mix' && chartChips.length === 0) {
     ctx.strokeStyle = PALETTE.gold;
     ctx.lineWidth = 4.5;
     ctx.lineCap = 'round';
@@ -532,6 +544,42 @@ export function hostScene(g: SceneCtx): void {
         ctx.fill();
       });
     }
+    // UPGRADE U5 — THE CHIPS' OWN BAR CHART: the beat's numeric chips draw
+    // as two columns on the chart plane (gold lead / teal second), rising
+    // with the pen clock. PANEL-FIX R2: the bar band caps at consoleY+78 —
+    // 20px under the board title's baseline, so a full-height bar can never
+    // touch the title — and the value prints INSIDE the bar head (dark on
+    // gold / white on teal) once the column is tall enough to carry it.
+    if (chartChips.length > 0) {
+      const maxC = Math.max(...chartChips.map((c) => parseFloat(String(c.big).replace(/[^0-9.]/g, '')) || 0), 1);
+      const slotC = (px1 - px0) / chartChips.length;
+      const bwC = Math.min(150, slotC * 0.44);
+      const bhMax = pyBase - (consoleY + 78);
+      chartChips.forEach((c, ci) => {
+        const vC = parseFloat(String(c.big).replace(/[^0-9.]/g, '')) || 0;
+        const bhC = Math.max(10, bhMax * (vC / maxC)) * drawP;
+        const bxC = px0 + slotC * (ci + 0.5);
+        ctx.globalAlpha = op;
+        ctx.fillStyle = rgba(PALETTE.shadow, 0.35);
+        roundRect(ctx, bxC - bwC / 2 - 2, pyBase - bhC + 4, bwC + 4, bhC, 6);
+        ctx.fill();
+        ctx.fillStyle = ci === 0 ? PALETTE.gold : PALETTE.up;
+        roundRect(ctx, bxC - bwC / 2, pyBase - bhC, bwC, bhC, 6);
+        ctx.fill();
+        // PANEL-FIX R3 (B1): the bar carries only its VALUE (inside the
+        // head when tall) — the labels live in the restored bottom chip
+        // band, so a bar label and a chip can never overprint again.
+        setFont(ctx, 30, 700, FONT_UI);
+        ctx.textAlign = 'center';
+        if (bhC > 52) {
+          ctx.fillStyle = ci === 0 ? '#1F1600' : '#FFFFFF';
+          ctx.fillText(String(c.big), bxC, pyBase - bhC + 34);
+        } else {
+          ctx.fillStyle = ci === 0 ? PALETTE.goldDisplay : PALETTE.upVivid;
+          ctx.fillText(String(c.big), bxC, pyBase - bhC - 12);
+        }
+      });
+    }
     // U-04 PIK variant: the flat cash line the accrual curve diverges from
     if (boardKind === 'pik') {
       ctx.strokeStyle = rgba(PALETTE.up, 0.75);
@@ -549,6 +597,10 @@ export function hostScene(g: SceneCtx): void {
     // band (big value + label, the house chip grammar) — the presenter
     // physically holds the beat's numbers, not set dressing.
     if (hostChips.length > 0) {
+      // U5: the bottom band keeps only what the chart does not already
+      // carry — non-numeric chips (qualitative states like "HIGH") still
+      // draw in the band when the numeric chips own the chart plane.
+      const bandSrc = hostChips; // PANEL-FIX R3: the band keeps ALL chips (values + qualitative states)
       // F-A3 (rev 2): the chip is a 58px cell seated in the board's bottom
       // 66px band (the same band the chart plane lifts for) — the big value
       // and BOTH label rows now live INSIDE the cell, never spilling past
@@ -559,7 +611,7 @@ export function hostScene(g: SceneCtx): void {
       // "reference + compensation"). The cell grows to 74px and the rows
       // separate to a readable 40/62 rhythm.
       const chipY = consoleY + consoleH - 74;
-      const shown = hostChips.slice(0, 2);
+      const shown = bandSrc.slice(0, 2);
       // FIX (market review — THE CLIPPED BOARD CHIP): the chip boxes were a
       // FIXED split of the board width, so labels longer than the cell
       // printed past the box edge and clipped ("liquidation recoveries <25%
@@ -1047,41 +1099,39 @@ export function letterRevealScene(g: SceneCtx): void {
   // glyph — the fist kisses the "%" from the right flank and the press
   // shadow seals the junction, so the hero number stays readable.
   {
-    const hp = clamp01((t - (mode === 'gate' ? 2350 : 900)) / 480);
-    // F-A2 (market verdict): the distribution beat's second presenter stood
-    // ON the 9.2% hero numeral under the live camera (keepOnScreenX pulls
-    // him into the glyphs no matter the design offset). The letter, the
-    // numeral, the strips and the stamp carry this beat alone — the extra
-    // figure is retired instead of re-tuning a collision that returns with
-    // every camera state.
-    if (hp > 0 && mode !== 'gate' && false) {
-      const pose = Stickman.poseAt(Math.max(0, t - 900), { gesture: 'count1', speaking: false, seed: 21 });
-      const bx = W * 0.657, by = H * 0.42;
-      setFont(ctx, 140, 700, FONT_DISPLAY);
-      const halfBig = Math.min(120, ctx.measureText(String(s.big ?? '')).width / 2);
-      const hostXd = keepOnScreenX(1705, 110);
-      drawStickmanV2(ctx, hostXd, H * 0.66, 2.0, t, {
+    // UPGRADE-PACK B4 — THE DISTRIBUTION CONTINUITY: the film's second scene
+    // retired its presenter entirely (the shipped block is dead code,
+    // `&& false`) — the cold open established a banker and the very next
+    // beat dropped him. The host now WALKS IN from the right and takes the
+    // lane BETWEEN the letter (right edge 1038) and the hero numeral
+    // (glyph left edge ≈1493): rig 1.42 at ground 0.74H keeps the body
+    // envelope (±156) clear of both, he points at the letter's gripped
+    // edge — the same exhibit the cold open handled — and speaks the beat.
+    // Benchmarks: continuity (no hostless scene after the host is
+    // established); character-to-data contact (point on the letter edge).
+    const hp = clamp01((t - (mode === 'gate' ? 2350 : 250)) / 480);
+    if (hp > 0 && mode !== 'gate') {
+      const arrive = Stickman.poseAt(Math.max(0, t - 700), { gesture: 'present', speaking: false, seed: 21 });
+      const seatD = keepOnScreenX(1270, 160);
+      const walkD = walkIn(t, W + 100, seatD, 700, arrive, 1.42);
+      const pose = walkD.walking ? walkD.pose : arrive;
+      drawStickmanV2(ctx, walkD.x, H * 0.74, 1.42, t, {
         pose,
-        // F-08 (GHOST-FRAME LAW): the presenter never draws below 0.85
-        // alpha — the fade ramp reads as a broken render at feed scale.
-        alpha: hp > 0 ? Math.max(0.85, hp) : 0,
-        look: -0.7,
+        alpha: Math.max(0.85, hp),
+        look: -0.6,
+        gazeY: 0.2,
         scarf: true,
         hostBody: true,
-        // MARKET REVIEW A2 (THE PLANE LAW): no foreground parallax — the
-        // palm presses the numeral, and numeral and host must share one
-        // plane or the drift pulls the hand off the glyph edge.
         parallax: false,
         subject: true,
         figureTag: 'host',
-        // F-05 (THE NUMERAL KEEPS ITS GLYPHS): the fist's glyph mass sat ON
-        // the "%" — the press center was 14px off the glyph edge but the
-        // fist spans ±38px. The brace moves 44px right of the glyph edge
-        // with a POINT hand (fingertip, ~10px mass): the palm presents the
-        // number's flank and every glyph stays readable.
-        contact: { x: bx + halfBig + 44, y: by + 2, hand: 'point', bend: 1 },
+        walkPhase: walkD.walking ? walkD.phase : undefined,
+        talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
+        wordTimes: g.wordTimes,
+        wordTexts: g.wordTexts,
+        beatT: g.beatT,
+        pointAt: { x: lx + lw + 4, y: ly + lh * 0.42, w: 240, h: 160, hand: 'point', strength: 0.8 },
       }, 21);
-      declareHostContact('gate-numeral');
     }
   }
   // the numbers — the big counter (gate: the LEFT column beside the letter;
@@ -1579,11 +1629,26 @@ export function statCardsScene(g: SceneCtx): void {
   // type (0:40) — style drift, not design. The glass card is the family's
   // ONE material; the desk plane retires.
   const plane = 'card' as import('./theme').ValuePlane;
+  // UPGRADE U4a — THE GRIP PRESS: the slot host's fist lands on the lead
+  // card's near edge at ~900ms (the reach settle); the card ANSWERS — a
+  // 0.8° tilt on the same spring family, easing back as the grip holds.
+  // The presenter doesn't just point at the numbers — he holds one, and
+  // the data visibly responds to his weight (character-to-data contact,
+  // the genre's core retention test).
+  const pressK = springTo(0, 1, Math.min(Math.max(t - 900, 0), 420), 170, 16);
+  const pressTilt = -0.014 * pressK;
   cards.forEach((c, i) => {
     // U3 (dead-open law): the row builds fast — 120ms lead, 160ms stagger —
     // so every statCards beat shows its full number row inside ~0.6s.
+    // U9 NOTE (panel round 2): an anticipation pre-dip was implemented and
+    // measured — the counter-movement lands inside the element's fade-in
+    // window (element ≤13% opaque during the dip), so it is invisible at
+    // 30fps and the delayed spring only slowed the certified fast build.
+    // The dip was REVERTED; U9 stays unresolved by measurement, not by
+    // omission (see the audit's final report).
     const e = springTo(0, 1, Math.min(Math.max(t - 120 - i * 160, 0), 420), 180, 20);
     if (e <= 0.01) return;
+    // U4a: the card ANSWERS the host's grip with a tilt (kept from U4a).
     const ch = i === 0 ? 380 : 312; // the lead card owns the frame
     const x = x0 + i * (cw + 70);
     const y = railY - ch + (1 - e) * 40;
@@ -1598,6 +1663,15 @@ export function statCardsScene(g: SceneCtx): void {
       ctx.fill();
       ctx.restore();
     }
+    // U4a: the lead card rotates around its bottom-near corner under the
+    // grip press — the tilt is the card's ANSWER to the held fist.
+    const tiltPivot = Math.abs(pressTilt) > 0.0004 && i === 0;
+    if (tiltPivot) {
+      ctx.save();
+      ctx.translate(x + cw * 0.85, railY);
+      ctx.rotate(pressTilt);
+      ctx.translate(-(x + cw * 0.85), -railY);
+    }
     statCard(ctx, {
       x,
       y,
@@ -1611,6 +1685,7 @@ export function statCardsScene(g: SceneCtx): void {
       t,
       landT: 200 + i * 260,
     });
+    if (tiltPivot) ctx.restore();
   });
 
   if (caption) {
@@ -3649,7 +3724,20 @@ export function fraudDocsScene(g: SceneCtx): void {
     const profP = clamp01((t - 800) / 500);
     if (profP > 0) {
       const pose = Stickman.poseAt(Math.max(0, t - 800), { gesture: 'present', speaking: false, seed: 41 });
-      drawStickmanV2(ctx, flipFD ? keepOnScreenX(W * 0.90, 150) : W * 0.115, H * 0.66, 1.42, t, { // F-25 iteration-2: seat camera-compensated — 0.935 under the +120px push sliced the figure at the frame edge
+      // UPGRADE-PACK A7 — THE MIRRORED SEAT OWNS THE CHAIN'S MEASURED EDGE:
+      // the shipped seat (keepOnScreenX(W*0.90)) parked the presenter's
+      // body envelope ON the LENDER paper's corner and the mid-chain aim
+      // (W − x0 − 256) sent the reach line ACROSS the exhibit's face
+      // (verified 904.7s: arm over the paper, white on white). Seat and aim
+      // now compute from the chain's measured right edge — the body clears
+      // the last paper by 40px and the fingertip lands ON its edge center,
+      // alongside the face, never across it.
+      const chainRightFD = x0 + (n - 1) * gap + 120;
+      const profSeatFD = flipFD
+        ? Math.min(keepOnScreenX(W * 0.90, 150), chainRightFD + 110 * 1.42 + 40)
+        : W * 0.115;
+      const profAimFD = flipFD ? chainRightFD + 18 : x0 - 24;
+      drawStickmanV2(ctx, profSeatFD, H * 0.66, 1.42, t, { // F-25 iteration-2: seat camera-compensated — 0.935 under the +120px push sliced the figure at the frame edge
         pose,
         // F-08 (GHOST-FRAME LAW): no translucent-presenter frames.
         alpha: profP > 0 ? Math.max(0.85, profP) : 0,
@@ -3668,7 +3756,7 @@ export function fraudDocsScene(g: SceneCtx): void {
         // F36 (V17 review): the aim point sat 18px BELOW the paper's bottom
         // edge (y+92 vs bottom y+74) — the presenter presented the corner
         // shadow, not the exhibit. The aim lands on the edge center (y+60).
-        pointAt: { x: flipFD ? W - x0 - 256 : x0 - 24, y: y + 60, w: 280, h: 180, hand: 'point', strength: 0.8 },
+        pointAt: { x: profAimFD, y: y + 60, w: 280, h: 180, hand: 'point', strength: 0.8 },
         // U01 (review — THE MUTE CAST): the documents presenter speaks.
         talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0,
         wordTimes: g.wordTimes,
@@ -3858,30 +3946,47 @@ export function maturityWallScene(g: SceneCtx): void {
     // the column shifts left of the envelope.
     const hostRightM = (s.hostSlot as string | undefined) === 'right';
     const hostXm = hostRightM ? ((s.hostX as number | undefined) ?? 1650) : null;
+    // UPGRADE-PACK P4 — THE MEASURED CALLOUT LANE: the shipped W*0.84 seat
+    // put the 96px numeral's left glyph edge (~1503) ON the teal tower's
+    // right edge (bar 4 spans to ~1530), and the right-aligned "matures
+    // 2026–2028" label crossed the tower's cap. Both now clamp against the
+    // bars' MEASURED right edge — numeral and label live in the lane the
+    // chart leaves free, at every camera state.
+    const bwM4 = 210, gapM4 = 100;
+    const x0M4 = W / 2 - (bars.length * (bwM4 + gapM4) - gapM4) / 2;
+    const barRightM = x0M4 + (bars.length - 1) * (bwM4 + gapM4) + bwM4;
+    // PANEL-FIX R2 (A3 — THE EDGE CLIP): the P4 lane sat the 96px numeral's
+    // glyph box past 1920 under the c8 truck (measured: bbox to x=1919 —
+    // the "%" clipped). The numeral moves INTO THE SKY BAND above the
+    // towers (tower tops top out at y≈326; the numeral's baseline sits at
+    // y=300 — vertical separation makes horizontal overlap impossible),
+    // right-anchored with keepOnScreenX's own margin so no certified
+    // camera clips it.
+    // PANEL-FIX R3 (A3 FINAL): the 96px numeral is WIDER than the lane
+    // between the tower (right edge barRightM) and the camera-safe frame
+    // margin, so every placement traded one collision for another. The
+    // numeral drops to the 80px register (≈190px wide) — it fits the lane
+    // beside the tower at the headline's own y-band — and keepOnScreenX
+    // with the glyph's own margin guarantees no certified camera clips it.
     const bigX = hostXm != null
       ? Math.min(W * 0.868, hostXm - 110 * slotRig((s.hostRig as number) ?? 1.4) - 150)
-      // UPGRADE F2 (independent audit — THE 37% CLIP): W*0.868 under the
-      // c8 truck + drift + reframe stack pushed the 96px numeral past the
-      // right frame edge (the "%" cut in half on every build beat). The
-      // column pulls to W*0.84 so the worst certified camera keeps ~80px
-      // of right margin.
-      : W * 0.84;
+      : keepOnScreenX(Math.max(W * 0.78, barRightM + 115), 110);
     ctx.save();
     ctx.globalAlpha = bp;
-    setFont(ctx, 96, 700, FONT_DISPLAY);
+    setFont(ctx, 80, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.fillText(big, bigX, H * 0.40);
-    setFont(ctx, 26, 400, FONT_UI);
+    setFont(ctx, 30, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.textAlign = 'right';
-    // F-11: shrink-then-fit (was a silent 2-line slice)
-    // F05 (panel hold): the label anchor is CAMERA-COMPENSATED — the
-    // composed camera at the 12s-cap seam still pushed the right-aligned
-    // label past the frame edge (keepOnScreenX law, same as chips/hosts).
-    const labelX = keepOnScreenX(W - 100, 266);
-    fitLines(ctx, bigLabel, 340, 2, 28, 400, FONT_UI, 32).forEach((ln, li) => {
-      ctx.fillText(ln, labelX, H * 0.45 + li * 32);
+    ctx.textAlign = 'center';
+    // the label rides under the numeral, centered on it; the wrap width is
+    // capped so the line's left edge stays right of the measured tower
+    // edge (barRightM + 20) at the certified camera set.
+    const labelX = Math.max(bigX, barRightM + 130);
+    const labelRoom = Math.max(150, Math.min(190, W - 110 - labelX));
+    fitLines(ctx, bigLabel, labelRoom, 2, 30, 400, FONT_UI, 34).forEach((ln, li) => {
+      ctx.fillText(ln, labelX, H * 0.40 + 40 + li * 34);
     });
     ctx.restore();
   }
@@ -4247,8 +4352,15 @@ export function returnColumnsScene(g: SceneCtx): void {
   const zoneL = slotC === 'left' ? hostXc + 110 * hostRigC + 44 : 110;
   const zoneR = slotC === 'right' ? hostXc - 110 * hostRigC - 44 : W - 110;
   const zoneW = zoneR - zoneL;
-  const pw = Math.max(220, Math.min(300, zoneW / n - 70));
-  const ph = 330;
+  // PANEL-FIX R2 (A5 — THE LABEL STILL CUT): at 300px the pillar gave a
+  // 244px wrap width — the 58-char citation needed 5 lines, floored at the
+  // 30px register it did not fit and fitLines ellipsized the tail. Beats
+  // with one or two cards own the zone: their pillars widen to 340px
+  // (wrap 284px — the citation fits 4 lines), and the value/label stack
+  // re-spaces (value head +120/+174, label from +208, 30px pitch) so four
+  // lines end 32px above the plinth — full text, no ellipsis, no crowding.
+  const pw = Math.max(220, Math.min(340, zoneW / n - 70));
+  const ph = 372; // P5: the taller shaft carries the full wrapped label
   const baseY = H * 0.66;
   const span = n * (pw + 90) - 90;
   const bx0 = slotC ? zoneL + Math.max(0, (zoneW - span) / 2) : W / 2 - span / 2;
@@ -4317,34 +4429,41 @@ export function returnColumnsScene(g: SceneCtx): void {
     ctx.moveTo(cx + pw / 2 - 16, topY + 12);
     ctx.lineTo(cx + pw / 2 - 16, baseY - 12);
     ctx.stroke();
-    // the capital — the index badge at the pillar's head
+    // the capital — the index badge at the pillar's head (raised with the
+    // value: badge bottom 72 clears the value glyph top at ~75)
     ctx.fillStyle = rgba(TONE(c.tone).main, 0.18);
     ctx.beginPath();
-    ctx.arc(cx, topY + 54, 26, 0, Math.PI * 2);
+    ctx.arc(cx, topY + 46, 26, 0, Math.PI * 2);
     ctx.fill();
     setFont(ctx, 26, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = TONE(c.tone).main;
-    ctx.fillText(String(i + 1), cx, topY + 46);
-    // the big value — carried in the pillar head
+    ctx.fillText(String(i + 1), cx, topY + 38);
+    // the big value — carried in the pillar head. PANEL-FIX R2: the value
+    // head rises to +120/+174 so the 4-line label below starts at +208 and
+    // still bottoms out ~32px above the plinth.
     setFont(ctx, i === 2 ? 62 : 58, 700, FONT_DISPLAY);
     const bigLines = c.big.length > 10 ? c.big.split(' vs ') : [c.big];
     bigLines.slice(0, 2).forEach((bl, bi) => {
-      ctx.fillText(bl, cx, topY + 148 + bi * 62);
+      ctx.fillText(bl, cx, topY + 120 + bi * 54);
     });
     // label — inside the shaft, under the value. UG FIX (audit R3): the
     // label started at a fixed topY+236 while two-line values ("8.9% vs
     // 6.1%") occupy through topY+210 — the 23px label printed ON the "6.1%"
     // glyph bottoms (22:10/22:40). The label now starts BELOW the value
     // block's real extent.
-    setFont(ctx, 26, 400, FONT_UI);
+    // UPGRADE-PACK P5 — THE LABEL FITS, NEVER DROPS: the shipped drop-line
+    // guard (`if (ly2 > baseY - 16) return`) silently DELETED the wrapped
+    // label's tail ("BCRED Class I net ·" with "since inception" gone).
+    // PANEL-FIX R2: value head rises to topY+120/+174 and the label starts
+    // at topY+208 on a 30px pitch — four wrapped lines end ~32px above the
+    // plinth inside the 372px pillar: the full citation fits, no ellipsis.
+    setFont(ctx, 30, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    const labelY0 = topY + 148 + bigLines.length * 62 + 10;
-    fitLines(ctx, c.label, pw - 56, 3, 26, 400, FONT_UI, 32).forEach((ln, li) => {
-      // F39 (V17 review): on a short pillar the label's third line fell
-      // below the plinth into the tick band. Lines clamp above the baseline.
+    const labelY0 = topY + 208;
+    fitLines(ctx, c.label, pw - 56, 4, 30, 400, FONT_UI, 30).forEach((ln, li) => {
       const ly2 = labelY0 + li * 30;
-      if (ly2 > baseY - 16) return;
+      if (ly2 > baseY - 12) return;
       ctx.fillText(ln, cx, ly2);
     });
     // the caveat tag — the verdict LINTEL above the colonnade
@@ -4513,14 +4632,30 @@ export function statVersusScene(g: SceneCtx): void {
   declareHostContact('statversus-grip');
 
   // the caption — the beat's own tension line, camera-safe band
+  // UPGRADE-PACK P3 — THE HOST-AWARE CAPTION: the centered line crossed the
+  // planted presenter's legs and ground shadow (he stands ON the caption
+  // line at both cross seats). The line now measures itself against the
+  // host's envelope: when the centered seat would plate him, it shifts to
+  // the open side of the frame and clamps inside the safe margin.
   const cp = clamp01((t - 900) / 500);
   if (cp > 0 && s.caption) {
     ctx.save();
     ctx.globalAlpha = cp;
     setFont(ctx, 28, 600, FONT_UI);
+    const capTxt = String(s.caption);
+    const capW3 = ctx.measureText(capTxt).width;
+    const capY3 = captionSafeY(H * 0.82, 28);
+    const hostHalfEnv = 110 * rigF + 30;
+    let capX3 = W / 2;
+    if (Math.abs(hostX - W / 2) < hostHalfEnv + capW3 / 2) {
+      const sideCenter = hostX < W / 2
+        ? hostX + hostHalfEnv + capW3 / 2 + 40
+        : hostX - hostHalfEnv - capW3 / 2 - 40;
+      capX3 = Math.max(90 + capW3 / 2, Math.min(W - 90 - capW3 / 2, sideCenter));
+    }
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkSoft;
-    ctx.fillText(String(s.caption), W / 2, captionSafeY(H * 0.82, 28));
+    ctx.fillText(capTxt, capX3, capY3);
     ctx.restore();
   }
 }

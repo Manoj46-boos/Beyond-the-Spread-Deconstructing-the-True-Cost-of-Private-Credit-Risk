@@ -1152,7 +1152,7 @@ export function drawFrame(
       const SIDE_ROTATE_TYPES = new Set(['covLiteShift']);
       const rotateSide = SIDE_ROTATE_TYPES.has(String(sceneNow.type))
         && (beat.chapter + seamIdx) % 2 === 1;
-      const slotEff = rotateSide ? (slot === 'left' ? 'right' : 'left') : slot;
+      let slotEff = rotateSide ? (slot === 'left' ? 'right' : 'left') : slot;
       const hostTarget0 = slotProps.hostTarget as [number, number] | undefined;
       // the mirrored cov-lite flank presents the 2023 column — a shorter
       // bar whose top sits ~145px lower than the 48% column's, so the
@@ -1282,13 +1282,40 @@ export function drawFrame(
         hostTarget = chainFlowTarget(slotProps, seamIdx, 1920, 1080,
           Math.max(0, Math.min(3, Number(slotProps.highlight ?? 0))));
       }
+      // UPGRADE-PACK P1 — THE LAYOUT-DRIVEN SEAT (covLiteShift): the script
+      // seat (1300) predates the scene's widened bar spread (the columns
+      // stand at 660/1110), so the rig-1.93 body envelope plated the gold
+      // 2025 column and the clamped grip landed ON its face. Seat and target
+      // now compute from the bars' own geometry — the presenter stands clear
+      // of the hero column and grips its near edge, never its fill.
+      let seatOverride: number | undefined;
+      if (String(sceneNow.type) === 'covLiteShift' && Array.isArray(slotProps.bars) && (slotProps.bars as unknown[]).length > 0) {
+        const bwC = 150, gapC = 300;
+        const pcts = (slotProps.bars as Array<{ pct?: number }>).map((b) => Number(b?.pct ?? 0));
+        const hiC = Math.max(0, pcts.indexOf(Math.max(...pcts)));
+        const x0C = 960 - (pcts.length * (bwC + gapC) - gapC) / 2;
+        const barRight = x0C + hiC * (bwC + gapC) + bwC;
+        const barTopY = 1080 * 0.64 - 460 * (Math.max(...pcts) / 100);
+        hostTarget = [barRight - 4, Math.max(330, barTopY + 70)];
+        seatOverride = Math.min(W - 220, barRight + 110 * rig + 44);
+        slotEff = slot; // the computed seat owns the flank — no mirror rotation
+      }
       const hostHand0 = (slotProps.hostHand as 'point' | 'fist' | undefined) ?? 'point';
+      // UPGRADE U4b/U4c — THE GRIP HAND ON THE NEAR OBJECT: chipsRow focus
+      // beats aim at the focus plate's near frame (fist grips its edge, not
+      // a fingertip hover) and covenantClock beats grip the lane's end post
+      // — the presenter holds the timeline he is explaining. The script's
+      // declared hand stays authoritative everywhere else.
+      const handOverride: 'point' | 'fist' | undefined =
+        String(sceneNow.type) === 'chipsRow' && slotProps.focus ? 'fist'
+          : String(sceneNow.type) === 'covenantClock' ? 'fist'
+          : undefined;
       const hostBriefcase = slotProps.hostBriefcase === true;
       // U-1c — PICK-UP-AND-CARRY: the beat may declare `hostCarry` (the
       // previous beat's stat rides in the presenter's hand); the grip verb
       // replaces the point so the hand holds, not hovers.
       const carry = slotProps.hostCarry as { big: string; label?: string } | undefined;
-      const hostHand = carry ? 'fist' as const : hostHand0;
+      const hostHand = carry ? 'fist' as const : (handOverride ?? hostHand0);
       // U-1d — REACTION BEFORE PRESENTATION: at the beat's counter-land
       // clock (1400ms — the same clock the data scenes' counters settle on)
       // the presenter blends a 0.42 shock recoil for ~700ms, THEN holds the
@@ -1317,13 +1344,26 @@ export function drawFrame(
           poseH4 = blendPose(poseH3, Stickman.walkPose(stridePhase, 1, rig), 0.75 * wK);
         }
       }
+      // UPGRADE-PACK P2 — THE REVOLVING-DOOR GATE: the 12s scene cap splits
+      // one continuous scene run into ~12s groups, and the character-exit
+      // grammar fired at EVERY group end — the presenter walked out of frame
+      // (left seats exit THROUGH the frame edge: half a body clipped at the
+      // margin, only the reaching arm left on screen) and walked back in
+      // 0.4s later, mid-explanation. The walked exit now fires only when the
+      // scene actually ENDS (the next group is a different sceneKey); inside
+      // one run the presenter stays planted across the cap seams.
+      const nextGroupP2 = allGroups[groupIdx + 1];
+      const sameRunNext = nextGroupP2
+        ? ((tl.beats[nextGroupP2.beatIdx].beat.scene as { sceneKey?: string }).sceneKey ?? '') === sceneKeyStr
+        : false;
+      const exitPEff = sameRunNext ? 0 : (camState.exitCharP ?? 0);
       drawSlotHost(ctx, {
         W: 1920, H: 1080, gt: runT, bt,
         sceneKey: String(sceneNow.sceneKey ?? ''),
-        slot: slotEff as 'left' | 'right', hostX: hx + walkShift, rig, pose: poseH4,
+        slot: slotEff as 'left' | 'right', hostX: (seatOverride ?? hx) + walkShift, rig, pose: poseH4,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
-        exitP: camState.exitCharP ?? 0,
+        exitP: exitPEff,
         // AUDIT-PASS F29 — THE BODY SETTLES: a volume-preserving squash on
         // each sentence onset (settleSquash, the card-landing law) — the
         // body answers its own re-keying instead of swapping poses dead.

@@ -3091,20 +3091,26 @@ export function drawStickmanV2(
     if (r.holdCardData) {
       // (direct ctx.font, not setFont — this is a MINIATURE card in rig
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
-      ctx.font = '700 13px Inter, sans-serif';
-      let vSize = 13;
-      while (vSize > 8 && ctx.measureText(r.holdCardData.value).width > 40) {
+      // UPGRADE-PACK A9 — THE SUB-FLOOR RETIRES: the card's value shipped at
+      // 13px local (≈4px at the feed twin on a rig-1 host) with a shrink
+      // floor of 8px; the label at 6.5px was unreadable at ANY rig. The
+      // floored registers are 20px value (shrink floor 14) and 12px label,
+      // and the label slices by MEASURED width — a character-count slice
+      // spilled past the 52px card at the larger size.
+      ctx.font = '700 20px Inter, sans-serif';
+      let vSize = 20;
+      while (vSize > 14 && ctx.measureText(r.holdCardData.value).width > 40) {
         vSize -= 1;
         ctx.font = `700 ${vSize}px Inter, sans-serif`;
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = 'left';
       ctx.fillText(r.holdCardData.value, 4, 9);
-      ctx.font = '600 6.5px Inter, sans-serif';
+      ctx.font = '600 12px Inter, sans-serif';
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
-      const lab = r.holdCardData.label.length > 20
-        ? r.holdCardData.label.slice(0, 19) + '...'
-        : r.holdCardData.label;
+      let lab = r.holdCardData.label;
+      while (lab.length > 4 && ctx.measureText(lab + '…').width > 42) lab = lab.slice(0, -1);
+      if (lab !== r.holdCardData.label) lab += '…';
       ctx.fillText(lab, 4, 22);
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
