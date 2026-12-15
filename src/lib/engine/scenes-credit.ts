@@ -7,6 +7,8 @@
  * of (t, camState) — scrub-deterministic.
  */
 
+import { T } from './tokens'; // VFX-R2 P19 (U6): the style tokens — single source
+import { drawSlamImpact } from './effects'; // VFX-R2 P20 (U7)
 import { SceneCtx, declareOnScreenHeadline, reactionAt } from './scene-context';
 import {
   PALETTE, rgba, roundRect, card, chip, chipWidth, setFont, fitText, FONT_UI, FONT_DISPLAY,
@@ -610,7 +612,11 @@ export function hostScene(g: SceneCtx): void {
       // U5: the bottom band keeps only what the chart does not already
       // carry — non-numeric chips (qualitative states like "HIGH") still
       // draw in the band when the numeric chips own the chart plane.
-      const bandSrc = hostChips; // PANEL-FIX R3: the band keeps ALL chips (values + qualitative states)
+      // VFX-R2b (F05): the band keeps only what the chart plane does not
+      // already carry — numeric chips render as the board's own columns,
+      // so repeating them here duplicated the stat (the verified 0/5 tile
+      // + band on one board). Qualitative chips keep their band cell.
+      const bandSrc = hostChips.filter((c) => !/\d/.test(c.big));
       // PART-5 UPGRADE B — THE BOARD BAND DE-MUSH: the band's micro type was
       // set through setFont(18/26), which the SETFONT_FLOOR=30 clamp silently
       // raises to 30px — two 30px label rows on a 14px pitch printed THROUGH
@@ -618,7 +624,7 @@ export function hostScene(g: SceneCtx): void {
       // c2-host / c7-host / c8-host). The band is a MINIATURE surface: it
       // uses the same direct-ctx.font exception the held stat card already
       // uses (stickman-v2 holdCardData), with measured shrink-then-fit.
-      const chipY = consoleY + consoleH - 74;
+      const chipY = consoleY + consoleH - 84; // VFX-R2b (F05): the cell insets 10px above the board's bottom border
       const shown = bandSrc.slice(0, 2);
       shown.forEach((c, ci) => {
         const cxc = consoleX + 24 + ci * ((consoleW - 48) / shown.length);
@@ -779,7 +785,11 @@ export function hostScene(g: SceneCtx): void {
     // camera-compensates like sceneTitle/keepOnScreenX, so the last words
     // can never crop off the frame edge under a push.
     const qwRaw = center ? 640 : 700;
-    const qw = fitSpanToCamera(qx, qwRaw, 70);
+    // VFX-R2b (F04): the pull-quote column floors at 600px — the quote sits
+    // center-left, far from any crop edge, so the camera compensation may
+    // not shrink it into the ellipsis zone (the panel caught the 520px
+    // column truncating at the 6-line tier).
+    const qw = Math.max(fitSpanToCamera(qx, qwRaw, 70), 600);
     ctx.save();
     ctx.globalAlpha = clamp01(t / 120);
     setFont(ctx, 54, 700, FONT_DISPLAY);
@@ -791,16 +801,31 @@ export function hostScene(g: SceneCtx): void {
     // 54 → 34 with a matching line height until the quote fits THREE lines;
     // 34px is the hard floor (the film's label register) and 4 lines at 34
     // is the last resort. The key line is always readable.
+    // VFX-R2c (F04): the ladder keys on TRUNCATION, not line count —
+    // fitLines ellipsizes WITHIN three lines at 38px, so the shipped loop
+    // exited with a 3-line ellipsized quote and the fallbacks never ran
+    // (the panel caught the flagship quote truncating in two consecutive
+    // rounds, pixel-identical to BEFORE). The quote descends 54 -> 28px and
+    // 3 -> 6 lines until the sentence actually completes.
+    const quoteEnd = quote.trim().slice(-1);
+    const quoteComplete = (ls: string[]): boolean =>
+      ls.length > 0 && !ls[ls.length - 1].includes('\u2026')
+      && ls.join(' ').trimEnd().endsWith(quoteEnd);
     let qFs = 54;
     let qLh = 72;
     let lines = fitLines(ctx, quote, qw, 3, qFs, 700, FONT_DISPLAY, qLh);
-    while (lines.length > 3 && qFs > 34) {
+    while (qFs > 34 && !quoteComplete(lines)) {
       qFs -= 4;
       qLh = Math.round(qFs * 1.33);
       lines = fitLines(ctx, quote, qw, 3, qFs, 700, FONT_DISPLAY, qLh);
     }
-    if (qFs <= 34) {
-      lines = fitLines(ctx, quote, qw, 4, 34, 700, FONT_DISPLAY, 46);
+    if (!quoteComplete(lines)) {
+      qLh = 40;
+      lines = fitLines(ctx, quote, qw, 5, 30, 700, FONT_DISPLAY, 40);
+    }
+    if (!quoteComplete(lines)) {
+      qLh = 37;
+      lines = fitLines(ctx, quote, qw, 6, 28, 700, FONT_DISPLAY, 37);
     }
     ctx.fillStyle = roomInk().ink;
     lines.forEach((ln, i) => {
@@ -1153,7 +1178,7 @@ export function letterRevealScene(g: SceneCtx): void {
   // head band (1650-1760). The column moves to 0.60W: the glyph block ends
   // ≈100px clear of his face, and the letter (right edge 958) still keeps
   // ~190px of air off the numeral's left flank.
-  const bx = mode === 'gate' ? W * 0.185 : W * 0.657, by = H * 0.42;
+  const bx = mode === 'gate' ? W * 0.185 : W * 0.55, by = H * 0.42; // VFX-PATCH P2: 0.657W printed the numeral ON the presenter's face
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
   // U07 (review — THE HOOK'S FIRST READ): the gate numeral lands at 700ms
@@ -1164,7 +1189,7 @@ export function letterRevealScene(g: SceneCtx): void {
   ctx.globalAlpha = bp;
   const bSize = mode === 'gate'
     ? (Number(big.replace(/[^0-9.]/g, '')) > 0 ? 200 : 150)
-    : (Number(big.replace(/[^0-9.]/g, '')) > 0 ? 140 : 110);
+    : (Number(big.replace(/[^0-9.]/g, '')) > 0 ? 118 : 100); // VFX-PATCH P2: 118 keeps the glyph block inside the free band
   setFont(ctx, bSize, 700, FONT_DISPLAY);
   ctx.textAlign = 'center';
   // the gold glow behind the numeral
@@ -1389,12 +1414,30 @@ export function chainFlowScene(g: SceneCtx): void {
     ctx.save();
     ctx.globalAlpha = clamp01(t / 500);
     setFont(ctx, 70, 700, FONT_DISPLAY);
-    ctx.textAlign = 'center';
     ctx.fillStyle = roomInk().ink;
-    ctx.fillText(title, W / 2, H * 0.24);
-    setFont(ctx, 28, 600, FONT_UI);
-    ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('the four layers the money moves through', W / 2, H * 0.30);
+    if (hostXc != null) {
+      // VFX-PATCH P6: with a declared slot host the title left-aligns and
+      // shrinks into the free band — the centered 70px register plated the
+      // presenter's bowler (glyph band vs head band at 0.24H).
+      const maxWt = hostXc - 110 * hostRigC - 80 - 110;
+      let tFs = 70;
+      while (tFs > 34 && ctx.measureText(title).width > maxWt) {
+        tFs -= 2;
+        setFont(ctx, tFs, 700, FONT_DISPLAY);
+      }
+      ctx.textAlign = 'left';
+      ctx.fillText(title, 110, H * 0.24);
+      setFont(ctx, 28, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.textAlign = 'left';
+      ctx.fillText('the four layers the money moves through', 112, H * 0.30);
+    } else {
+      ctx.textAlign = 'center';
+      ctx.fillText(title, W / 2, H * 0.24);
+      setFont(ctx, 28, 600, FONT_UI);
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText('the four layers the money moves through', W / 2, H * 0.30);
+    }
     ctx.restore();
     declareOnScreenHeadline(title);
   }
@@ -1513,6 +1556,54 @@ export function chainFlowScene(g: SceneCtx): void {
 }
 
 /**
+ * VFX-PATCH P8 — THE MEASURED CHIPS-ROW AIM (shared with the director's
+ * slot-host target). The director's hard-coded [hx±170, 585] pointed at
+ * empty air below the pills and logged 46-121px reach violations; the aim
+ * now computes from the same wrap sim the scene draws with — the near edge
+ * of row 0's last chip, inside the rig's reach.
+ */
+export function chipsRowTarget(
+  s: Record<string, unknown>,
+  slot: string,
+  meas: (text: string, size: number) => number
+): [number, number] {
+  const chips = (s.chips as string[]) ?? [];
+  if (String(s.focus ?? '') !== '') return [1410, 566];
+  const W = 1920;
+  const slotH = (s.hostSlot as string | undefined) ?? null;
+  const envX = keepOnScreenX((s.hostX as number | undefined) ?? (slotH === 'left' ? 230 : 1640), 140);
+  const envRig = (s.hostRig as number | undefined) ?? 1.5;
+  const envL = envX - 110 * envRig;
+  const envR = envX + 110 * envRig;
+  const hitsHost = (x0: number, w0: number): boolean => x0 < envR && x0 + w0 > envL;
+  const sparse = chips.length <= 2;
+  const chipSize = sparse ? 50 : 34;
+  let simX = 110, simRow = 0, lastRight = 110;
+  chips.forEach((c) => {
+    let w: number;
+    if (c.length > 22) {
+      const words = c.split(' ');
+      let split = Math.ceil(words.length / 2);
+      let best = Infinity;
+      for (let k = 1; k < words.length; k++) {
+        const d = Math.abs(k - words.length / 2);
+        if (d < best) { best = d; split = k; }
+      }
+      const fs2 = sparse ? 42 : 30;
+      w = Math.max(meas(words.slice(0, split).join(' '), fs2), meas(words.slice(split).join(' '), fs2)) + (sparse ? 110 : 86);
+    } else {
+      w = meas(c, chipSize) + 60 + chipSize * 0.9 + 10;
+    }
+    if (simX + w > W - 130 || hitsHost(simX, w)) { simRow++; simX = 110; }
+    lastRight = simX + w;
+    simX += w + 26;
+  });
+  const y = simRow >= 1 ? 1080 * 0.355 : 1080 * 0.42;
+  const tx = slot === 'left' ? Math.min(1810, lastRight + 12) : Math.max(110, lastRight - 12);
+  return [tx, y + 30];
+}
+
+/**
  * AUDIT-PASS F06/U04 — THE CHAIN-FLOW CONTACT LAYOUT (shared by the scene
  * and the director's slot-host target). The script's declared chain targets
  * ([1393.7,488]/[1398,600]/[1530,600]) were certified against a rig the
@@ -1624,7 +1715,18 @@ export function statCardsScene(g: SceneCtx): void {
     if (rp > 0) {
       ctx.save();
       ctx.globalAlpha = rp * 0.9;
-      const rx0 = x0 - 46, rx1 = x0 + cards.length * (cw + 70) - 70 + 46;
+      const rx0 = x0 - 46;
+      // VFX-PATCH P9: the plinth clamps short of a declared right host's
+      // envelope — the shipped rule ran through the presenter's feet zone.
+      // VFX-R2 P9b: the default right seat (1640) counts as declared —
+      // scenes that stage the slot host without an explicit hostX still
+      // get the same clearance (mirrors statCardsLayout's own fallback).
+      const hostXp = (s.hostX as number | undefined)
+        ?? ((s.hostSlot as string | undefined) === 'right' ? 1640 : null);
+      const rx1 = hostXp != null
+        ? Math.min(x0 + cards.length * (cw + 70) - 70 + 46,
+            hostXp - 110 * slotRig((s.hostRig as number | undefined) ?? 1.5) - 34)
+        : x0 + cards.length * (cw + 70) - 70 + 46;
       ctx.strokeStyle = rgba(PALETTE.gold, 0.42);
       ctx.lineWidth = 3.5;
       ctx.beginPath();
@@ -1665,11 +1767,17 @@ export function statCardsScene(g: SceneCtx): void {
     // 30fps and the delayed spring only slowed the certified fast build.
     // The dip was REVERTED; U9 stays unresolved by measurement, not by
     // omission (see the audit's final report).
-    const e = springTo(0, 1, Math.min(Math.max(t - 120 - i * 160, 0), 420), 180, 20);
+    const e = springTo(0, 1, Math.min(Math.max(t - 120 - i * 160, 0), 400), 180, 20); // VFX-R2 P17 (F17/U4): the slam law caps the entrance at 400ms
     if (e <= 0.01) return;
+    // VFX-R2 P20 (U7): the slam lands at spring end — the flash underlay +
+    // dust burst peak AT contact and decay over 300ms; the card settles
+    // with a 5px damped shake (impact the eye can price).
+    const landMs = 120 + i * 160 + 400;
+    const impactK = t < landMs ? 0 : t > landMs + 200 ? 0 : (t - landMs) / 200;
+    const shakeAmp = 5 * (1 - clamp01((t - landMs) / 380)) * (i === 0 ? 1 : 0.6);
     // U4a: the card ANSWERS the host's grip with a tilt (kept from U4a).
     const ch = i === 0 ? 380 : 312; // the lead card owns the frame
-    const x = x0 + i * (cw + 70);
+    const x = x0 + i * (cw + 70) + (impactK > 0 ? Math.sin(t / 34) * shakeAmp : 0);
     const y = railY - ch + (1 - e) * 40;
     // the one-light shadow under the standing card
     const sp = clamp01(e);
@@ -1705,6 +1813,11 @@ export function statCardsScene(g: SceneCtx): void {
       landT: 200 + i * 260,
     });
     if (tiltPivot) ctx.restore();
+    // VFX-R2 P20 (U7): the impact reads OVER the landed card — rim flash +
+    // dust burst at contact, decaying in 200ms (the slam's weight).
+    if (impactK > 0) {
+      drawSlamImpact(ctx, x + cw / 2, y + ch / 2, cw, ch, impactK);
+    }
   });
 
   if (caption) {
@@ -1981,7 +2094,14 @@ export function loanTicketScene(g: SceneCtx): void {
   // LEFT of center — the film's five loanTicket runs stop rendering as one
   // composition five times while the declared right host slot keeps its
   // certified clearance either way.
-  const tw = 1080, th = 545;
+  // VFX-PATCH P7: with a declared right slot host the ticket narrows so its
+  // right edge keeps 44px clear of the presenter's envelope (the rig-floor
+  // body band plated the card's border).
+  const hostXt = (s.hostX as number | undefined);
+  const envLt = hostXt != null ? hostXt - 110 * slotRig((s.hostRig as number | undefined) ?? 1.5) : null;
+  const twRaw = envLt != null ? 2 * (envLt - 44 - W / 2) : 1080;
+  const tw = Math.max(820, Math.min(1080, twRaw));
+  const th = 545;
   const tx = W / 2 - tw / 2 + (g.seamIdx % 2 === 1 ? -120 : 0), ty = H * 0.46 - th / 2 + 16;
   const e = springTo(0, 1, Math.min(Math.max(t - 120, 0), 620), 170, 21);
   ctx.save();
@@ -3210,16 +3330,25 @@ export function covLiteShiftScene(g: SceneCtx): void {
     const dLabel = `Δ ${Math.round(hi.pct - lo.pct)} points`;
     setFont(ctx, 30, 700, FONT_UI);
     const dw = ctx.measureText(dLabel).width + 44;
-    ctx.fillStyle = rgba(PALETTE.goldWash, 0.92);
-    roundRect(ctx, midX - dw / 2, midY - 24, dw, 48, 24);
+    ctx.fillStyle = rgba(T.color.gold, 0.24); // VFX-R2 P19 (U6): chip wash consumes the token (gold @ 0.24 == the shipped goldWash alpha)
+    // VFX-R2 P11 (F08): the Δ chip rides ABOVE the bracket with a small
+    // connecting tick — the chip no longer sits on the bracket line inside
+    // the annotator/hand corridor.
+    roundRect(ctx, midX - dw / 2, midY - 70, dw, 48, 24);
     ctx.fill();
     ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
     ctx.lineWidth = 2;
-    roundRect(ctx, midX - dw / 2, midY - 24, dw, 48, 24);
+    roundRect(ctx, midX - dw / 2, midY - 70, dw, 48, 24);
+    ctx.stroke();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.7);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(midX, midY - 22);
+    ctx.lineTo(midX, midY - 2);
     ctx.stroke();
     ctx.fillStyle = PALETTE.goldInk;
     ctx.textAlign = 'center';
-    ctx.fillText(dLabel, midX, midY + 10);
+    ctx.fillText(dLabel, midX, midY - 36);
     ctx.restore();
   }
 

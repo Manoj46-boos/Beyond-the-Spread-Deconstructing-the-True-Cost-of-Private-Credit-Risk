@@ -5,6 +5,7 @@
  * grain, vignette, and the global light fades.
  */
 
+import { T } from './tokens'; // VFX-R2 P19 (U6): pacing gate reads the token hold cap
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr, settleSquash } from './easing';
 import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
 // Visual Quality Review (U3): the quiet rail replaces the chip rows.
@@ -37,7 +38,7 @@ import {
   loanTicketScene, upstreamFlowScene, seesawScene, defaultGridScene, defaultMixScene,
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
-  returnColumnsScene, checklistScene, chainFlowTarget, keepOnScreenX,
+  returnColumnsScene, checklistScene, chainFlowTarget, keepOnScreenX, chipsRowTarget,
 } from './scenes-credit';
 // A5: the statCards row layout is shared — the scene draws from it and the
 // director computes the presenter's contact target from the same numbers.
@@ -751,6 +752,16 @@ function cameraV2(
   // their last 5–8 seconds. The cap rises to the authored 1.29; the exit
   // window below still trades scale for motion so nothing crops.
   if (camScale > 1.29) camScale = 1.29;
+  // VFX-R2 P15 (F15/U4): the retention pacing gate — a group longer than
+  // 10.5 s carries its own sub-beat: a slow centre push that keeps the
+  // frame visibly changing for every second the hold runs (the 2-4s
+  // pattern-interrupt cadence the premium benchmarks cut to). Pure
+  // function of gt — scrub-safe, no per-frame allocations.
+  if (groupDur > (T.motion.holdMaxS + 0.5) * 1000) { // VFX-R2 P19 (U6): the hold cap is the token
+    const pr = gt < 1200 ? 0 : gt > groupDur ? 1 : (gt - 1200) / (groupDur - 1200);
+    const paceK = pr * pr * (3 - 2 * pr); // smoothstep — the drift reads as intent
+    camScale *= 1 + 0.11 * paceK;
+  }
   if (groupDur > 1400) {
     const exitP0 = clamp01((gt - (groupDur - 420)) / 420);
     if (exitP0 > 0 && camScale > 1.06) {
@@ -1263,9 +1274,11 @@ export function drawFrame(
       // rail, inside the reach envelope (the drawSlotHost clamp is the
       // final guarantee). Focus-plate beats aim at the plate's top frame.
       if (String(sceneNow.type) === 'chipsRow') {
-        hostTarget = slotProps.focus
-          ? [1410, 566]
-          : [hx - (slotEff === 'left' ? -170 : 170), 585];
+        // VFX-PATCH P8: the aim computes from the scene's own measured rail
+        // geometry — the hard-coded [hx±170, 585] pointed at empty air below
+        // the pills (the engine's own 46-121px reach-violation logs).
+        hostTarget = chipsRowTarget(slotProps as Record<string, unknown>, String(slotEff),
+          (t: string, size: number) => { setFont(ctx, size, 600, FONT_UI); return ctx.measureText(t).width; });
       }
       // REVIEW FIX (U6.2 — THE TWIST BRACE): on the c9 gate beat the
       // valuation panel dips 12px when the VO lands "That is a restriction"
@@ -2061,4 +2074,26 @@ export function anchorRotationViolations(tl: Timeline): AnchorViolation[] {
     i = Math.max(j, k) + 1;
   }
   return out;
+}
+
+// VFX-R2 P16 (F16): the design-canvas adapter. The engine's scene layout is
+// authored in a 1920x1080 design space; ANY target canvas size renders
+// correct layout through this wrapper (design-space pass + scaled blit) —
+// the film is no longer hard-locked to one output resolution.
+export function drawFrameScaled(
+  ctx: CanvasRenderingContext2D,
+  tl: Timeline,
+  tMs: number,
+  opts: RenderOptions,
+): void {
+  const target = ctx.canvas;
+  const design = document.createElement('canvas');
+  design.width = 1920;
+  design.height = 1080;
+  const dctx = design.getContext('2d') as CanvasRenderingContext2D;
+  drawFrame(dctx, tl, tMs, opts);
+  ctx.save();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(design as unknown as CanvasImageSource, 0, 0, target.width, target.height);
+  ctx.restore();
 }

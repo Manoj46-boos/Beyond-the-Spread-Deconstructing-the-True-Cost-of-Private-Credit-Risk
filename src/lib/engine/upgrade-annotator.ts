@@ -64,6 +64,7 @@ export function annotatorWants(
   sceneType: string,
   gt: number
 ): boolean {
+  if (sceneType === 'covLiteShift') return false; // VFX-R2 P11 (F08): the scene already carries the Δ bracket + idle pulse — a third device stacks the hero zone
   if (!DATA_TYPES.has(sceneType)) return false;
   if (gt < 2600) return false;           // never during the build
   return true;

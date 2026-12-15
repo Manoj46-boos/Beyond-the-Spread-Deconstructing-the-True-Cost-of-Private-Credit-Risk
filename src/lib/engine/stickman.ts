@@ -298,6 +298,28 @@ export function blendPose(a: Pose, b: Pose, t: number): Pose {
       (o as unknown as Record<string, unknown>)[k] = t < 0.5 ? (av ?? bv) : (bv ?? av);
       return;
     }
+    if (k === 'lAU' || k === 'lAL' || k === 'rAU' || k === 'rAL') {
+      // VFX-R2c (F13): any linear blend between poses whose arm angles
+      // differ >120 degrees interpolates the forearms THROUGH each other —
+      // a geometrically guaranteed X-tangle (the lag stagger only moved
+      // it). Such blends now RETRACT AND RE-EXTEND: the arms fold to the
+      // idle stance while the torso travels, then extend to the target —
+      // the premium anticipation grammar; the crossing is impossible by
+      // construction.
+      const av2 = av ?? 0;
+      const bv2 = bv ?? 0;
+      if (Math.abs(av2 - bv2) > 120) {
+        const NEUTRAL = { lAU: -16, lAL: -34, rAU: 12, rAL: 40 }; // POSES.idle arms
+        const nk = NEUTRAL[k as 'lAU' | 'lAL' | 'rAU' | 'rAL'];
+        const val = t < 0.42
+          ? lerp(av2, nk, Math.min(1, t / 0.42))
+          : lerp(nk, bv2, Math.max(0, (t - 0.42) / 0.58));
+        (o as unknown as Record<string, unknown>)[k] = val;
+        return;
+      }
+      (o as unknown as Record<string, unknown>)[k] = lerp(av2, bv2, t);
+      return;
+    }
     (o as unknown as Record<string, unknown>)[k] = lerp(av ?? 0, bv ?? 0, t);
   });
   return o;

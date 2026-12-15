@@ -459,7 +459,7 @@ export function drawK(
     // from the shaft's midpoint toward the lower-left gives the breakout
     // diagonal its K-junction — the logo reads as the channel initial, not
     // as a bare ≥/arrow. Gated to the shaft's own draw clock.
-    if (shaft > 0.45) {
+    if (shaft > 0.45 && s >= 110) { // VFX-PATCH P4: the short K-junction leg draws at mark scale only — below 110px it fused the bars+diagonal into a squiggle
       const legK = clamp01((shaft - 0.45) / 0.55);
       const mx = x - s * 0.55 + s * 1.55 * shaft * 0.46;
       const my = y + s * 0.85 - s * 1.7 * shaft * 0.46;
@@ -916,4 +916,35 @@ export function hazeBands(
   ctx.fillStyle = g;
   ctx.fillRect(0, midY - H * 0.075, W, H * 0.15);
   ctx.restore();
+}
+
+// VFX-R2 P20 (U7): impact FX where the film's beats peak — the stat-card
+// slam gets a 3-frame white-gold flash underlay + a radial dust burst, and
+// the caller adds a settle shake. Restrained by design: one flash, one
+// burst, no lingering particles (the report's U7 spec).
+export function drawSlamImpact(
+  ctx: CanvasRenderingContext2D,
+  cx: number,
+  cy: number,
+  w: number,
+  h: number,
+  k: number,
+): void {
+  if (k <= 0.01 || k >= 0.99) return;
+  // R2-v2: the flash reads OVER the card's own luminance (an underlay is
+  // hidden behind the opaque panel) — rim glow + dust, 200ms decay.
+  const flash = (1 - k) * 0.38;
+  const g = ctx.createRadialGradient(cx, cy, Math.min(w, h) * 0.18, cx, cy, Math.max(w, h) * 0.72);
+  g.addColorStop(0, `rgba(255,243,214,${flash.toFixed(3)})`);
+  g.addColorStop(1, 'rgba(255,243,214,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(cx - w, cy - h, w * 2, h * 2);
+  const R = Math.max(w, h) * (0.62 + 0.28 * k);
+  ctx.fillStyle = `rgba(212,165,72,${(0.7 * (1 - k)).toFixed(3)})`;
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2 + k * 1.3;
+    ctx.beginPath();
+    ctx.arc(cx + Math.cos(a) * R, cy + Math.sin(a) * R * 0.6, 3.6 * (1 - k) + 1.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
 }

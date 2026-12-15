@@ -121,14 +121,18 @@ export function drawStageWorld(
   // (≤0.05 fill, 0.06 strokes) and the variant SKIPS statement frames
   // entirely — typography carries its own room.
   const isStatement = frameContext().family === 'statement';
+  // VFX-R2 P10 (F08): the trading-floor pane wall reads as "unloaded UI
+  // panels" behind live data — the statement doctrine (typography carries
+  // its own room) extends to the data family: data frames skip it too.
+  const isData = frameContext().family === 'data';
   // AUDIT F-12/U-12: the vault arc, the night-city skyline and the
   // boardroom mullions all read as ghost furniture behind statement type
   // (the skyline IS the bar-chart motif measured behind bigText frames;
   // the vault's arc read as a stray mark on ch7's statements). The
   // statement doctrine extends to the whole band: typography carries its
   // own room — the plate, the floor band and the one-light shaft remain.
-  if (isStatement) {
-    // no architecture on statement frames
+  if (isStatement || isData) {
+    // no architecture on statement or data frames (P10)
   } else if (setVariant === 1) {
     // THE TRADING FLOOR — a pane-grid wall: 3 × 6 window panes, one lit
     const cols = 6, rows = 3;

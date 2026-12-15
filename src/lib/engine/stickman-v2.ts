@@ -897,10 +897,10 @@ export function handGlyph(
   // hand tier lowers 1.4 → 1.2 and the pinch tier 2.0 → 1.4, so the
   // point/open/pinch glyphs fire on every staging where the hand is more
   // than a few pixels — not only on the hero close-ups.
-  if (!mode && rigScale >= 1.0) { // U3 (market review Table 5): the open-hand tier lowers 1.2 -> 1.0 — hands that act at every scale
+  if (!mode && rigScale >= 1.8) { // VFX-PATCH P1: the open-hand tier restores to hero rigs — at working rigs (1.4-1.7) the 3-finger fan read as a sparse claw; the mitten scallops read as a hand everywhere below hero
     mode = 'open';
   }
-  if (mode === 'count1' && rigScale >= 1.0) { // U3: the pinch tier lowers 1.4 -> 1.0
+  if (mode === 'count1' && rigScale >= 1.8) { // VFX-PATCH P1: the pinch tier restores to hero rigs (same claw verdict as the open hand)
     mode = 'pinch';
   }
   if (mode === 'fist' || mode === 'count1' || mode === 'count2' || mode === 'count3') {
@@ -1013,10 +1013,15 @@ export function handGlyph(
     taper(ctx, x + Math.sin(a) * s * 0.06, y + Math.cos(a) * s * 0.06,
       knX, knY, proxW, distW, col); // proximal phalanx
     taper(ctx, knX, knY, tiX, tiY, distW, tipW, col); // distal phalanx
-    ctx.fillStyle = col; // the knuckle — the joint the eye reads as a finger
-    ctx.beginPath();
-    ctx.arc(knX, knY, s * 0.185, 0, Math.PI * 2);
-    ctx.fill();
+    if (s >= 24) {
+      // VFX-PATCH P1: the knuckle disc draws at hero scale only — at contact
+      // scales (s 16-20) disc + palm mass fused into the double-blob hand
+      // the frame review convicted.
+      ctx.fillStyle = col; // the knuckle — the joint the eye reads as a finger
+      ctx.beginPath();
+      ctx.arc(knX, knY, s * 0.185, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // the palm mass — stops at the index root; the folded pair leave it
     // as SEPARATE bars with real gaps (the pre-inked finger breaks)
     ctx.save();
@@ -2483,7 +2488,20 @@ export function drawStickmanV2(
         y: knotY + 4 + Math.cos(ti / 260 + seed) * 2.0 * walkMul,
       });
       const tieChain = followChain(t, seed, tieAnchor, { x: 0.12, y: 0.995 }, 13, 14, -0.0002, 0.0011, 0.86);
-      const tipX = tieChain[1].x, tipY = tieChain[1].y;
+      let tipX = tieChain[1].x, tipY = tieChain[1].y;
+      // VFX-R2 P14 (F14): the blade keeps a FIXED aspect — length >= 2.4x
+      // its own width at every rig — so the knot+blade never collapse into
+      // the arrow-badge read at the tall gate rigs.
+      {
+        const blw = idFloor(10.5, 13);
+        const tdx = tipX - knotX, tdy = tipY - (knotY + 4);
+        const blen = Math.hypot(tdx, tdy) || 1;
+        const minLen = blw * 2.4;
+        if (blen < minLen) {
+          tipX = knotX + (tdx / blen) * minLen;
+          tipY = knotY + 4 + (tdy / blen) * minLen;
+        }
+      }
       taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(10.5, 13), 4.0, FIG.tie);
       // the blade's centre crease — the silk read
       ctx.strokeStyle = rgba(FIG.tieDeep, 0.75);

@@ -17,6 +17,7 @@ import { registerRect, registerText } from './collision';
 // Visual Quality Review (U1/U5): clip-proof payoff field + statement sub,
 // and the statement-host presence upgrade.
 import { drawDotPayoffFixed, drawStatementSubFixed } from './upgrade-payoff-fix';
+import { drawSlamImpact } from './effects'; // VFX-R2b (U7)
 import { drawStatementHostUpgraded } from './upgrade-statement-host';
 // F2 (PREMIUM FIX PACK): plate-safe stamp ink.
 import { stampInk } from './upgrade-premium-fixes';
@@ -239,10 +240,10 @@ export function bigTextScene(g: SceneCtx): void {
     // end-cap.
     const w = 620 * easeOutCubic(up2);
     const endX = W / 2 - 280 + w;
-    const endY = H * 0.585 + sag;
+    const endY = H * 0.560 + sag; // VFX-R2 P12 (F11): rule lifts clear of the payoff band top (0.585H+34)
     ctx.beginPath();
-    ctx.moveTo(W / 2 - 280, H * 0.585);
-    ctx.quadraticCurveTo((W / 2 - 280 + endX) / 2, H * 0.585, endX, endY);
+    ctx.moveTo(W / 2 - 280, H * 0.560); // VFX-R2 P12 (F11)
+    ctx.quadraticCurveTo((W / 2 - 280 + endX) / 2, H * 0.560, endX, endY); // VFX-R2 P12 (F11)
     ctx.stroke();
     // the end-cap knob — the grip's physical anchor
     if (w > 560) {
@@ -343,7 +344,7 @@ export function bigTextScene(g: SceneCtx): void {
     const w2m = ctx.measureText(lines[1] ?? '').width;
     drawStatementHostUpgraded(ctx, {
       W, H, t: g.sceneT, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
-      capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.585, sag,
+      capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.560, sag, // VFX-R2 P12 (F11): the grip follows the lifted rule
       textRect: lines.length > 1
         ? { x: W / 2 - w2m / 2, y: H * 0.30 + 190 - 52, w: w2m, h: 104 }
         : undefined,
@@ -510,6 +511,12 @@ export function stampCardScene(g: SceneCtx): void {
   // HERO.ringScale from the stamp's centre, the same slam grammar the
   // bigText block carries.
   impactRing(ctx, cx, cy, t, 500, 240, HERO.ringScale);
+  // VFX-R2b (U7): the verdict stamp gets the same contact flash as the
+  // stat-card slam — white-gold rim + dust at landing (t=360ms), 200ms decay.
+  {
+    const stampImpactK = t < 360 ? 0 : t > 560 ? 0 : (t - 360) / 200;
+    if (stampImpactK > 0) drawSlamImpact(ctx, cx, cy, W * 0.5, H * 0.22, stampImpactK);
+  }
   // checkmark + sub — U-01 (F-03): the mark follows the verdict. 'up' keeps
   // the teal check; 'down' gets a red strike bar; 'gold' gets no mark (the
   // bare frame carries the balance verdict).
@@ -1832,7 +1839,8 @@ export function endScreenScene(g: SceneCtx): void {
   // joins the SAME plane (parallax 0.45) so grip and card travel together
   // under the camera (reach check: shoulder (849, 463) → (806, 500) =
   // 58px, inside the 145px envelope).
-    drawStickmanV2(ctx, W * 0.44, H * 0.645, 1.9, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' }, talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0, wordTimes: g.wordTimes, wordTexts: g.wordTexts, beatT: g.beatT }, 37);
+    // VFX-PATCH P3: ground 0.72H — the hat clears the subscribe box and the source chip clears the face
+    drawStickmanV2(ctx, W * 0.44, H * 0.72, 1.9, t, { pose, alpha: Math.min(1, 0.85 + 0.15 * clamp01((t - 800) / 600)), look: -0.5, gazeY: -0.75, parallax: true, parallaxAmt: 0.45, contact: { x: 806, y: 500, hand: 'fist' }, talk: g.speaking ? talkAt(g.beatT, g.wordTimes) : 0, wordTimes: g.wordTimes, wordTexts: g.wordTexts, beatT: g.beatT }, 37);
 
   // ── v8: the WATCH NEXT arrow — the end screen's click mechanism ────────
   // The panel's verdict: "no thumbnail target = the most commercially
