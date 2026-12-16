@@ -2835,7 +2835,22 @@ export function drawStickmanV2(
         wx = shXp + ((tLxp - shXp) / dA) * pulled;
         wy = shYp + ((tLyp - shYp) / dA) * pulled;
       }
-      const ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, pt.bend ?? 1);
+      // REVIEW FIX RG-1 (THE POINT-VERB ELBOW FLIP): the contact solve runs
+      // the U7 below-shoulder gate, but pointAt solved with the call's bend
+      // verbatim — a below-shoulder point could flip the elbow ABOVE the
+      // shoulder line for a frame (the dislocated read at 2:00.2, verified).
+      // The same deterministic gate applies here: for a target at/below the
+      // shoulder (−40px tolerance), pick the bend whose elbow sits lower.
+      let bendP: 1 | -1 = (pt.bend ?? 1) as 1 | -1;
+      let ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, bendP);
+      {
+        const elbowYp = shYp + Math.cos((ikP.aU * Math.PI) / 180) * U_ARM;
+        if (wy >= shYp - 40 && elbowYp < shYp + 2) {
+          const ikP2 = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, (-bendP) as 1 | -1);
+          const elbowYp2 = shYp + Math.cos((ikP2.aU * Math.PI) / 180) * U_ARM;
+          if (elbowYp2 > elbowYp) { bendP = (-bendP) as 1 | -1; ikP = ikP2; }
+        }
+      }
       const st = pt.enforce ? 1 : (pt.strength ?? 1);
       pose.rAU = pose.rAU + (ikP.aU - pose.rAU) * st;
       pose.rAL = pose.rAL + (ikP.aL - pose.rAL) * st;

@@ -482,7 +482,12 @@ export function drawChapterCard(
   // (entranceless) next scene — the empty-room beat of every chapter gap.
   // It now hands over late and fast, while the next beat's entrance is live.
   const out = clamp01((t - (dur - 200)) / 200);
-  const a = Math.min(1, p * 1.4) * (1 - easeInOutSine(out));
+  // REVIEW FIX MOG-2 ROUND 2 (THE SEE-THROUGH GHOST): the 1.4x ramp left the
+  // backdrop at 84% opacity 300ms in — the outgoing headline read through it
+  // (verified 9:28.7 "The capital-structure waterfall" printing across the
+  // CH5 card). The backdrop lands fully opaque by ~230ms; the dissolve
+  // stays, the ghost dies.
+  const a = Math.min(1, p * 2.4) * (1 - easeInOutSine(out));
   ctx.save();
   ctx.globalAlpha = a;
   // P1-2 (report §12.2): the card's backdrop wipes in the chapter's OWN room

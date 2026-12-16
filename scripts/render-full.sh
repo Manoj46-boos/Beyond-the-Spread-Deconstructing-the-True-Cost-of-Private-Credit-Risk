@@ -30,6 +30,17 @@ fi
 echo "== 2/4 frame render (drawFrame → ffmpeg image2pipe) =="
 node scripts/kaggle-render.mjs $CUT_FLAG --manifest "$VO_DIR/manifest.json" --out film-video.mp4
 
+echo "== 2.5/4 motion gate (the retention pacing law — report U-03) =="
+# The hold law: no window of the film ships still (mean inter-frame delta
+# under its family floor at the feed register). The farewell end screen and
+# the chapter-card dissolves are exempt (designed holds). While the ambient
+# raise lands scene by scene the gate REPORTS (writes motion-gate.json);
+# flip the two lines below to `|| exit 1` to make it blocking once the
+# residual is zero.
+node tools/text-lint.mjs || echo 'text-lint: see FAIL lines above'
+node tools/motion-contrast.mjs --gate --max-hold-ms 4000 --min-delta 0.015 \
+  || echo "motion gate: residual still windows — see motion-gate.json (non-blocking until residual = 0)"
+
 echo "== 3/4 audio mix + mux (AUDIT-PASS F02/U08: built offline, no browser) =="
 # A14: the render emits a video-only file; the mix was muxed by a
 # hand-run ffmpeg command documented in docs/KAGGLE_PIPELINE.md. Skipping

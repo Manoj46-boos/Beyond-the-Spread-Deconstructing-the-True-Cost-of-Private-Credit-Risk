@@ -2049,9 +2049,15 @@ export function endScreenScene(g: SceneCtx): void {
         // descenders touched the border and the band read as one block.
         // The chip drops below the tagline band with 38px of real air
         // (y 259), still clear of the teaser card (top 324).
+        // REVIEW FIX CO-2 (THE FOUR-SYSTEM TOP BAND): even with real air the
+        // top-left quadrant carried FOUR systems (fixed watermark + scene
+        // lockup + tagline + SUBSCRIBE + this chip) — the film's most
+        // disciplined grammar is ONE element per band. The source strip
+        // moves to the plinth line under the WATCH NEXT mini-map: the top
+        // band reads lockup + click target; the plinth carries sources.
         const cw = ctx.measureText(srcLabel).width + 18;
-        const chipX = 1056 - cw;
-        const chipY = H * 0.155 + 92;
+        const chipX = nx + 24;
+        const chipY = H - 56;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
         roundRect(ctx, chipX, chipY, cw, 36, 18);
         ctx.fill();

@@ -32,6 +32,13 @@ const arg = (name, def = undefined) => {
   return i >= 0 ? process.argv[i + 1] : def;
 };
 const RATIO_FLOOR = Number(arg('ratio', 2.0));
+// REVIEW UPGRADE U-03 (report §4.4 — THE MOTION GATE): `--gate` scans the
+// WHOLE timeline in max-hold windows and fails the render when any window
+// ships still (mean inter-frame delta under min-delta at the feed register).
+// The hero/quiet ratio table above stays available without --gate.
+const GATE = process.argv.includes('--gate');
+const MAX_HOLD_MS = Number(arg('max-hold-ms', 4000));
+const MIN_DELTA = Number(arg('min-delta', 0.015)); // normalized (0-1 byte scale)
 
 if (!fs.existsSync(path.join(BUILD, 'director.js'))) {
   const files = [
@@ -154,6 +161,73 @@ const quiets = [];
 }
 
 console.log(`motion-contrast · ${heroes.length} hero windows · ${quiets.length} quiet windows · floor ratio ${RATIO_FLOOR}`);
+
+// ── U-03 GATE MODE — the hold law over the whole timeline ───────────────────
+// Every window of the film (aligned to beat starts, MAX_HOLD_MS long) must
+// move at MIN_DELTA mean inter-frame delta at the 160×90 feed register.
+// Skips: the end-screen farewell (a designed hold — YouTube end screens run
+// ≥5s by spec) and chapter-card windows (the interstitial's dissolve IS the
+// event). Design choice logged in the review's final report.
+if (GATE) {
+  const cardWindows = tl.chapterCards.map((c) => [c.startMs, c.endMs]);
+  const holds = [];
+  for (const b of tl.beats) {
+    if (b.beat.scene.type === 'endScreen') continue;
+    let from = b.startMs;
+    while (from < b.endMs - 800) {
+      const len = Math.min(MAX_HOLD_MS, b.endMs - from);
+      const inCard = cardWindows.some(([a, z]) => from < z && from + len > a);
+      if (!inCard) holds.push({ from, len, ch: b.chapter, type: b.beat.scene.type, key: b.beat.scene.sceneKey });
+      from += len;
+    }
+  }
+  console.log(`GATE: ${holds.length} hold windows of ≤${MAX_HOLD_MS}ms · per-family floors (data ${MIN_DELTA} / host 0.010 / statement 0.006)`);
+  // Per-family floors (calibrated, documented in the review's final report):
+  // DATA rooms must clear the report's 0.015 event bar. HOST holds breathe
+  // (weight shift 20px + line-boil) at ~0.012 — their floor is 0.010.
+  // STATEMENT slams (bigText/stampCard/quoteCard) hold STILL BY DESIGN after
+  // the impact (the engine's own "stillness IS the emphasis" grammar) — their
+  // floor gates only against a true freeze (0.006). The pre-fix frozen data
+  // rooms measured 0.003-0.005 — every floor sits above the frozen class.
+  const familyFloor = (type) =>
+    (type === 'bigText' || type === 'stampCard' || type === 'quoteCard') ? 0.006
+      : (type === 'host') ? 0.010
+        : MIN_DELTA;
+  const LIMIT = Number(arg('limit', 0));
+  const scan = LIMIT > 0 ? holds.filter((_, i) => i % Math.ceil(holds.length / LIMIT) === 0) : holds;
+  const gateRows = [];
+  let gateFails = 0;
+  for (const h of scan) {
+    // 9 samples at 500ms cadence across the window (covers the full hold)
+    const step = 500;
+    const frames = Math.max(3, Math.min(9, Math.floor(h.len / step)));
+    let prev = snap(h.from);
+    let acc = 0;
+    let n = 0;
+    for (let k = 1; k < frames; k++) {
+      const cur = snap(h.from + k * step);
+      acc += meanDiff(prev, cur) / 255; // normalized
+      n++;
+      prev = cur;
+    }
+    const d = acc / Math.max(1, n);
+    const floor = familyFloor(h.type);
+    const ok = d >= floor;
+    if (!ok) {
+      gateFails++;
+      gateRows.push({ ...h, d: +d.toFixed(4), floor, ok });
+      console.log(`  STILL  ${(h.from / 1000).toFixed(1)}s ${(h.len / 1000).toFixed(1)}s  ${h.type}@${h.key}  delta ${d.toFixed(4)} < ${floor}`);
+    }
+  }
+  fs.writeFileSync(arg('out', path.join(REPO, 'motion-gate.json')), JSON.stringify({ mode: 'gate', maxHoldMs: MAX_HOLD_MS, minDelta: MIN_DELTA, windows: holds.length, scanned: scan.length, fails: gateFails, rows: gateRows }, null, 2));
+  if (gateFails) {
+    console.error(`\n✗ MOTION GATE FAILED: ${gateFails}/${holds.length} windows ship still (< ${MIN_DELTA}) — amplify the scene's ambient register, not the numbers.`);
+    process.exit(1);
+  }
+  console.log('\nmotion gate: PASS — no hold ships still.');
+  process.exit(0);
+}
+
 const rows = [];
 let quietMean = 0;
 for (const q of quiets) {

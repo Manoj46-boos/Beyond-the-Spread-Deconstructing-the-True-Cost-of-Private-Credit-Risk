@@ -574,6 +574,27 @@ export function mixHex(a: string, b: string, t: number): string {
   return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
 }
 
+// ── REVIEW UPGRADE U-04 (THE CONTRAST GUARD — report §4.5) ───────────────────
+// WCAG relative-luminance contrast check for "number on a fill" surfaces
+// (pillar heads, bar caps, badges, chips). `inkOn(bg, prefer, fallback)`
+// returns `prefer` when it clears the 4.5:1 bar against `bg`, else the
+// fallback (inkDeep white or shadow navy). Every headline value draws
+// THROUGH this guard so a tone-on-tone number fails at render review, not
+// at market review (the DV-1 class: "9.46%" teal-on-teal).
+export function inkOn(bgHex: string, prefer: string, fallback: string): string {
+  const lum = (h: string): number => {
+    const n = parseInt(h.replace('#', ''), 16);
+    const c = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+    });
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const L1 = lum(prefer), L2 = lum(bgHex);
+  const ratio = (Math.max(L1, L2) + 0.05) / (Math.min(L1, L2) + 0.05);
+  return ratio >= 4.5 ? prefer : fallback;
+}
+
 // ── Room looks: the navy STUDIO vs the deep-vault DATA LAB ───────────────────
 export type RoomLook = 'studio' | 'lab';
 let roomLook: RoomLook = 'studio';

@@ -39,7 +39,14 @@ import {
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
   returnColumnsScene, checklistScene, chainFlowTarget, keepOnScreenX, chipsRowTarget,
+  // REVIEW UPGRADE U-01 — the layout-target law: scenes export the geometry
+  // their drawer uses, and the presenter/annotator aim at it.
+  loanTicketTarget, defaultGridTarget, maturityWallTarget, covenantClockTarget, valueLiquidityTarget,
 } from './scenes-credit';
+
+/** U-02 signature index: per-timeline map chapter → first 'host' beatIndex
+ *  (where the on-screen "the Banker · …" name chip appears). */
+const signatureIndex = new WeakMap<object, Record<string, number>>();
 // A5: the statCards row layout is shared — the scene draws from it and the
 // director computes the presenter's contact target from the same numbers.
 import { statCardsLayout, upstreamFlowLayout } from './scenes-credit';
@@ -468,7 +475,12 @@ function cameraV2(
   // sine from returning to its start inside a 10s sample gap. The stat
   // and statement floors rise with it (0.25→0.32, 0.10→0.14) — even the
   // tripod rooms breathe; the number still owns the frame.
-  const driftK = isStat ? 0.32 : isStatement ? 0.14 : 1;
+  // REVIEW FIX ED-4 (THE TRIPOD ROOMS BREATHE): the stat floor 0.32 → 0.50 —
+  // the motion gate measured statCards holds at 0.006-0.009 normalized (the
+  // film's stillest class). The report's §4.4 pulse budget applies to every
+  // room: the tripod keeps its zoom (the number still owns the frame) but
+  // its drift velocity reaches the feed's perception floor.
+  const driftK = isStat ? 0.50 : isStatement ? 0.14 : 1;
   // M2 (market review §2 — THE PARKED CAMERA): the drift's PERIODS tighten
   // (7300/9100 → 6100/7600ms) so the sine no longer returns to its start
   // inside a 10s sample gap — the parked-frame read dies via the phase,
@@ -477,8 +489,8 @@ function cameraV2(
   // arbitration sweep measured the wider 68 crossing it by exactly 16px),
   // camY eases 32 → 30, and the perceptible-motion duty rides the trucks,
   // the guaranteed walks, the mid-scene reframe and the scene events.
-  let camX = Math.sin(gt / 6100) * 36 * driftK; // F-04: drift 52 → 36px — the frame rests between events (>= 6px feed-perceptible at 320).
-  let camY = Math.cos(gt / 7600) * 22 * driftK; // F-04: 30 → 22px.
+  let camX = Math.sin(gt / 5200) * 44 * driftK; // F-04: drift 52 → 36px — the frame rests between events (>= 6px feed-perceptible at 320). REVIEW FIX ED-4: the still-window audit measured the data rooms at 0.68-1.06 mean inter-frame diff (a parked read); the drift amplitude 36→44 and period 6100→5200ms lifts the ambient velocity to the report's §4.4 pulse budget (~8px at the 320 gate) while staying inside the certified 52px margin.
+  let camY = Math.cos(gt / 6800) * 24 * driftK; // F-04: 30 → 22px. REVIEW FIX ED-4: 22 → 24px on a 6800ms period, paired with the camX lift.
   // AUDIT-2 / §10.3 (report Phase 2): THE WHIP-TRUCK — every scene-group
   // entry lands with a fast 300ms camera settle from a displaced start
   // (~40px horizontal + a 3px drop), direction alternating by group
@@ -751,6 +763,18 @@ function cameraV2(
   // its authored travel (targets reach 1.22–1.29) — statements froze for
   // their last 5–8 seconds. The cap rises to the authored 1.29; the exit
   // window below still trades scale for motion so nothing crops.
+  // REVIEW FIX E1 (end-screen crop): the farewell frame's top band — the
+  // channel lockup, the tagline and the SUBSCRIBE click target — must never
+  // crop. The U-09 retention pace push stacked with the scene push hit
+  // camScale 1.253 on the split end-screen group (measured), pushing the
+  // lockup into the fixed watermark and the SUBSCRIBE box off the top edge.
+  // The end screen gets a hard camera cap and a bounded horizontal envelope.
+  if (sceneType === 'endScreen') {
+    if (camScale > 1.06) camScale = 1.06;
+    if (camX < -36) camX = -36;
+    if (camX > 36) camX = 36;
+    if (camY < -20) camY = -20;
+  }
   if (camScale > 1.29) camScale = 1.29;
   // VFX-R2 P15 (F15/U4): the retention pacing gate — a group longer than
   // 10.5 s carries its own sub-beat: a slow centre push that keeps the
@@ -964,6 +988,28 @@ export function drawFrame(
     groupFirstBeat && groupFirstBeat !== beat
       ? { ...groupFirstBeat.beat.scene, ...beat.beat.scene }
       : beat.beat.scene;
+  // REVIEW UPGRADE U-02 (THE SIGNATURE CHARACTER SYSTEM — report §4.3):
+  // the Banker is named ON SCREEN once per chapter, on the chapter's first
+  // host beat. The scene already renders s.note as a chip; the director
+  // supplies it from the timeline (first beat of the chapter whose scene
+  // type is 'host'), so every chapter carries the same entrance ritual
+  // without touching the script data. Benchmarks: After Skool / Sprouts
+  // keep a recurring, NAMED character constant across the runtime.
+  if (String(beat.beat.scene.type) === 'host' && sceneProps.note === undefined) {
+    let firstHost = (signatureIndex as WeakMap<Timeline, Record<string, number>>).get(tl);
+    if (!firstHost) {
+      firstHost = {};
+      for (const b of tl.beats) {
+        if (b.beat.scene.type === 'host' && firstHost[String(b.chapter)] === undefined) {
+          firstHost[String(b.chapter)] = b.beatIndex;
+        }
+      }
+      (signatureIndex as WeakMap<Timeline, Record<string, number>>).set(tl, firstHost);
+    }
+    if (firstHost[String(beat.chapter)] === beat.beatIndex) {
+      sceneProps.note = 'the Banker \u00B7 private credit, deconstructed';
+    }
+  }
   // PART-3 R3: the group's seam-payload kind — a deterministic content event
   // ('host' = the presenter grips in, 'rule' = an annotation rule draws on,
   // 'pulse' = the hero object pulses) that fires at EVERY group start,
@@ -1299,6 +1345,27 @@ export function drawFrame(
         hostTarget = chainFlowTarget(slotProps, seamIdx, 1920, 1080,
           Math.max(0, Math.min(3, Number(slotProps.highlight ?? 0))));
       }
+      // REVIEW UPGRADE U-01 — THE LAYOUT-TARGET LAW (report §4.2): the five
+      // scenes named in the review's flaw report (CD-1, SB-1, FX-2's stale
+      // script coordinates) now aim the presenter from the scene's own
+      // layout helpers, not from hand-written script points. Each helper
+      // mirrors the scene's measured geometry, so the fingertip lands ON
+      // the object's frame wherever the layout shifts.
+      if (String(sceneNow.type) === 'loanTicket') {
+        hostTarget = loanTicketTarget(slotProps, 1920, 1080, seamIdx);
+      }
+      if (String(sceneNow.type) === 'defaultGrid') {
+        hostTarget = defaultGridTarget(slotProps, 1920, 1080);
+      }
+      if (String(sceneNow.type) === 'maturityWall') {
+        hostTarget = maturityWallTarget(slotProps, 1920, 1080);
+      }
+      if (String(sceneNow.type) === 'covenantClock') {
+        hostTarget = covenantClockTarget(slotProps, 1920, 1080);
+      }
+      if (String(sceneNow.type) === 'valueLiquidity' && String(slotProps.mode) !== 'gate') {
+        hostTarget = valueLiquidityTarget(slotProps, 1920, 1080);
+      }
       // UPGRADE-PACK P1 — THE LAYOUT-DRIVEN SEAT (covLiteShift): the script
       // seat (1300) predates the scene's widened bar spread (the columns
       // stand at 660/1110), so the rig-1.93 body envelope plated the gold
@@ -1418,7 +1485,15 @@ export function drawFrame(
       // hostTarget), keyed to the RUN clock so cap seams never replay it.
       // BTA_BEFORE=1 renders the un-upgraded film for evidence pairs.
       const annotD = beat.endMs - tl.beats[group.beatIdx].startMs;
-      if (process.env.BTA_BEFORE !== '1' && hostTarget
+      // REVIEW FIX E3 (ring on host): the annotator ring must annotate the
+      // SCENE's hero object, never the presenter. Skip the pass when the
+      // declared target sits inside the host's own envelope (verified
+      // ring-on-head at 12:03.2, ring-on-hips at 20:12.2).
+      const annotAwayFromHost = hostTarget
+        ? Math.abs(hostTarget[0] - (seatOverride ?? hx)) > 170
+          || Math.abs((hostTarget[1] ?? 0) - (540 - 0)) > 260
+        : false;
+      if (process.env.BTA_BEFORE !== '1' && annotAwayFromHost && hostTarget
         && annotatorWants(String(sceneNow.type), runT)
         && (groupDur - gt) > 600) {
         drawAnnotatorPass(ctx, {
@@ -1675,7 +1750,13 @@ export function drawFrame(
   //   3. the re-draw WRAPS like the scene's own headline (fitLines at the
   //      same column geometry), so a long title can never run across the
   //      frame as a single line.
-  const heavyVeil = exitWhitePub > 0.14;
+  // REVIEW FIX E2 (card ghost): while a chapter card is live the card OWNS
+  // the frame — the transition headline floor must not re-draw the outgoing
+  // serif over it (that was the ghost double-exposure on every chapter
+  // boundary: "Conceptual — not a guaranteed sequence" printed across the
+  // CH6 card, verified at 11:36.2).
+  const chapterCardLive = tl.chapterCards.some((cc) => t >= cc.startMs && t < cc.endMs);
+  const heavyVeil = exitWhitePub > 0.14 && !chapterCardLive;
   const isHostFamilyFrame = familyOf(beat.beat.scene.type) === 'host';
   const inEntryWindow = (() => {
     const fb = tl.beats.find((b) => b.chapter === beat.chapter);
