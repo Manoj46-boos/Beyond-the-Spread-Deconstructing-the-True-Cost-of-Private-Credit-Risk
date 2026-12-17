@@ -14,10 +14,11 @@
     "db:reset": "prisma migrate reset",
     "thumb": "node tools/frame-dump.mjs --thumb 0 --out public/thumbnail.png",
     "thumb:variants": "for v in 0 1 2 3 4 5; do node tools/frame-dump.mjs --thumb $v --out public/thumbnail-v$v.png; done",
-    "gates": "node tools/render-check.mjs --guard && node tools/novelty-audit.mjs && node tools/gate-check.mjs && node tools/interrupt-sweep.mjs && node tools/walk-probe.mjs --strip evidence/walk-probe-strip.png && node tools/feed-gate.mjs",
+    "gates": "node tools/render-check.mjs --guard && node tools/novelty-audit.mjs && node tools/gate-check.mjs && node tools/interrupt-sweep.mjs && node tools/walk-probe.mjs --strip evidence/walk-probe-strip.png && node tools/feed-gate.mjs && node tools/manifest-gate.mjs --vo vo",
     "evidence": "node tools/frame-dump.mjs --sweep 4000 --out-dir evidence/ --guard",
     "analytics:ingest": "node scripts/ingest-analytics.mjs",
-    "voice:ab": "node tools/voice-ab-prep.mjs"
+    "voice:ab": "node tools/voice-ab-prep.mjs",
+    "audio": "node scripts/music-bed.mjs --dur 1548 --out vo/bed.wav && node scripts/sfx-bed.mjs --manifest vo/manifest.json --out vo/sfx.wav && node scripts/build-mix.mjs --vo vo --out vo/mix.wav && bash scripts/master-loudness.sh vo/mix.wav vo/mix-master.wav"
   },
   "dependencies": {
     "@andresaya/edge-tts": "^1.9.1",

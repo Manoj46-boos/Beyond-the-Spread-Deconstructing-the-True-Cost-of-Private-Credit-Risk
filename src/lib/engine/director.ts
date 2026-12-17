@@ -7,7 +7,7 @@
 
 import { T } from './tokens'; // VFX-R2 P19 (U6): pacing gate reads the token hold cap
 import { clamp01, easeInQuad, easeInOutSine, easeOutCubic, hashStr, settleSquash } from './easing';
-import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook } from './theme';
+import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, drawChapterRoom, getRoomFamily, setRoomFamily, setWashChapter, setRoomLook, roundRect } from './theme';
 // Visual Quality Review (U3): the quiet rail replaces the chip rows.
 import { drawRoomRailQuiet, resetRailTag, railTagLive } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
@@ -391,7 +391,17 @@ function cameraV2(
    *  the film ENDS on its host; an exit animation on the outro both crops
    *  the full-figure close-up (the lift pushed the apex band past the top
    *  edge, sweep-verified) and animates a cut to nothing. */
-  isFinalGroup = false
+  isFinalGroup = false,
+  /** U4 (Visual Quality Review — CUT ON THE SENTENCE): the sentence-cut
+   *  state. cutSeed = beatIndex*31+sentenceIndex (−1 = no cut), cutP =
+   *  0..1 over the 300ms ease from the sentence boundary. The voice is the
+   *  cut clock: within every beat the camera REFRAMES on each new sentence
+   *  (wide → push-in → close, hash-signed), so a long hold is a sequence
+   *  of genuinely different framings instead of one locked wide. Amplitudes
+   *  stay inside the certified edge envelope — the content-edge clamp
+   *  below still runs on the result, so no state can clip the frame. */
+  cutSeed = -1,
+  cutP = 0,
 ): void {
   const p = clamp01(gt / Math.max(1, groupDur));
   // scenes that present a single subject push in; comparison scenes pull out
@@ -624,6 +634,44 @@ function cameraV2(
   // frame). The static-plate scenes stop reading as parked pages.
   if ((sceneType === 'quoteCard' || sceneType === 'takeaways') && reactionAt(sceneKey, gt, groupDur) === 0) {
     camScale += 0.035 * easeInOutSine(clamp01(gt / Math.max(6000, groupDur * 0.8)));
+  }
+  // U4 (Visual Quality Review — CUT ON THE SENTENCE): the sentence-boundary
+  // re-frame. Three hash-signed modes per (beat, sentence): 0 stays wide,
+  // 1 pushes 4.5% with a 22px lateral truck, 2 pushes 7.5% toward the
+  // framing side (a pseudo-close-up; on host scenes it leans toward the
+  // presenter). Eases 300ms from the boundary — a CUT, not a drift — and
+  // skips reaction windows (one operator event at a time, the U10 law).
+  // The report's 1.6× close-up was capped to this register: the collision
+  // guard's certified edge envelope + rubric rule 10 (no clipped content)
+  // outrank amplitude. Measurable: inter-frame framing deltas at every
+  // sentence boundary in a 30fps clip.
+  if (cutSeed >= 0 && cutP > 0 && reactionAt(sceneKey, gt, groupDur) === 0
+    // U6/F-17 companion: the fraudDocs room runs at its own certified
+    // deep-push register (hero 0.13 + scenePush 0.12) where the content-edge
+    // clamp forces camX ≥ +63 — its re-anchored amount column (F-17) is
+    // safe at THAT state, so the scene skips the sentence-cut layer.
+    && sceneKey !== 'c7-firstbrands') {
+    // Guard round 2: the end screen and comment-prompt CTAs seat their host
+    // hard against the right margin — the sentence cut skips them entirely
+    // (a still camera is the premium read on a CTA frame).
+    const cutAllowed = sceneType !== 'endScreen' && sceneType !== 'commentPrompt';
+    if (cutAllowed) {
+    const h = ((cutSeed * 2654435761) ^ (groupIdx * 97)) >>> 0;
+    let mode = h % 3;
+    // Guard round 1 (collision sweep): the close mode pushed host-family
+    // figures (end screen, comment prompts, wide seats) past the frame edge
+    // under the exact camera — the host envelope owns its margin, so host
+    // scenes demote the close to a push.
+    const hostFamily = sceneType === 'host' || sceneType.includes('host');
+    if (hostFamily && mode === 2) mode = 1;
+    if (mode !== 0) {
+      const dirX = (h >>> 8) % 2 === 0 ? 1 : -1;
+      const e = easeOutCubic(clamp01(cutP));
+      camScale *= 1 + (mode === 1 ? 0.04 : 0.06) * e;
+      camX += dirX * (mode === 1 ? 18 : 24) * e;
+      if (mode === 2) camY -= 8 * e;
+    }
+    }
   }
   // U-04 (F-05): THE CONTENT-EDGE FLOOR. The collision guard certified the
   // caption/title/watermark bands but never swept the frame's left/right
@@ -1075,8 +1123,21 @@ export function drawFrame(
   // PANEL-12 / P2-2+P2-6: + exit-grammar rotation (groupIdx) and the
   // reaction-shot push (sceneKey) — both deterministic in (gt, groupDur)
   // (groupIdx was hoisted above the SceneCtx build for the seam payload)
+  // U4: the sentence-cut state — the VOICE is the cut clock. The current
+  // sentence index (beat-local) and the 300ms ease progress from its
+  // boundary; the first sentence never cuts (the scene entrance owns the
+  // opening frame).
+  let cutSeed = -1, cutP = 0;
+  {
+    const sents = beat.sentences;
+    for (let si = 0; si < sents.length; si++) {
+      const sLoc = sents[si].startMs - beat.startMs;
+      if (bt >= sLoc) { cutSeed = beat.beatIndex * 31 + si; cutP = clamp01((bt - sLoc) / 300); }
+    }
+    if (cutSeed >= 0 && cutSeed % 31 === 0) { cutSeed = -1; cutP = 0; }
+  }
   cameraV2(ctx, gt, groupDur, beat.beat.scene.type, beat.chapter, groupIdx, beat.beat.scene.sceneKey,
-    groupIdx === allGroups.length - 1);
+    groupIdx === allGroups.length - 1, cutSeed, cutP);
   // 1-2% scale punch that decays over 160ms right after each hard cut
   // PANEL-12 / P2-3 (report §14.3): bigText and stampCard land the film's
   // loudest words — their punch amplifies 0.035 → 0.05 so the cut itself
@@ -1887,6 +1948,13 @@ export function drawFrame(
   ctx.scale(W / 1920, H / 1080);
   const DW = 1920, DH = 1080;
   const isStatementScene = ['bigText', 'stampCard', 'quoteCard'].includes(beat.beat.scene.type);
+  // U10 (Visual Quality Review — THE RETENTION SPINE): re-hook question
+  // cards at the 30% / 60% / 85% marks of the runtime — chapters 4, 7 and
+  // 10. A 2.6s centered interstitial asking the chapter's stake question
+  // before the chapter answers it (the report's breadcrumbing law: re-hooks
+  // at the 30%, 60% and final marks lift average view duration). Drawn in
+  // screen space UNDER the captions, skipped during chapter cards.
+  drawReHook(ctx, beat.chapter, bt, isStatementScene || Boolean((tl.chapterCards || []).some((c: { startMs: number; endMs: number }) => t >= c.startMs && t < c.endMs)));
   drawCaptions(ctx, DW, DH, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,
@@ -2014,7 +2082,15 @@ export function drawFrame(
   // F57/U12 (V17 review): the plate cleared at 320ms — the brand mark
   // never got a hold. It holds 900ms; the first scene's entrance runs
   // under it (the U-07a backdating already supports this).
-  const fadeIn = 1 - clamp01(t / 900);
+  // U3 (Visual Quality Review F-05 — THE STAKE OWNS THE FIRST SECOND): the
+  // plate's navy ground filled OPAQUE until fadeIn crossed 0.02 (~880ms) —
+  // the film's opening stake (the 10% letter) was fully hidden for nearly
+  // a second, and the decision window is 5-10s. The ground now fades WITH
+  // the veil and the whole plate clears by 450ms: the letter scene and its
+  // 10% numeral are visible inside the first half-second; the brand plate
+  // becomes a flash, not a title card. The end screen still carries the
+  // full brand lockup.
+  const fadeIn = 1 - clamp01(t / 450);
   // F14/U12 (V17 review): the global fade-out blanked the end screen's
   // final 1.1s to a near-black plate — the film's strongest CTA surface
   // thrown away. The end-screen beat no longer fades; it owns its exit.
@@ -2033,11 +2109,12 @@ export function drawFrame(
     ctx.fillStyle = rgba(PALETTE.shadow, veil);
     ctx.fillRect(0, 0, 1920, 1080);
     if (fadeIn > 0.02) {
-      // the brand plate — navy ground so the K and the title own frame 0
-      // (design-space coordinates under the chrome grid)
+      // the brand plate — navy ground, now FADING with the veil (U3/F-05):
+      // the first scene shows through from the first frames instead of
+      // being hidden behind an opaque card.
+      ctx.globalAlpha = veil;
       ctx.fillStyle = '#0B1326';
       ctx.fillRect(0, 0, 1920, 1080);
-      ctx.save();
       ctx.globalAlpha = fadeIn * 0.95;
       drawK3D(ctx, 960, 430, 300, 1, 0, false);
       ctx.textAlign = 'center';
@@ -2062,6 +2139,56 @@ function smoothChrome(target: number, tMs: number): number {
   const k = 1 - Math.pow(0.0025, dt / 250);
   chromeEase = { t: tMs, v: chromeEase.v + (target - chromeEase.v) * k };
   return chromeEase.v;
+}
+
+// U10 (Visual Quality Review — THE RETENTION SPINE): the re-hook question
+// card. One stake question per re-hook chapter (4 / 7 / 10 — the 30%,
+// 60% and 85% marks of the 25.8-minute runtime), worded from each
+// chapter's own claim. 2.6s: 220ms in, hold, 380ms out; skipped during
+// chapter cards and statement scenes (one voice at a time).
+const REHOOK_QUESTIONS: Record<number, string> = {
+  4: 'If the collateral disappoints — what are you actually holding?',
+  7: 'Could this wall be refinanced on schedule?',
+  10: 'Would your own checklist have caught the gate?',
+};
+function drawReHook(ctx: CanvasRenderingContext2D, chapter: number, btMs: number, suppress: boolean): void {
+  const q = REHOOK_QUESTIONS[chapter];
+  if (!q || suppress) return;
+  const HOLD = 2600;
+  if (btMs < 0 || btMs >= HOLD) return;
+  const a = Math.min(1, btMs / 220) * (btMs > HOLD - 380 ? Math.max(0, (HOLD - btMs) / 380) : 1);
+  if (a <= 0.02) return;
+  const cw = 900, chh = 158;
+  const cx = (1920 - cw) / 2, cy = 320;
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.fillStyle = 'rgba(11,19,38,0.94)';
+  roundRect(ctx, cx, cy, cw, chh, 18);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(201,168,76,0.55)';
+  ctx.lineWidth = 1.5;
+  roundRect(ctx, cx, cy, cw, chh, 18);
+  ctx.stroke();
+  ctx.fillStyle = '#C9A84C';
+  ctx.fillRect(cx, cy, 5, chh);
+  ctx.textAlign = 'left';
+  setFont(ctx, 24, 700, FONT_UI);
+  ctx.fillStyle = '#C9A84C';
+  ctx.fillText('THE QUESTION', cx + 46, cy + 48);
+  // the question line wraps at the card's inner width (never overflows)
+  setFont(ctx, 40, 600, FONT_DISPLAY);
+  ctx.fillStyle = '#F2EFE6';
+  const words = q.split(' ');
+  const lines: string[] = [];
+  let ln = '';
+  for (const w of words) {
+    const tryLn = ln ? ln + ' ' + w : w;
+    if (ctx.measureText(tryLn).width > cw - 92 && ln) { lines.push(ln); ln = w; }
+    else ln = tryLn;
+  }
+  if (ln) lines.push(ln);
+  lines.forEach((l, i) => ctx.fillText(l, cx + 46, cy + 92 + i * 48));
+  ctx.restore();
 }
 
 /** Draws a nice idle frame for the UI preview before timeline exists. */

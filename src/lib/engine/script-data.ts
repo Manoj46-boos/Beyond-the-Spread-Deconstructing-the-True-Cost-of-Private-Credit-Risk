@@ -372,6 +372,10 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 1', 'WHEN THE COUPON TILTS'],
           sub: 'the coupon becomes too expensive for the business',
           tone: 'down',
+          // F-06 (Visual Quality Review — THE BREAK-POINT MICRO-IMAGE): every
+          // BREAK POINT card stages the break it names — this chapter's own
+          // Campden/RBC figure (48 percent liquidity objective, line ~188).
+          dotPayoff: { total: 100, gold: 48, label: '48% of family offices name liquidity as the primary objective — Campden/RBC 2025' },
         }),
       },
     ],
@@ -710,6 +714,8 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 3', 'THE LABEL FADES'],
           sub: 'the protections, cash content or priority drift from the original label',
           tone: 'down',
+          // F-06: this chapter's own Proskauer figure (cov-lite 10% → 48%).
+          dotPayoff: { total: 100, gold: 48, label: 'cov-lite share of deals >$50m EBITDA: 10% (2023) → 48% (2025) — Proskauer 2025' },
         }),
       },
     ],
@@ -813,6 +819,8 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 4', 'THE NUMBERS LIED'],
           sub: 'no coupon makes informational risk disappear — it only pays you to bear it',
           tone: 'down',
+          // F-06: this chapter's own fraud figures (the $9bn+ / $1.9bn chain).
+          dotPayoff: { kind: 'bars', bars: [{ label: 'First Brands — $9bn+ alleged', v: 9 }, { label: 'Tricolor — $1.9bn alleged', v: 1.9 }], label: 'prosecutors, Jan 2026 — alleged charges, not convictions' },
         }),
       },
     ],
@@ -1080,6 +1088,10 @@ export const SCRIPT: ChapterSpec[] = [
           lines: ['BREAK POINT 6', 'NOT ENOUGH PAID'],
           sub: 'the loan performs — and the compensation still falls short',
           tone: 'down',
+          // F-06: this chapter's own evidence endpoint — the NBER net
+          // abnormal-return finding (all-gray field: nothing separates the
+          // manager from the market).
+          dotPayoff: { total: 100, gold: 0, label: 'net abnormal return ≈ 0 under the broader risk adjustment — Erel, Flanagan & Weisbach (NBER 2024)' },
         }),
       },
       {

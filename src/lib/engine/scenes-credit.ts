@@ -1600,7 +1600,41 @@ export function chipsRowTarget(
   meas: (text: string, size: number) => number
 ): [number, number] {
   const chips = (s.chips as string[]) ?? [];
-  if (String(s.focus ?? '') !== '') return [1410, 566];
+  if (String(s.focus ?? '') !== '') {
+    // F-11 (Visual Quality Review — THE REACHABLE PLATE): the focus aim was
+    // a hard-coded [1410, 566] that logged "83px beyond reach (rig 1.93,
+    // seat right)" on every focus beat — the grip parked short of the plate.
+    // The aim now COMPUTES from the shared plate geometry (chipsFocusPlate —
+    // the same rect the scene draws): the fist grips the plate's near-top
+    // corner, inside 0.9·REACH of the continuity layer's shoulder for the
+    // beat's own rig and seat.
+    const slotEff = String((s.hostSlot as string | undefined) ?? (Number(s.hostX ?? 1640) > 960 ? 'right' : 'left'));
+    let simX2 = 110, simRow2 = 0, simMaxH2 = 0;
+    chips.forEach((c) => {
+      let w2: number;
+      if (c.length > 22) {
+        const words2 = c.split(' ');
+        let split2 = Math.ceil(words2.length / 2);
+        let best2 = Infinity;
+        for (let k = 1; k < words2.length; k++) {
+          const d2 = Math.abs(k - words2.length / 2);
+          if (d2 < best2) { best2 = d2; split2 = k; }
+        }
+        const fs2 = chips.length <= 2 ? 42 : 30;
+        w2 = Math.max(meas(words2.slice(0, split2).join(' '), fs2), meas(words2.slice(split2).join(' '), fs2)) + (chips.length <= 2 ? 110 : 86);
+      } else {
+        w2 = meas(c, chips.length <= 2 ? 50 : 34) + 60 + (chips.length <= 2 ? 50 : 34) * 0.9 + 10;
+      }
+      const envX2 = keepOnScreenX((Number(s.hostX) || (slotEff === 'left' ? 230 : 1640)), 140);
+      const envRig2 = (Number(s.hostRig) || 1.5);
+      if (simX2 + w2 > 1920 - 130 || (simX2 < envX2 + 110 * envRig2 && simX2 + w2 > envX2 - 110 * envRig2)) { simRow2++; simX2 = 110; }
+      simMaxH2 = Math.max(simMaxH2, c.length > 22 ? (chips.length <= 2 ? 116 : 88) : (chips.length <= 2 ? 82 : 66));
+      simX2 += w2 + 26;
+    });
+    const railBottom2 = 1080 * 0.30 + 128 * simRow2 + simMaxH2;
+    const plate = chipsFocusPlate(s, slotEff, railBottom2);
+    return [plate.x + plate.w - 6, plate.y + 6];
+  }
   const W = 1920;
   const slotH = (s.hostSlot as string | undefined) ?? null;
   const envX = keepOnScreenX((s.hostX as number | undefined) ?? (slotH === 'left' ? 230 : 1640), 140);
@@ -1633,6 +1667,46 @@ export function chipsRowTarget(
   const y = simRow >= 1 ? 1080 * 0.355 : 1080 * 0.42;
   const tx = slot === 'left' ? Math.min(1810, lastRight + 12) : Math.max(110, lastRight - 12);
   return [tx, y + 30];
+}
+
+/**
+ * F-11 (Visual Quality Review — THE SHARED FOCUS PLATE). One geometry for
+ * BOTH the chipsRow drawer and the grip aim (chipsRowTarget), so the two
+ * can never drift apart. When a slot host shares the beat, the plate SLIDES
+ * toward the host (capped ±90px) until its near-top corner sits inside
+ * 0.9·REACH of the continuity layer's shoulder (x ± 4·rig from the seat,
+ * y = 756 − 180·rig) — the hard-coded [1410, 566] aim logged "83px beyond
+ * reach (rig 1.93, seat right)" and the grip parked short of the plate.
+ * Pure function of (props, slot, railBottom) — scrub-safe.
+ */
+export function chipsFocusPlate(
+  s: Record<string, unknown>,
+  slot: string,
+  railBottom: number
+): { x: number; y: number; w: number; h: number; shift: number } {
+  const W = 1920, H = 1080;
+  const w = 980, h = 172;
+  const y = Math.min(H * 0.515 + 40, Math.max(H * 0.515, railBottom + 24));
+  const hasHost = s.hostSlot != null || s.hostX != null;
+  let shift = 0;
+  if (hasHost) {
+    const rig = Number(s.hostRig) || 1.5;
+    const hostX = keepOnScreenX(Number(s.hostX) || (slot === 'left' ? 230 : 1640), 140);
+    const sign = slot === 'left' ? 1 : -1;
+    const shX = hostX + sign * 4 * rig;      // mirror of the continuity shoulder
+    const shY = 756 - 180 * rig;
+    const reach = 111.6 * rig * 0.9;         // the continuity clamp's own envelope
+    const nearEdge = W / 2 + w / 2;          // the plate's host-side edge
+    const dy = y + 6 - shY;
+    const dx = nearEdge - shX;
+    const d = Math.hypot(dx, dy);
+    if (d > reach) {
+      const needDx = Math.sqrt(Math.max(0, reach * reach - dy * dy));
+      const wantNear = shX - needDx * (Math.sign(dx) || 1);
+      shift = Math.max(-90, Math.min(90, wantNear - nearEdge));
+    }
+  }
+  return { x: W / 2 - w / 2 + shift, y, w, h, shift };
 }
 
 /**
@@ -1983,7 +2057,13 @@ export function statCardsScene(g: SceneCtx): void {
   // PART-3 R3 (F-03): the seam payload — at a re-split group start the lead
   // card pulses or the plinth rule re-draws (content, not a camera bump).
   seamPulse(g, x0 + cw / 2, railY - 360, 150);
-  seamRule(g, x0, railY + 26, cards.length * (cw + 70) - 70, cards[0]?.big ?? '');
+  // F-04 (Visual Quality Review — THE DUPLICATE CHIP): the seam chip passed
+  // the first card's own big title as its text — "CASH" printed twice on one
+  // frame (a small chip above the giant serif title it duplicates). The only
+  // text the scene could give the chip IS a card title, so the chip is
+  // retired here: the hairline rule carries the seam (seamRule's no-text
+  // branch), and the cards keep their single serif identity.
+  seamRule(g, x0, railY + 26, cards.length * (cw + 70) - 70, '');
 }
 
 // ── CHIPS ROW — the labelled universe ────────────────────────────────────────
@@ -2182,13 +2262,19 @@ export function chipsRowScene(g: SceneCtx): void {
       // (bottom 731 vs the two-row pill top ~742).
       // PART-5 UPGRADE C: the plate seats BELOW the measured rail bottom
       // (capped at the caption zone) — no more pill-through-plate overlap.
+      // F-11 (Visual Quality Review): the plate rect comes from the SHARED
+      // chipsFocusPlate() — the same geometry the grip aim uses — so when a
+      // slot host shares the beat the plate slides toward the host until the
+      // fist can actually land on its near-top corner (the hard-coded
+      // centered plate logged the grip 83px beyond reach).
       const fw = 980, fh = 172;
-      const fx = W / 2 - fw / 2;
-      const fy = Math.min(H * 0.515 + 40, Math.max(H * 0.515, railBottom + 24));
+      const plate = chipsFocusPlate(s as Record<string, unknown>, String((s.hostSlot as string | undefined) ?? (Number(s.hostX ?? 1640) > W / 2 ? 'right' : 'left')), railBottom);
+      const fx = plate.x;
+      const fy = plate.y;
       ctx.save();
       ctx.globalAlpha = fp;
       ctx.translate((1 - easeOutCubic(fp)) * 90, 0);
-      glowBlob(ctx, W / 2, fy + fh / 2, 420, PALETTE.gold, 0.20);
+      glowBlob(ctx, fx + fw / 2, fy + fh / 2, 420, PALETTE.gold, 0.20);
       card(ctx, fx, fy, fw, fh, { r: 22, glow: rgba(PALETTE.gold, 0.30) });
       // the gold spine — the panel's binding edge
       ctx.fillStyle = PALETTE.gold;
@@ -2214,11 +2300,11 @@ export function chipsRowScene(g: SceneCtx): void {
       ctx.fillText(tabTxt, fx + 28 + tabW / 2, fy + 36);
       setFont(ctx, 58, 700, FONT_DISPLAY);
       ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.fillText(focus, W / 2, fy + 104);
+      ctx.fillText(focus, fx + fw / 2, fy + 104);
       if (focusSub) {
         setFont(ctx, 28, 400, FONT_UI);
         ctx.fillStyle = PALETTE.inkSoft;
-        ctx.fillText(focusSub, W / 2, fy + 146);
+        ctx.fillText(focusSub, fx + fw / 2, fy + 146);
       }
       ctx.restore();
       declareOnScreenHeadline(focus);
@@ -3910,7 +3996,20 @@ export function fraudDocsScene(g: SceneCtx): void {
   // vertical seat below — the Kurzgesagt law that layout variety never
   // breaks the read.
   const flipFD = false;
-  const amtX = W * 0.76;
+  // U6 (Visual Quality Review F-17 — THE CAMERA-SAFE AMOUNT COLUMN): the
+  // amount column centered at 0.76W wrapped at 520px, putting its right
+  // design edge at ~1719 — and the camera's own content-edge clamp FORCES
+  // camX ≥ 850·scale−940 on deep pushes (the title-side protection), so at
+  // scale ~1.18 the design 1719 printed at screen x ≈ 1931: the attribution
+  // ran off the frame ("Patrick & Edward James · indict" was cut mid-word,
+  // verified at 813-839s). The column re-anchors at 0.74W with a 440px
+  // wrap (right design edge 1641 → worst-case screen ≈ 1805 at scale
+  // 1.18, camX forced +63) and the ALLEGED plate shifts to amtX+12
+  // (right design edge ~1636, screen ≈ 1800): every element of this scene
+  // stays inside the 64px safe margin at the scene's worst certified
+  // camera state. The seal kisses the LENDER exhibit's right edge —
+  // the seal-on-the-chain read the film already ships.
+  const amtX = W * 0.74;
 
   // the amount — the hero numeral
   const ap = clamp01((rt - 260) / 650);
@@ -3927,7 +4026,7 @@ export function fraudDocsScene(g: SceneCtx): void {
     // F36 (V17 review): the wrapped label's second line printed over paper
     // 3's top edge (~9px) — the label block lifts to 0.477H so both lines
     // end above the exhibit row's top (574).
-    wrapText(ctx, amountLabel, 520, 26, 400).forEach((ln, i) => {
+    wrapText(ctx, amountLabel, 440, 26, 400).forEach((ln, i) => {
       ctx.fillText(ln, amtX, H * 0.477 + i * 36);
     });
     ctx.restore();
@@ -4165,7 +4264,7 @@ export function fraudDocsScene(g: SceneCtx): void {
     // PART-2 FIX (F-11): the mirrored anchor pulls a further 96px left so
     // the plate's right edge keeps ~92px of clear navy before the INVOICES
     // paper (the x0 floor rose to 780 to match).
-    ctx.translate(amtX - (flipFD ? 96 : 0), H * 0.615); // F-25 iteration: the mirrored chain pulled 70px left — the stamp rides with it or its corner plates the LENDER paper
+    ctx.translate(amtX + 12 - (flipFD ? 96 : 0), H * 0.615); // U6/F-17: the plate keeps its own band right of the re-anchored amount column (right design edge ~1636) — it no longer inherits the 0.68W pull that plated the LENDER paper
     ctx.rotate(-0.09);
     const k = 1 + (1 - easeOutBack(sp)) * 0.5;
     ctx.scale(k, k);

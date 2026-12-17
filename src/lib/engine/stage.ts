@@ -125,12 +125,16 @@ export function drawStageWorld(
   // panels" behind live data — the statement doctrine (typography carries
   // its own room) extends to the data family: data frames skip it too.
   const isData = frameContext().family === 'data';
-  // AUDIT F-12/U-12: the vault arc, the night-city skyline and the
-  // boardroom mullions all read as ghost furniture behind statement type
-  // (the skyline IS the bar-chart motif measured behind bigText frames;
-  // the vault's arc read as a stray mark on ch7's statements). The
-  // statement doctrine extends to the whole band: typography carries its
-  // own room — the plate, the floor band and the one-light shaft remain.
+  // F-16 (Visual Quality Review — THE DEPTH SEPARATION): the architecture
+  // band rides a slow parallax sway (±14px, 18s period) against the static
+  // floor lines and desk edge — the back wall and the ground no longer move
+  // as one plane, which is the 2.5-D depth cue the flat-card staging lacked.
+  // Pure function of t (scrub-safe), sub-perceptual per frame at the feed,
+  // and the band is background-only (alpha ≤ 0.2) so no content ever rides
+  // the offset.
+  const stageParallax = Math.sin(t / 9000) * 14;
+  ctx.save();
+  ctx.translate(-stageParallax, 0);
   if (isStatement || isData) {
     // no architecture on statement or data frames (P10)
   } else if (setVariant === 1) {
@@ -266,7 +270,8 @@ export function drawStageWorld(
       ctx.lineTo(x, bandBottom - H * 0.04);
       ctx.stroke();
     }
-  }
+  }  // F-16: end of the parallax-wrapped architecture band
+  ctx.restore();
 
   // ── 3. THE DESK EDGE ── the frame's foot
   g = ctx.createLinearGradient(0, H - H * 0.075, 0, H);

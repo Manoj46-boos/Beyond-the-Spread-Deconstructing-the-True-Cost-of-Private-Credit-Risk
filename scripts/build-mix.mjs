@@ -80,16 +80,39 @@ for (const it of items) {
 const mixIn = items.map((_, i) => `[d${i}]`).join('');
 filters.push(`${mixIn}amix=inputs=${items.length}:normalize=0:dropout_transition=0[vocal]`);
 const bedPath = path.join(VO, 'bed.wav');
+const sfxPath = path.join(VO, 'sfx.wav');
+let trackIdx = items.length; // next free ffmpeg input index
 if (fs.existsSync(bedPath)) {
-  // the bed ducks under the vocals (sidechaincompress) — the shipped mix law
+  // the bed ducks under the vocals (sidechaincompress) — the shipped mix law.
+  // F-22 fix: [vocal] is consumed by BOTH the sidechain and the final mix —
+  // a filter label may only feed one consumer, so it splits here (asplit);
+  // the un-split graph truncated the whole mix to the first clip's length.
+  filters.push(`[vocal]asplit=2[vc][vs]`);
   args.push('-i', bedPath);
-  const bIdx = items.length;
+  const bIdx = trackIdx++;
   filters.push(`[${bIdx}:a]aresample=44100,aformat=channel_layouts=stereo[bed]`);
-  filters.push(`[bed][vocal]sidechaincompress=threshold=0.03:ratio=8:attack=120:release=600[bedduck]`);
-  filters.push(`[vocal][bedduck]amix=inputs=2:normalize=0:duration=first[out]`);
+  filters.push(`[bed][vc]sidechaincompress=threshold=0.03:ratio=8:attack=120:release=600[bedduck]`);
+  // U11/F-22: the SFX bed (vo/sfx.wav, from scripts/sfx-bed.mjs) mixes at
+  // its own level between the ducked music and the voice.
+  if (fs.existsSync(sfxPath)) {
+    args.push('-i', sfxPath);
+    const sIdx = trackIdx++;
+    filters.push(`[${sIdx}:a]aresample=44100,aformat=channel_layouts=stereo[sfx]`);
+    filters.push(`[vs][bedduck][sfx]amix=inputs=3:normalize=0:duration=first[out]`);
+  } else {
+    filters.push(`[vs][bedduck]amix=inputs=2:normalize=0:duration=first[out]`);
+  }
 } else {
-  filters.push(`[vocal]anull[out]`);
-  console.log('build-mix: no vo/bed.wav found — the mix is the voice track (the score bed stays a studio-step; see docs/KAGGLE_PIPELINE.md)');
+  if (fs.existsSync(sfxPath)) {
+    args.push('-i', sfxPath);
+    const sIdx = trackIdx++;
+    filters.push(`[${sIdx}:a]aresample=44100,aformat=channel_layouts=stereo[sfx]`);
+    filters.push(`[vocal][sfx]amix=inputs=2:normalize=0:duration=first[out]`);
+    console.log('build-mix: vo/sfx.wav mixed; no vo/bed.wav — run scripts/music-bed.mjs for the score');
+  } else {
+    filters.push(`[vocal]anull[out]`);
+    console.log('build-mix: no vo/bed.wav / vo/sfx.wav — the mix is the voice track (run scripts/music-bed.mjs and scripts/sfx-bed.mjs)');
+  }
 }
 args.push('-filter_complex', filters.join(';'), '-map', '[out]', '-t', String(Math.ceil(tl.durationMs / 1000) + 1),
   '-ar', '44100', '-ac', '2', OUT);

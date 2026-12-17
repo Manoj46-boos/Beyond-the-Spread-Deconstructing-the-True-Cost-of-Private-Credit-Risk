@@ -28,9 +28,10 @@ image2pipe — no browser, no intermediate files.
 ### 1. Voice (needs network once)
 
 ```bash
-pip install edge-tts
+pip install "edge-tts==7.4.2"            # F-24: pin the version; >=7 needs boundary="WordBoundary" (kaggle-voice.py passes it)
 node -e "require('typescript'); const {execSync}=require('child_process'); execSync('node_modules/.bin/tsc src/lib/engine/script-data.ts --outDir .render-check-build --module commonjs --moduleResolution node --target es2022 --skipLibCheck --esModuleInterop --resolveJsonModule',{stdio:'inherit'}); const {SCRIPT}=require('./.render-check-build/script-data.js'); console.log(JSON.stringify(SCRIPT.map(c=>c.beats.map(b=>b.vo))))" > script.json
 python scripts/kaggle-voice.py --out vo          # → vo/*.mp3 + manifest.json
+node tools/manifest-gate.mjs --vo vo             # F-25: fails the build on a broken manifest (0 word timings / duration drift)
 ```
 
 ### 2. Video (offline)
@@ -50,13 +51,22 @@ done
 # then concat: ffmpeg -f concat -safe 0 -i list.txt -c copy out.mp4
 ```
 
-### 3. Audio mux
+### 3. Audio (score + SFX + voice, offline)
 
 ```bash
-ffmpeg -i out.mp4 -i mix.wav -c:v copy -c:a aac -shortest final.mp4
+node scripts/music-bed.mjs --dur 1548 --out vo/bed.wav   # U1/F-21: the D-minor score bed (ducked under the voice by build-mix)
+node scripts/sfx-bed.mjs --manifest manifest.json --out vo/sfx.wav   # U11/F-22: slams/dings/pops/ticks at timeline event times
+node scripts/build-mix.mjs --vo vo --out vo/mix.wav      # 3-track mix: voice + ducked bed + SFX
+bash scripts/master-loudness.sh vo/mix.wav vo/mix-master.wav   # F-23: two-pass master to -16 LUFS / -1.5 dBTP
 ```
 
-### 4. Publish
+### 4. Mux
+
+```bash
+ffmpeg -i out.mp4 -i vo/mix-master.wav -c:v copy -c:a aac -shortest final.mp4
+```
+
+### 5. Publish
 
 ```bash
 pip install huggingface_hub

@@ -44,7 +44,12 @@ def load_sentences():
 async def synth_one(ci, bi, si, text, voice, outdir, lines):
     key = f"{ci}-{bi}-{si}"
     mp3 = os.path.join(outdir, f"{key}.mp3")
-    comm = edge_tts.Communicate(text, voice)
+    # F-24 (Visual Quality Review): edge-tts >= 7 emits SentenceBoundary by
+    # default, so this stream saw zero WordBoundary events and every manifest
+    # line fell back to durationMs=1000 — collapsing the timeline and killing
+    # the karaoke captions. boundary="WordBoundary" restores the word stream
+    # on every edge-tts version.
+    comm = edge_tts.Communicate(text, voice, boundary="WordBoundary")
     words = []
     dur_ms = 0
     with open(mp3, "wb") as f:
@@ -58,7 +63,14 @@ async def synth_one(ci, bi, si, text, voice, outdir, lines):
                     "w": chunk["text"],
                 })
                 dur_ms = max(dur_ms, (chunk["offset"] + chunk["duration"]) // 1e4)
-    lines[key] = {"key": f"syn-{key}", "durationMs": int(dur_ms) or 1000, "words": words}
+    # F-24: fail loudly instead of shipping a silent 1s line — a broken
+    # manifest desyncs every caption and beat length downstream.
+    if dur_ms <= 0 or not words:
+        raise RuntimeError(
+            f"{key}: no WordBoundary events from edge-tts — check the "
+            f"edge-tts version (>=7 needs boundary='WordBoundary')"
+        )
+    lines[key] = {"key": f"syn-{key}", "durationMs": int(dur_ms), "words": words}
     print(f"  {key}: {dur_ms} ms, {len(words)} words")
 
 

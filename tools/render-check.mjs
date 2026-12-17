@@ -192,6 +192,20 @@ const OPTS = {
 const targets = [];
 const t0 = Date.now();
 let guardViolations = 0;
+// F-19/F-26 (Visual Quality Review): the margin gate counts bright ink at
+// the frame's outer strips (content cut mid-glyph); the staging gate counts
+// the engine's own "[staging-violation]" logs (grip targets beyond reach) —
+// both FAIL the build.
+let marginViolations = 0;
+let stagingViolations = 0;
+// F-26: intercept the engine's staging-violation warnings — the film render
+// only warns, so the gate captures them here and fails the build on any.
+const _origWarn = console.warn.bind(console);
+console.warn = (...args) => {
+  const s = args.join(' ');
+  if (s.includes('[staging-violation]')) { stagingViolations++; _origWarn('  [captured by staging gate] ' + s); return; }
+  _origWarn(...args);
+};
 
 function render(name, tMs) {
   if (guard) {
@@ -292,6 +306,31 @@ function render(name, tMs) {
         handInkViolations++;
         console.error(`  !! HAND-INK GATE — ${name}: contact hand ink ${ink}px² < 60px² floor (${rc.id})`);
       }
+    }
+  }
+  // U6/F-19 (Visual Quality Review — THE MARGIN GATE): bright ink at the
+  // frame's outer 8px strips means content is cut at the frame edge — the
+  // "$9bn+ · indict" defect class that shipped because no gate looked at
+  // the edges. Two bands, because the hero character's own body legitimately
+  // grazes the edge under camera drift (measured 50 samples on the seated
+  // host, identical before/after any fix) while TEXT lives higher:
+  //   top band (y 90-560, the headline/figure band): floor 24 samples —
+  //     the fraud cut measured 28 on the broken build, 0 after the fix;
+  //   lower band (y 560-1040): floor 120 — only a massive column cut,
+  //     so the character graze and chip fly-ins never false-positive.
+  {
+    const edgeSamples = [0, 2, 4, 6, W - 8, W - 6, W - 4, W - 2];
+    let topInk = 0, lowInk = 0;
+    for (let py = 90; py < 1040; py += 2) {
+      for (const px2 of edgeSamples) {
+        const o = (py * W + px2) * 4;
+        const luma = 0.2126 * img[o] + 0.7152 * img[o + 1] + 0.0722 * img[o + 2];
+        if (luma > 120) { if (py < 560) topInk++; else lowInk++; }
+      }
+    }
+    if (topInk > 24 || lowInk > 120) {
+      marginViolations++;
+      console.error(`  !! MARGIN GATE — ${name}: ${topInk} top-band + ${lowInk} lower-band bright edge pixels — content is cut mid-glyph (F-19)`);
     }
   }
   const p = path.join(OUT, name);
@@ -1047,8 +1086,9 @@ function iou(a, b) {
 }
 
 if (guardViolations || metricViolations || scaleViolations || propViolations || occupancyViolations || valueViolations || feedViolations
-  || silhouetteViolations || faceSemanticViolations || handInkViolations || motionViolations || anchorViolations) {
-  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s) — fix the scene layout before rendering.`);
+  || silhouetteViolations || faceSemanticViolations || handInkViolations || motionViolations || anchorViolations
+  || marginViolations || stagingViolations) {
+  console.error(`\n✗ RENDER CHECK FAILED: ${guardViolations} collision(s), ${metricViolations} metric violation(s), ${scaleViolations} scale-law violation(s), ${propViolations} prop-ledger violation(s), ${occupancyViolations} occupancy violation(s), ${valueViolations} value-mass violation(s), ${feedViolations} feed-density violation(s), ${silhouetteViolations} silhouette(s), ${faceSemanticViolations} face-semantic(s), ${handInkViolations} hand-ink(s), ${motionViolations} motion(s), ${anchorViolations} anchor(s), ${marginViolations} margin(s), ${stagingViolations} staging(s) — fix the scene layout before rendering.`);
   process.exit(1);
 }
 
