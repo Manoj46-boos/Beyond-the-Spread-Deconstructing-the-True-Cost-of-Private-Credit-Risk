@@ -1251,9 +1251,17 @@ export function letterRevealScene(g: SceneCtx): void {
   const glyphW = ctx.measureText(big).width;
   const hostXd1 = keepOnScreenX(1705, 110);
   const envL1 = hostXd1 - 110 * 2.0;
-  const bandLo = (mode === 'gate' ? lx - 30 : lx + lw + 30) + glyphW / 2 + 20;
-  const bandHi = Math.max(bandLo + 10, envL1 - glyphW / 2 - 26);
-  const bx = Math.min(bandHi, Math.max(bxRaw, bandLo));
+  // gate mode: the numeral sits LEFT of the letter — its RIGHT edge must
+  // clear the card's left edge (the round-1 formula inverted this and pushed
+  // '10%' ONTO the paper — the panel regression). Distribution mode: the
+  // numeral sits RIGHT of the letter between the card and the host envelope.
+  const bx = mode === 'gate'
+    ? Math.max(120, Math.min(bxRaw, lx - 30 - glyphW / 2 - 20))
+    : (() => {
+        const bandLo = lx + lw + 30 + glyphW / 2 + 20;
+        const bandHi = Math.max(bandLo + 10, envL1 - glyphW / 2 - 26);
+        return Math.min(bandHi, Math.max(bxRaw, bandLo));
+      })();
   ctx.textAlign = 'center';
   // the gold glow behind the numeral
   glowBlob(ctx, bx, by - 40, mode === 'gate' ? 320 : 230, PALETTE.gold, 0.22 * bp);
