@@ -492,7 +492,13 @@ let boilFast = false;
  *  to BOIL_CAP_PX of SCREEN wobble at ANY scale: ±4px at the host, less
  *  per-joint at smaller rigs — alive ink, never a shiver. */
 let boilRigScale = 1;
-const BOIL_CAP_PX = 4.0;
+// F-CHAR-1 (this review — THE RAGGED SILHOUETTE): the hero caps let the boil
+// wobble ±6px of screen while the torso fill does NOT boil — where the far
+// arm hangs along the jacket's back edge the two silhouettes tear against
+// each other (verified at native res, hook 8.5s). The cap drops to ±2.5px
+// screen at hero rigs (±2px elsewhere): the ink stays alive, the silhouette
+// stays continuous. Benchmark: rubric role 6 — "no jittering or pops".
+const BOIL_CAP_PX = 2.0;
 function boilReset(t: number, fast = false, rigScale = 1): void {
   boilT = t;
   boilJoint = 0;
@@ -514,7 +520,8 @@ function boilOff(): { dx: number; dy: number } {
   // P2-6: quiet = on-threes (3 phases, full amplitude); fast = on-twos
   // (2 phases), half amplitude.
   const mod = boilFast ? 2 : 3;
-  const capPx = boilRigScale >= 2 ? 6.0 : BOIL_CAP_PX;
+  // F-CHAR-1: the hero cap 6.0 → 2.5 — see BOIL_CAP_PX above.
+  const capPx = boilRigScale >= 2 ? 2.5 : BOIL_CAP_PX;
   const amp = (boilFast ? 0.5 : 1) * Math.min(AMP.boilPx, capPx / boilRigScale);
   const phase = Math.floor(boilT / BOIL_MS) % mod;
   const j = boilJoint++;
@@ -2081,7 +2088,16 @@ export function drawStickmanV2(
   // (the INK register's far/near taper difference) plus overlap and the
   // knuckle joints — ONE silhouette value per character, the Alan
   // Becker rule the panel set as the reference standard.
-  const farInk = ink;
+  const farInk =
+    // F-CHAR-2 (this review — THE TORN-COAT EDGE): with the far limb on the
+    // identical ivory as the torso, the far arm hanging along the jacket's
+    // back edge separated only by its own contour steps — at mid rigs the
+    // silhouette read as a TORN coat edge (verified hook 8.5s, before/after
+    // pair). The prior audit's two-tone split failed at ±30% value; this
+    // step is ±5% — the standard far-limb depth cue (atmospheric depth),
+    // invisible as "a second colour" but enough that the arm reads as a
+    // LIMB in front of the body, not as the body's own torn edge.
+    hexLerp(ink, '#1A2440', 0.05);
   // AUDIT-3 / Walk 3.0 (§2.6): the shoe PITCHES with the stride (lToe/rToe
   // from walkPose) — heel-strike (toe up) through toe-off (toe down).
   // BLUEPRINT Phase 2 (report §11): the 18x8.5 ELLIPSE becomes a DRAWN
@@ -2397,6 +2413,19 @@ export function drawStickmanV2(
     // bronze tee — his torso mass drops to a lighter WARM GRAY-INK so the
     // ownerWorker pair differentiates by VALUE, not just by cap shape.
     const torsoMass = prof ? '#E4E0D2' : worker ? '#B9C2D4' : PALETTE.white;
+    // F-CHAR-1 (this review — THE RAGGED SILHOUETTE): the torso fill boiled
+    // NOT at all while the limbs boiled per-stroke — where the far arm hangs
+    // along the jacket's back edge the two silhouettes tore against each
+    // other at hero rigs (verified hook 8.5s, native res). The whole torso
+    // block (fill, contour, lapels, tie, pocket square, caps, hem) now rides
+    // ONE shared stroke-level boil offset: fill and contour move together,
+    // and the body's boil stays coherent with the limbs (same clock, same
+    // amplitude law).
+    {
+      const boilCo = boilOff();
+      ctx.save();
+      ctx.translate(boilCo.dx, boilCo.dy);
+    }
     ctx.fillStyle = torsoMass;
     ctx.beginPath();
     ctx.moveTo(rX(0, wH), rY(0, wH));
@@ -2517,7 +2546,11 @@ export function drawStickmanV2(
       // silhouette at feed scale.
       {
         const psX = rX(0.28, wW * 0.06), psY = rY(0.70, 0);
-        const psR = idFloor(7.5, 8.5);
+        // E-CHAR-1 (this review — THE DOUBLE-GOLD CLUTTER): at mid rigs the
+        // pocket square read as a second stray gold badge beside the tie
+        // knot (review sheet C, 3:01-3:22). The square drops ~25% and stays
+        // a whisper accent — the knot remains THE gold anchor of the chest.
+        const psR = idFloor(5.6, 6.6);
         ctx.fillStyle = FIG.tie;
         ctx.beginPath();
         ctx.moveTo(psX - psR, psY + psR * 0.67);
@@ -2558,6 +2591,8 @@ export function drawStickmanV2(
       ctx.lineTo(rX(0.045, wH * 0.86), rY(0.045, wH * 0.86));
       ctx.stroke();
     }
+    // F-CHAR-1: close of the shared-boil torso block (see fill above).
+    ctx.restore();
   }
   // (AUDIT-ROUND-3, Fix 1: the torso rim light is RETIRED — the close-up
   // panel read it as "the white neck/chest stripe is unexplained - the

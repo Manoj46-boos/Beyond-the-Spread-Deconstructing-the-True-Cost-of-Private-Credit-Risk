@@ -135,13 +135,25 @@ export const LABEL_FLOOR = 34;
 export const SETFONT_FLOOR = 30;
 
 export function typeFloorWarn(site: string, size: number): void {
-  // F21 (review — THE WARNING SPAM): the Kaggle render runs with NODE_ENV
-  // unset, so every clamp call printed a warning line — thousands per
-  // render. The warning fires ONCE per process (still visible in dev).
-  if (process.env.NODE_ENV !== 'production' && typeof console !== 'undefined' && !(globalThis as { __tfWarned?: boolean }).__tfWarned) {
-    (globalThis as { __tfWarned?: boolean }).__tfWarned = true;
-    console.warn(`[theme] TYPE_FLOOR clamp at ${site}: text wanted <${size}px> (further clamps suppressed)`);
-  }
+  // L3 (this review — THE SILENT CLAMP): clamps used to fire once and stay
+  // silent — a style deviation no report ever surfaced. The clamp counter
+  // is now a registry: `typeFloorReport()` prints the per-site totals at
+  // render end (wired into tools/preview.mjs + scripts/kaggle-render.mjs),
+  // so the render log says exactly which text wanted how much and got
+  // floored — auditable, not silent.
+  const reg = ((globalThis as { __tfCounts?: Map<string, { n: number; min: number }> }).__tfCounts ??=
+    new Map());
+  const e = reg.get(site) ?? { n: 0, min: size };
+  e.n += 1;
+  e.min = Math.min(e.min, size);
+  reg.set(site, e);
+}
+
+export function typeFloorReport(): string {
+  const reg = (globalThis as { __tfCounts?: Map<string, { n: number; min: number }> }).__tfCounts;
+  if (!reg || reg.size === 0) return 'TYPE_FLOOR report: no clamps fired — all text rendered at its designed size.';
+  const lines = [...reg.entries()].map(([site, e]) => `  ${site}: ${e.n} clamp(s), smallest wanted ${e.min}px`);
+  return `TYPE_FLOOR report: ${reg.size} site(s) clamped\n${lines.join('\n')}`;
 }
 
 // ── Typography (bundled OFL faces — Fraunces display serif, Inter UI) ───────

@@ -142,6 +142,9 @@ if (range) {
     n++;
   }
   console.log(`${n} frames in ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  // L3 (review): the clamp registry prints at render end — silent style
+  // deviations become an auditable report.
+  try { console.log(require(path.join(BUILD, 'theme.js')).typeFloorReport()); } catch { /* report is best-effort */ }
 } else {
   console.log('nothing to render — pass --at m:ss.f or --range m:ss.f-m:ss.f');
 }

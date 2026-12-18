@@ -2693,6 +2693,34 @@ export function seesawScene(g: SceneCtx): void {
     ctx.ellipse(coinX - 6, dropY - 3, 12, 4, 0, 0, Math.PI * 2);
     ctx.fill();
   });
+  // H2 (this review — THE BRAND GLYPH AS AN INSTRUMENT): the spread mark —
+  // the film's own logo — becomes the measuring device this scene is about.
+  // A small gold spread glyph sits ON the plank's center line: its two bars
+  // stay level with the ENDS' heights, so as the plank tilts the glyph's
+  // opening widens — the "spread" the chapter names, measured live by the
+  // brand mark itself. Benchmark: review Part 3 U6/H2 (props match the
+  // finance idea; the logo earns a job).
+  {
+    const endDrop = Math.sin(tilt + wob) * half; // height delta of the ends
+    const gs = 26 + Math.min(34, Math.abs(endDrop) * 0.55);
+    ctx.save();
+    ctx.translate(0, -30);
+    ctx.globalAlpha = 0.9;
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.95);
+    ctx.lineWidth = 4;
+    ctx.lineCap = 'round';
+    const o = gs * 0.5;
+    // the spread glyph: a shorter top bar and a longer rising bar —
+    // rotated by the plank angle so it reads as part of the instrument
+    ctx.rotate(tilt + wob);
+    ctx.beginPath();
+    ctx.moveTo(-o, -gs * 0.28);
+    ctx.lineTo(o * 0.35, -gs * 0.28);
+    ctx.moveTo(-o * 0.9, gs * 0.34);
+    ctx.lineTo(o, -gs * 0.3);
+    ctx.stroke();
+    ctx.restore();
+  }
   // D6 — the borrower's bill stack rides the far end and COMPRESSES
   if (coinN > 0) {
     const billP = clamp01(driven / Math.max(1, coinN));
@@ -4471,20 +4499,27 @@ export function maturityWallScene(g: SceneCtx): void {
     // with the glyph's own margin guarantees no certified camera clips it.
     const bigX = hostXm != null
       ? Math.min(W * 0.868, hostXm - 110 * slotRig((s.hostRig as number) ?? 1.4) - 150)
-      : keepOnScreenX(Math.max(W * 0.78, barRightM + 115), 110);
+      : keepOnScreenX(Math.max(W * 0.78, barRightM + 160), 110);
     ctx.save();
     ctx.globalAlpha = bp;
     setFont(ctx, 80, 700, FONT_DISPLAY);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.goldDisplay;
+    // L2 (this review — THE COLLISION GATE): the callout registers its glyph
+    // box against the wall's own content rects so the render guard, not a
+    // reviewer's eye, is what certifies numeral-vs-tower separation.
+    registerRect('maturity-big', bigX - 100, H * 0.40 - 74, 200, 92, 'content');
     ctx.fillText(big, bigX, H * 0.40);
     setFont(ctx, 30, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
     ctx.textAlign = 'center';
     // the label rides under the numeral, centered on it; the wrap width is
     // capped so the line's left edge stays right of the measured tower
-    // edge (barRightM + 20) at the certified camera set.
-    const labelX = Math.max(bigX, barRightM + 130);
+    // edge (barRightM + 20) at the certified camera set. I2: the lane
+    // widens 130 → 170 — at the mid-beat camera state the measured gap to
+    // the tower's gold outline box was ~5px (verified 16:59.5); 170 gives
+    // the callout a real lane instead of a lucky gap.
+    const labelX = Math.max(bigX, barRightM + 170);
     const labelRoom = Math.max(150, Math.min(190, W - 110 - labelX));
     fitLines(ctx, bigLabel, labelRoom, 2, 30, 400, FONT_UI, 34).forEach((ln, li) => {
       ctx.fillText(ln, labelX, H * 0.40 + 40 + li * 34);
@@ -5060,7 +5095,11 @@ export function returnColumnsScene(g: SceneCtx): void {
     setFont(ctx, 26, 600, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText('measured next', cx, baseY - ph * 0.86 * gp - 16);
+    // I4 (this review — EMPTY BOXES READ UNFINISHED): the bays are the
+    // film's honesty device (answers not yet measured), so they stay — but
+    // the label now says WHY they are empty ("next cycle"), so the bay
+    // reads as a promise with a date, not as a missing render.
+    ctx.fillText('measured next cycle', cx, baseY - ph * 0.86 * gp - 16);
     ctx.restore();
   }
   seamRule(g, bx0 - 50, baseY + 30, span + 100, cols[0]?.big ?? '');

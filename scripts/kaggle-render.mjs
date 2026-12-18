@@ -224,6 +224,7 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
     const rate = n / ((Date.now() - t0) / 1000);
     console.log(`done: ${n} frames · ${rate.toFixed(2)} fps avg · exit ${code}`);
     console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
+    try { console.log(require(path.join(BUILD, 'theme.js')).typeFloorReport()); } catch { /* best-effort */ }
     process.exit(code ?? 0);
   });
 } else {
@@ -338,6 +339,7 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
     console.log(`done: ${n} frames encoded · exit ${code} → ${outPath}`);
     console.log(`audio mux step: ffmpeg -i ${outPath} -i mix.wav -c:v copy -c:a aac -shortest final.mp4`);
     console.log(`full-film concat (after per-chapter renders): ffmpeg -f concat -safe 0 -i chapters.txt -c copy beyond-the-spread.mp4`);
+    try { console.log(require(path.join(BUILD, 'theme.js')).typeFloorReport()); } catch { /* best-effort */ }
     process.exit(code ?? 0);
   });
 }

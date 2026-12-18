@@ -12,7 +12,15 @@
 
 import { seededRandom } from './easing';
 
-export const SR_BGM = 24000;
+// K2 (this review — THE 24 kHz CEILING): the score DSP rendered at 24 kHz,
+// capping every harmonic at 12 kHz — the bed measured audibly dark on
+// consumer speakers/TVs (measured: all six loop WAVs sr=24000, centroid
+// ≤2 kHz). 48 kHz matches the YouTube delivery rate (audio.ts SR_OUT is
+// already 48000) and lets the pad overtones and tick transients carry.
+// All DSP timing in audio.ts derives from SR_BGM, so the change propagates
+// cleanly; the offline bed render is CPU-bound, not realtime, so the 2x
+// sample cost is free. Benchmark: review Part 3 U5, flaw K2.
+export const SR_BGM = 48000;
 export const BPM = 76;
 export const BEAT = 60 / BPM;
 export const BAR = BEAT * 4;

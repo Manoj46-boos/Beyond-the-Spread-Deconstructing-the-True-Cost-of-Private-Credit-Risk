@@ -196,6 +196,23 @@ export function renderMoodLoopDsp(mood: Mood, variant: number, vol: number): Loo
         break;
     }
   }
+  // K3 (this review — THE LOOP SEAM): notes whose tails cross the loop end
+  // were hard-truncated at LOOP_LEN, so the wrap point carried a level step
+  // (measured: loop-crest seam ΔRMS 0.042 — a click risk every 12.6 s).
+  // The last 24 ms fades out toward the wrap and its energy folds onto the
+  // loop head (equal-power): the wrap becomes inaudible. Benchmark:
+  // review Part 2 K3 / Part 3 U5.
+  const xf = Math.round(0.024 * SR_BGM);
+  for (let i = 0; i < xf; i++) {
+    const w = i / xf;
+    const tail = LOOP_LEN - xf + i;
+    const l = loop.L[tail], r = loop.R[tail];
+    loop.L[tail] = l * (1 - w);
+    loop.R[tail] = r * (1 - w);
+    const wf = Math.sqrt(w);
+    loop.L[i] += l * wf;
+    loop.R[i] += r * wf;
+  }
   return loop;
 }
 

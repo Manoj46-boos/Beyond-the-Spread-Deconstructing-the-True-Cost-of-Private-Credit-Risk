@@ -141,14 +141,20 @@ export function drawDotPayoffFixed(
       // the value — on the bar's head for short bars, INSIDE the cap for
       // tall ones (a label above a 148px bar would graze the statement's
       // own underline band at y 632).
-      setFont(ctx, 36, 700, FONT_UI);
+      // I3 (this review — BARS THAT DON'T SELF-EXPLAIN): a lone numeral on
+      // the gold bar ("5") against a caption quoting percent ("10% requested
+      // — 75% fulfilled") mixes units on screen. When the pair is value-vs-
+      // total the gold bar prints "5 of 10" — the fraction reads as a
+      // fraction, the caption stays the only percentage. (Review Part 2 §9.)
+      const vText = i === 0 && bars.length === 2 ? `${b.v} of ${bars[1].v}` : String(b.v);
+      setFont(ctx, i === 0 && bars.length === 2 ? 30 : 36, 700, FONT_UI);
       ctx.textAlign = 'center';
       if (bh > 110) {
         ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
-        ctx.fillText(String(b.v), cx, baseYb - bh + 44);
+        ctx.fillText(vText, cx, baseYb - bh + 44);
       } else {
         ctx.fillStyle = i === 0 ? PALETTE.goldDisplay : PALETTE.inkSoft;
-        ctx.fillText(String(b.v), cx, baseYb - bh - 14);
+        ctx.fillText(vText, cx, baseYb - bh - 14);
       }
       // the label — at the reading floor under the baseline
       // F12 (review): long labels centered on the bar's cx ran past the
