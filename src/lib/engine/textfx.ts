@@ -465,6 +465,37 @@ export function drawCaptions(
 }
 
 /** Chapter card — the 0.9s premium transition between sections. */
+/**
+ * U-REVIEW F10.4 — THE SECOND TRANSITION GRAMMAR: the film owned one
+ * wipe (the K). Eleven chapter cards on one wipe made the edit predictable
+ * by minute ten. Odd-indexed cards open on THE SLAT WIPE — six vertical
+ * navy slats with gold leading edges sweeping down in a stagger (same
+ * brand tones, different motion), deterministic in cct, scrub-safe.
+ */
+export function slatWipe(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  cct: number,
+  DUR = 520,
+): void {
+  if (cct < 0 || cct > DUR) return;
+  const p = clamp01(cct / DUR);
+  const N = 6;
+  const sw = W / N;
+  for (let i = 0; i < N; i++) {
+    const delay = i * 40;
+    const sp = clamp01((cct - delay) / (DUR - delay));
+    if (sp <= 0) continue;
+    const h = easeOutCubic(sp) * H;
+    const x = i * sw;
+    ctx.fillStyle = '#0B1326';
+    ctx.fillRect(x, 0, sw + 1, h);
+    ctx.fillStyle = 'rgba(217,169,60,0.5)';
+    ctx.fillRect(x, Math.max(0, h - 5), sw + 1, 5);
+  }
+}
+
 export function drawChapterCard(
   ctx: CanvasRenderingContext2D,
   W: number,
@@ -608,6 +639,107 @@ export function drawChapterCard(
         ctx.lineTo(mx + W * gapFrac - 30, mapY - 13);
         ctx.stroke();
       }
+    }
+  }
+  // U-REVIEW F8.2 (A MOTIF PER CHAPTER): the eleven cards differed only by
+  // their numeral — a repeated template instead of a per-chapter beat. A
+  // small vector glyph of the chapter's own IDEA (gate, demand, payment,
+  // model, shield, clock, document, wall, exit, evidence, checklist) draws
+  // under the gold rule, keyed to the card index — deterministic, brand-
+  // stroked, and different on every card.
+  {
+    const mp = easeOutCubic(clamp01((p - 0.35) / 0.5));
+    if (mp > 0.02) {
+      // U-REVIEW F10.4 note: 0.615H sat on long subtitles (CH2 card struck
+      // out "is not") — the glyph drops below the subtitle band, clear of
+      // the chapter map at 0.76H.
+      const mx = W / 2, my = H * 0.688, u = 7 * (H / 1080);
+      ctx.save();
+      ctx.globalAlpha *= mp;
+      ctx.strokeStyle = PALETTE.gold;
+      ctx.fillStyle = PALETTE.gold;
+      ctx.lineWidth = 5;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      switch (Math.min(11, Math.max(1, index))) {
+        case 1: // the gate — posts + arch + lowered bar
+          ctx.moveTo(mx - 4 * u, my + 3 * u); ctx.lineTo(mx - 4 * u, my - 1 * u);
+          ctx.moveTo(mx + 4 * u, my + 3 * u); ctx.lineTo(mx + 4 * u, my - 1 * u);
+          ctx.arc(mx, my - 1 * u, 4 * u, Math.PI, 0);
+          ctx.moveTo(mx - 5 * u, my + 1 * u); ctx.lineTo(mx + 5 * u, my + 1 * u);
+          break;
+        case 2: // the demand — rising arrow into brackets
+          ctx.moveTo(mx - 5 * u, my + 3 * u); ctx.lineTo(mx - 5 * u, my - 3 * u);
+          ctx.moveTo(mx + 5 * u, my + 3 * u); ctx.lineTo(mx + 5 * u, my - 3 * u);
+          ctx.moveTo(mx - 3 * u, my + 1 * u); ctx.lineTo(mx + 2 * u, my - 2 * u);
+          ctx.moveTo(mx + 2 * u, my - 2 * u); ctx.lineTo(mx + 2 * u, my - 0.2 * u);
+          ctx.moveTo(mx + 2 * u, my - 2 * u); ctx.lineTo(mx + 0.2 * u, my - 2 * u);
+          break;
+        case 3: // one interest payment — coin crossing a flow line
+          ctx.moveTo(mx - 6 * u, my); ctx.lineTo(mx - 1.5 * u, my);
+          ctx.moveTo(mx + 1.5 * u, my); ctx.lineTo(mx + 6 * u, my);
+          ctx.moveTo(mx + 6 * u, my); ctx.lineTo(mx + 4.5 * u, my - 1.5 * u);
+          ctx.moveTo(mx + 6 * u, my); ctx.lineTo(mx + 4.5 * u, my + 1.5 * u);
+          ctx.arc(mx, my, 1.8 * u, 0, Math.PI * 2);
+          break;
+        case 4: // the 100-loan model — grid with one marked cell
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) {
+            const gx = mx - 3 * u + c * 2 * u, gy = my - 3 * u + r * 2 * u;
+            ctx.rect(gx, gy, 1.4 * u, 1.4 * u);
+            if (r === 1 && c === 2) { ctx.save(); ctx.fillStyle = rgba(PALETTE.gold, 0.55); ctx.fill(); ctx.restore(); ctx.beginPath(); }
+          }
+          break;
+        case 5: // senior secured — shield outline + claim check
+          ctx.moveTo(mx, my - 3.5 * u);
+          ctx.lineTo(mx + 3.5 * u, my - 2 * u); ctx.lineTo(mx + 3.5 * u, my + 1 * u);
+          ctx.lineTo(mx, my + 3.5 * u); ctx.lineTo(mx - 3.5 * u, my + 1 * u);
+          ctx.lineTo(mx - 3.5 * u, my - 2 * u); ctx.closePath();
+          ctx.moveTo(mx - 1.5 * u, my); ctx.lineTo(mx - 0.3 * u, my + 1.2 * u);
+          ctx.lineTo(mx + 1.8 * u, my - 1.2 * u);
+          break;
+        case 6: // the covenant clock — face + hands
+          ctx.arc(mx, my, 3.6 * u, 0, Math.PI * 2);
+          ctx.moveTo(mx, my); ctx.lineTo(mx, my - 2.6 * u);
+          ctx.moveTo(mx, my); ctx.lineTo(mx + 2 * u, my + 0.6 * u);
+          break;
+        case 7: // the documents — sheet with statement lines
+          ctx.rect(mx - 2.6 * u, my - 3.5 * u, 5.2 * u, 7 * u);
+          ctx.moveTo(mx - 1.2 * u, my - 1.8 * u); ctx.lineTo(mx + 1.2 * u, my - 1.8 * u);
+          ctx.moveTo(mx - 1.2 * u, my - 0.4 * u); ctx.lineTo(mx + 1.2 * u, my - 0.4 * u);
+          ctx.moveTo(mx - 1.2 * u, my + 1 * u); ctx.lineTo(mx + 0.4 * u, my + 1 * u);
+          break;
+        case 8: // the maturity wall — brick courses
+          for (let r = 0; r < 3; r++) {
+            const gy = my - 3 * u + r * 2 * u;
+            ctx.moveTo(mx - 4 * u, gy); ctx.lineTo(mx + 4 * u, gy);
+            ctx.moveTo(mx - 4 * u + (r % 2) * 2 * u, gy - 2 * u); ctx.lineTo(mx - 4 * u + (r % 2) * 2 * u, gy);
+            ctx.moveTo(mx - 2 * u + (r % 2) * 2 * u, gy - 2 * u); ctx.lineTo(mx - 2 * u + (r % 2) * 2 * u, gy);
+          }
+          break;
+        case 9: // liquidity — door with arrow leaving
+          ctx.rect(mx - 3 * u, my - 3.5 * u, 5 * u, 7 * u);
+          ctx.moveTo(mx - 0.5 * u, my); ctx.lineTo(mx + 4.5 * u, my);
+          ctx.moveTo(mx + 4.5 * u, my); ctx.lineTo(mx + 3 * u, my - 1.5 * u);
+          ctx.moveTo(mx + 4.5 * u, my); ctx.lineTo(mx + 3 * u, my + 1.5 * u);
+          break;
+        case 10: // the evidence — three columns on a base
+          ctx.moveTo(mx - 5 * u, my + 3 * u); ctx.lineTo(mx + 5 * u, my + 3 * u);
+          for (const c of [-3.5, 0, 3.5]) {
+            ctx.moveTo(mx + c * u, my + 3 * u); ctx.lineTo(mx + c * u, my - 2 * u);
+            ctx.moveTo(mx + c * u - 1 * u, my - 2 * u); ctx.lineTo(mx + c * u + 1 * u, my - 2 * u);
+          }
+          break;
+        default: // the checklist — box + checks
+          ctx.rect(mx - 3.5 * u, my - 3.5 * u, 7 * u, 7 * u);
+          ctx.moveTo(mx - 1.8 * u, my - 1.6 * u); ctx.lineTo(mx - 0.4 * u, my - 0.2 * u);
+          ctx.lineTo(mx + 2 * u, my - 2.4 * u);
+          ctx.moveTo(mx - 1.8 * u, my + 1.6 * u); ctx.lineTo(mx - 0.4 * u, my + 3 * u);
+          ctx.lineTo(mx + 2 * u, my + 0.8 * u);
+          break;
+      }
+      ctx.stroke();
+      ctx.restore();
     }
   }
   // gold rule grows

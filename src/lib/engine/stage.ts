@@ -34,7 +34,12 @@ const STAGE_TABLE: Record<FrameFamily, {
   // open to a near-bare wall — three distinct architectures per the B3
   // set-rotation doctrine.
   host:      { horizonY: 0.70, mullions: 4, mullionAlpha: 0.28, floorAlpha: 0.30, floorLines: 4 },
-  data:      { horizonY: 0.72, mullions: 3, mullionAlpha: 0.15, floorAlpha: 0.26, floorLines: 3 },
+  // U-REVIEW F8.1 (DATA ROOMS GET A REAL HALL): the data family shipped at
+  // 0.15 alpha with 3 mullions — at sheet scale the room read as a flat
+  // gradient behind the one card. The data hall now carries a full but
+  // quieter architecture (4 mullions @ 0.22, 4 floor lines) — every scene
+  // keeps depth cues while the host room stays the deepest set.
+  data:      { horizonY: 0.72, mullions: 4, mullionAlpha: 0.22, floorAlpha: 0.28, floorLines: 4 },
   statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.09, floorAlpha: 0.22, floorLines: 2 },
 };
 

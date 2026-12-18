@@ -115,9 +115,15 @@ export function drawDotPayoffFixed(
     const maxV = Math.max(...bars.map((b) => b.v), 1);
     const span = bandX1 - bandX0;
     const slotW = span / bars.length;
-    const barW = Math.min(256, slotW * 0.56);
+    // U-REVIEW F3.2/F9.2 (THE DATA CARRIES THE SCENE): the payoff bars
+    // shipped at 256x148 — under 14% of frame height, so the statement's
+    // own evidence read as a footnote at feed scale (6:40/14:36/16:50).
+    // The bars grow to 356x208 (tops at y536, still clear of the statement
+    // sub band) and the value badge prints inside the cap — the data is now
+    // the frame's second hero, not a caption ornament.
+    const barW = Math.min(356, slotW * 0.78);
     const baseYb = 744;
-    const barMax = 148;
+    const barMax = 208;
     ctx.save();
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
     ctx.lineWidth = 2.5;
@@ -129,14 +135,23 @@ export function drawDotPayoffFixed(
       const e = clamp01((t - 1150 - i * 220) / 620);
       if (e <= 0) return;
       const cx = bandX0 + slotW * (i + 0.5);
-      const bh = Math.max(8, (barMax * b.v) / maxV) * e;
+      const bh0 = Math.max(8, (barMax * b.v) / maxV);
+      // U-REVIEW F7.2 (SQUASH + STRETCH ON THE LANDING): the bar grew to
+      // height and stopped — no material response. As it reaches full
+      // height it now overshoots +12% tall / −8% wide and settles with a
+      // squash, the classic land-and-settle the motion grammar uses on
+      // every other element. Pure function of e; scrub-safe.
+      const land = clamp01((e - 0.7) / 0.3);
+      const squash = Math.sin(land * Math.PI);
+      const bh = Math.max(8, bh0 * (1 + 0.12 * squash - 0.04 * land)) * e;
+      const barWsq = barW * (1 - 0.08 * squash);
       const toneCol = i === 0 ? PALETTE.gold : i === 1 ? PALETTE.up : PALETTE.down;
       ctx.globalAlpha = 0.9;
       ctx.fillStyle = rgba(PALETTE.shadow, 0.35);
-      roundRect(ctx, cx - barW / 2 - 3, baseYb - bh + 6, barW + 6, bh, 8);
+      roundRect(ctx, cx - barWsq / 2 - 3, baseYb - bh + 6, barWsq + 6, bh, 8);
       ctx.fill();
       ctx.fillStyle = toneCol;
-      roundRect(ctx, cx - barW / 2, baseYb - bh, barW, bh, 8);
+      roundRect(ctx, cx - barWsq / 2, baseYb - bh, barWsq, bh, 8);
       ctx.fill();
       // the value — on the bar's head for short bars, INSIDE the cap for
       // tall ones (a label above a 148px bar would graze the statement's
@@ -146,7 +161,14 @@ export function drawDotPayoffFixed(
       // — 75% fulfilled") mixes units on screen. When the pair is value-vs-
       // total the gold bar prints "5 of 10" — the fraction reads as a
       // fraction, the caption stays the only percentage. (Review Part 2 §9.)
-      const vText = i === 0 && bars.length === 2 ? `${b.v} of ${bars[1].v}` : String(b.v);
+      // UPGRADE P1: "X of Y" is a part-whole statement only when both
+      // values are whole counts and X <= Y. Otherwise the badge prints a
+      // unit mismatch — "10 of 5" (c1, 0:31) or "9 of 1.9" (c7, 14:36)
+      // pairs a count with a $bn figure and reads as a wrong number.
+      const whole = (v: number) => Number.isInteger(v) && v >= 1;
+      const partWhole = i === 0 && bars.length === 2
+        && whole(b.v) && whole(bars[1].v) && b.v <= bars[1].v;
+      const vText = partWhole ? `${b.v} of ${bars[1].v}` : String(b.v);
       setFont(ctx, i === 0 && bars.length === 2 ? 30 : 36, 700, FONT_UI);
       ctx.textAlign = 'center';
       if (bh > 110) {

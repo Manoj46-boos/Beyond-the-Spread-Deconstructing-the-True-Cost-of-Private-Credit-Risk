@@ -12,7 +12,8 @@ import { PALETTE, paintBg, rgba, FONT_DISPLAY, FONT_UI, setFont, drawRoomRail, d
 import { drawRoomRailQuiet, resetRailTag, railTagLive } from './upgrade-rail-quiet';
 import { drawGrain, lightVignette, bokehField, scalePunch, camState, guardCamState, kWipe, fgBokeh, dofPass, chapterAccent, drawK3D } from './effects';
 import { drawParticles, emitterKindFor } from './particles';
-import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawMidRollCTA } from './textfx';
+import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawWatermark, drawMidRollCTA, slatWipe } from './textfx';
+import { pulseScheduleFor, pulseAt, drawPulse } from './retention-pulse';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup, getDeclaredHeadlineText } from './scene-context';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction } from './collision';
@@ -23,7 +24,7 @@ import { resetFigureRegistry } from './scale-law';
 // PHASE 3 COMPOSITION (Visual Audit — Composition & value): the per-frame
 // family context (scene drawers read it to register occupancy) + the
 // occupancy registry reset beside the scale-law reset.
-import { setFrameContext, resetOccupancy, familyOf } from './composition';
+import { setFrameContext, resetOccupancy, familyOf, seatSafeX, hostTorsoMargin } from './composition';
 import { resetPropLedger, resetPropDraws } from './scene-props';
 import { Stickman, POSES, blendPose, type Pose } from './stickman';
 import { drawStickmanV2, talkAt } from './stickman-v2';
@@ -262,15 +263,17 @@ interface FlatSentence {
   lineId: string;
   startMs: number;
   endMs: number;
+  words?: { t: number; d: number; w: string }[];
 }
 let cachedSentTl: Timeline | null = null;
 let cachedSentences: FlatSentence[] = [];
+
 function sentencesFor(tl: Timeline): FlatSentence[] {
   if (cachedSentTl !== tl) {
     cachedSentences = [];
     for (const b of tl.beats) {
       for (const s of b.sentences) {
-        cachedSentences.push({ lineId: s.lineId, startMs: s.startMs, endMs: s.startMs + s.audioDurMs });
+        cachedSentences.push({ lineId: s.lineId, startMs: s.startMs, endMs: s.startMs + s.audioDurMs, words: s.words });
       }
     }
     cachedSentTl = tl;
@@ -980,6 +983,16 @@ export function drawFrame(
       t,
     });
   }
+  // UPGRADE P2 (visual review): the chrome "transition headline floor" (late
+  // in drawFrame) re-draws the declared headline during a chapter's 520ms
+  // entry window — while the scene's own header draws too, so both stacked
+  // at full alpha ("The gate / The gate" at 0:00.5). Publish ownership
+  // BEFORE the scene draws: headline() stands down when the floor owns it.
+  {
+    const fb = tl.beats.find((b) => b.chapter === beat.chapter);
+    camState.headlineOwnedByChrome = !!(fb && t < fb.startMs + 520)
+      && familyOf(beat.beat.scene.type as string) !== 'host';
+  }
   // v8: this chapter's ambient tone rides the background wash
   const chapterTone = CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)];
   // B15 (MINT MONOTONY): the wash tint derives from the chapter.
@@ -1280,17 +1293,32 @@ export function drawFrame(
       // bar whose top sits ~145px lower than the 48% column's, so the
       // mirrored target drops to that column's top (design y 645) instead
       // of floating at the un-mirrored height.
+      // U-REVIEW F7.3 (THE POINT LANDS ON THE DATA): statement beats
+      // (bigText carrying a payoff field) never declared a hostTarget — the
+      // presenter pointed at the air beside the payoff bars. The payoff
+      // band's own right edge (bandX1 1240, baseY 744) is the default
+      // contact point, so the fingertip lands ON the chart.
+      const statementNoTarget = String(sceneNow.type) === 'bigText'
+        && (sceneNow as Record<string, unknown>).dotPayoff !== undefined
+        && !hostTarget0;
       const ROTATED_TARGET_Y: Record<string, number> = { covLiteShift: 645 };
-      const targetEff = rotateSide && hostTarget0
-        ? ([1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
-        : hostTarget0;
+      const targetEff = statementNoTarget
+        ? ([1240, 620] as [number, number])
+        : rotateSide && hostTarget0
+          ? ([1920 - hostTarget0[0], ROTATED_TARGET_Y[String(sceneNow.type)] ?? hostTarget0[1]] as [number, number])
+          : hostTarget0;
       const hxRaw = (slotProps.hostX as number | undefined) ?? (slot === 'left' ? 230 : 1640);
       // A6 (market visual audit): the mirrored cov-lite host seats at 420 —
       // the old 640 put the host's body INSIDE the 2023 column's band
       // (588-700) with the arm covering the "10%" numeral. 420 keeps the
       // presenter clear of the column (envelope right edge 575 vs bar 588)
       // while the solved fingertip still lands ON the column's edge.
-      const ROTATED_HOST_X: Record<string, number> = { covLiteShift: 420 };
+      // U-REVIEW F3.3: the mirrored cov-lite staging threw the presenter to
+      // the LEFT seat (300) while the bars owned the left half — the right
+      // 40% of the frame stayed empty (13:00). The mirrored seat moves to
+      // the right aisle: presenter occupies the void, fingertip still
+      // reaches the columns' read edge.
+      const ROTATED_HOST_X: Record<string, number> = { covLiteShift: 1560 };
       const hx = rotateSide
         ? (ROTATED_HOST_X[String(sceneNow.type)] ?? 1920 - hxRaw)
         : hxRaw;
@@ -1489,6 +1517,23 @@ export function drawFrame(
           poseH4 = blendPose(poseH3, Stickman.walkPose(stridePhase, 1, rig), 0.75 * wK);
         }
       }
+      // U-REVIEW F5.1 (THE FACE ANSWERS THE SENTENCE — SLOT HOST): the slot
+      // host's pose never passes through poseAt's sentence cycle, so its
+      // brows held one state across the film. The active sentence's own
+      // words key the brow channels here — questions raise, negation/risk
+      // furrows — fading in over 600ms of the sentence. Deterministic.
+      if (activeSent && activeSent.words && activeSent.words.length) {
+        const sentTxt = activeSent.words.map((w) => w.w).join(' ');
+        const sentStartLocal2 = Math.max(0, activeSent.startMs - beat.startMs);
+        const browK2 = Math.min(1, Math.max(0, bt - sentStartLocal2) / 600);
+        if (browK2 > 0.02 && sentTxt) {
+          if (sentTxt.includes('?')) {
+            poseH4 = { ...poseH4, browRaise: (poseH4.browRaise ?? 0) + (0.85 - (poseH4.browRaise ?? 0)) * browK2 };
+          } else if (/\b(not|no|never|cannot|doesn't|don't|risk|default|fraud|alleged|fail|fails|failed|loses|lost|wrong|hidden|false)\b/i.test(sentTxt)) {
+            poseH4 = { ...poseH4, browAngle: (poseH4.browAngle ?? 0) + (16 - (poseH4.browAngle ?? 0)) * browK2 };
+          }
+        }
+      }
       // UPGRADE-PACK P2 — THE REVOLVING-DOOR GATE: the 12s scene cap splits
       // one continuous scene run into ~12s groups, and the character-exit
       // grammar fired at EVERY group end — the presenter walked out of frame
@@ -1522,7 +1567,13 @@ export function drawFrame(
         // scenes' keepOnScreenX law (margin = half body + 40) BEFORE the
         // walk shift is added.
         slot: slotEff as 'left' | 'right',
-        hostX: keepOnScreenX((seatOverride ?? hx), 110 * rig + 40) + walkShift, rig, pose: poseH4,
+        // U-REVIEW F10.2: the seat clamp derives from the LIVE transform —
+        // the camState-based clamp ran on stale camera terms and pulled
+        // right-seated presenters back ONTO the data lanes (10:00/12:10).
+        // U-REVIEW F10.2: the clamp margin is the TORSO half-width (+40px), not the
+        // guard's full-body envelope — over-reserving pulled right-seated
+        // presenters back onto the data lanes under push cameras.
+        hostX: seatSafeX(ctx, (seatOverride ?? hx), hostTorsoMargin(rig)) + walkShift, rig, pose: poseH4,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
         exitP: exitPEff,
@@ -1982,8 +2033,14 @@ export function drawFrame(
       // across the frame behind the card content for the first 420ms of
       // every chapter card: an owned piece of motion grammar that no
       // template video has. Cheap (one clipped drawK), deterministic.
+      // U-REVIEW F10.4: the card transition alternates between the film's
+      // own K-wipe (even chapters) and the slat wipe (odd chapters) — two
+      // owned grammars instead of one repeated eleven times. The slat sweep
+      // draws OVER the card (the card paints a full-bleed plate that would
+      // hide a wipe drawn beneath it), the K stays beneath as shipped.
       kWipe(ctx, DW, DH, cct);
       drawChapterCard(ctx, DW, DH, cct, cc.endMs - cc.startMs, cc.index + 1, cc.title, overall, tl.chapters.length, CHAPTER_TONES[Math.min(cc.chapter, CHAPTER_TONES.length - 1)]);
+      if (cc.index % 2 === 1) slatWipe(ctx, DW, DH, cct);
     }
   }
 
@@ -2048,6 +2105,19 @@ export function drawFrame(
       ctx.restore();
     } else {
       drawProgressBar(ctx, DW, DH, t / tl.durationMs, fracs);
+    }
+  }
+
+  // UPGRADE P3 (visual review — THE RETENTION PULSE): no gap longer than
+  // 5 s without a visible picture event. The schedule is a pure function
+  // of the timeline (cached), the draw is one small screen-space overlay.
+  {
+    const pulse = pulseAt(pulseScheduleFor(tl), t);
+    if (pulse && chromeA > 0.05) {
+      ctx.save();
+      ctx.globalAlpha = chromeA;
+      drawPulse(ctx, pulse, DW, DH);
+      ctx.restore();
     }
   }
   ctx.restore(); // the chrome grid

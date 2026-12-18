@@ -24,7 +24,7 @@ import { drawStickmanV2, talkAt } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState, setFontEff } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, registerFixed, declareHostContact } from './collision';
-import { frameContext } from './composition';
+import { frameContext, seatSafeX, hostTorsoMargin } from './composition';
 // PREMIUM FIX PACK F1/F3: camera-safe quote span + camera-safe row origin.
 import { fitSpanToCamera } from './upgrade-premium-fixes';
 // Visual Quality Review (U4): the checklist question beats' worked example.
@@ -56,7 +56,13 @@ function headline(g: SceneCtx, text: string, x = 110, y = 190, maxW = 1500): voi
   const capTopScreen = 540 + camDY + (y - 54 - 540) * camS;
   let yEff = y;
   if (capTopScreen < 92) yEff = y + (92 - capTopScreen) / camS;
-  sceneTitle(g.ctx, text, x, yEff, clamp01(g.t / 420), maxW);
+  // UPGRADE P2: during a chapter's entry window the director's chrome
+  // headline floor owns the headline (it draws it above the entry veil).
+  // The scene header stands down so the two never stack at full alpha —
+  // the "The gate / The gate" double at 0:00.5.
+  if (!camState.headlineOwnedByChrome) {
+    sceneTitle(g.ctx, text, x, yEff, clamp01(g.t / 420), maxW);
+  }
   declareOnScreenHeadline(text);
 }
 
@@ -155,23 +161,38 @@ function seamPulse(g: SceneCtx, cx: number, cy: number, r: number): void {
   ctx.restore();
 }
 
-/** A soft glass footnote chip, bottom-left. F-21 (V15): 26 → 28px floor. */
-function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: string | null = null): void {
+/** U-REVIEW F2.1 (THE MARGIN IS MEASURED, NOT ASSUMED): the design-space x
+ *  that maps to screen 1856 (the 64px safe margin) under the LIVE canvas
+ *  transform — the beat camera includes push/shake terms camState does not
+ *  carry, so every right-anchored element derives its clamp from the actual
+ *  transform, never from a parallel camera estimate. */
+function screenSafeRight(ctx: CanvasRenderingContext2D, screenX = 1856): number {
+  const m = ctx.getTransform();
+  const sc = m.a || 1;
+  return (screenX - m.e) / sc;
+}
+/** A soft glass footnote chip, bottom-left. F-21 (V15): 26 → 28px floor.
+ *  U-REVIEW F10.3: `side` 'right' seats the chip in the bottom-right corner —
+ *  the shipped left seat put the Banker identity chip ON the left-staged
+ *  host's feet at 16:00/18:10/21:42. */
+function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: string | null = null, side: 'left' | 'right' = 'left'): void {
   if (!text) return;
   const ctx = g.ctx;
   // PART-3 R2 (F-01): the chip is reading text — camera-compensated x so
   // its first word never clips off the left edge under the hero pushes.
-  const x = keepOnScreenX(110, 90);
   setFont(ctx, 28, 600, FONT_UI);
-  const tw = ctx.measureText(text).width;
+  const twR = ctx.measureText(text).width;
+  const x = side === 'right'
+    ? screenSafeRight(ctx, g.W - 96) - twR - 28
+    : keepOnScreenX(110, 90);
   ctx.save();
   ctx.globalAlpha = 0.85 * clamp01(g.t / 380);
   ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
-  roundRect(ctx, x - 16, y - 26, tw + 44, 42, 21);
+  roundRect(ctx, x - 16, y - 26, twR + 44, 42, 21);
   ctx.fill();
   ctx.strokeStyle = rgba(tone ?? PALETTE.cardBorder, 0.8);
   ctx.lineWidth = 2;
-  roundRect(ctx, x - 16, y - 26, tw + 44, 42, 21);
+  roundRect(ctx, x - 16, y - 26, twR + 44, 42, 21);
   ctx.stroke();
   ctx.fillStyle = rgba(PALETTE.inkFaint, 0.95);
   ctx.textAlign = 'left';
@@ -181,7 +202,7 @@ function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: st
   // frames the tag and the pill top sat ~14px apart in the same x range
   // (the crowded bottom-left band). Registered as content, the pill now
   // slides to its nearest clear position by its own rule.
-  registerRect('note-chip', x - 16, y - 26, tw + 44, 42, 'content');
+  registerRect('note-chip', x - 16, y - 26, twR + 44, 42, 'content');
   ctx.restore();
 }
 
@@ -254,18 +275,14 @@ export function hostScene(g: SceneCtx): void {
   // 772 ground at 11px depth on the c2 host.
   const groundY = 756;
   // U17 (Market Visual Review defect #9 — FEED-PROOF HOST) + §4.4.1 —
-  // THE MID-RUN REFRAME: the rig rises 2.0 → 2.4 so the face clears the
-  // ~90px readable band at 1080p (≈15px at the 320 twin), and the camera
-  // DISTANCE alternates on the run clock — every ~12s re-split group
-  // restages the figure (2.4 ↔ 2.15), the report's "change camera
-  // distance" reset. Deterministic in sceneT — scrub-safe.
-  // REVIEW FIX (E7 — THE RIG POP): the 2.4 ↔ 2.15 switch was a hard swap
-  // at each 12s boundary — a visible size jump on the figure mid-scene.
-  // The reframe now crossfades over the first 600ms of each window.
-  const rigCyc = g.sceneT / 12000;
-  const rigK = clamp01((rigCyc - Math.floor(rigCyc)) * 20);
-  const rigEven = Math.floor(rigCyc) % 2 === 1;
-  const rig = (rigEven ? 2.4 : 2.15) + (rigEven ? -0.25 : 0.25) * rigK;
+  // THE MID-RUN REFRAME, replaced by THE ONE-RIG LAW (U-REVIEW F5.2):
+  // the shipped 2.15↔2.4 cycle made the figure visibly grow and shrink
+  // mid-scene (measured at 18:10 — head plates the fixed watermark band,
+  // torso widens into the board's value lane). Premium character work
+  // holds ONE silhouette per scene: the rig pins at 2.0, whose head top
+  // (≈756 − 2.0×292 ≈ 172) clears the fixed chrome band (y < 90) at every
+  // camera state, and whose envelope keeps a clean aisle to the board.
+  const rig = 2.0;
   const seed = 11;
 
   // the entrance — MARKET VISUAL REVIEW C4 (NARRATION PACING): the walk
@@ -495,7 +512,11 @@ export function hostScene(g: SceneCtx): void {
     // set dressing. Benchmarks: props carry the beat's own numbers (U5).
     const chartChips = hostChips.filter((c) => /\d/.test(c.big)).slice(0, 2);
     const vals = (SERIES[boardKind] ?? SERIES.gate)[boardVar];
-    const px0 = consoleX + 22, px1 = consoleX + consoleW - 24;
+    // U-REVIEW F10.2: the chip-value lane started 22px inside the board —
+    // exactly where the bracing palm and forearm sit, so the beat's own
+    // numbers drew behind the host at 18:10 ("…/$112…" hidden). The lane
+    // opens 120px inside the board, clear of the braced edge.
+    const px0 = consoleX + 120, px1 = consoleX + consoleW - 24;
     const pyTop = consoleY + 58, pyBase = baseY - 8;
     // MARKET VISUAL REVIEW U7 (THE HAND-DRAWN CHART): the sparkline no
     // longer prints whole — it DRAWS ON over 900ms, a gold pen tip riding
@@ -802,7 +823,13 @@ export function hostScene(g: SceneCtx): void {
     // center-left, far from any crop edge, so the camera compensation may
     // not shrink it into the ellipsis zone (the panel caught the 520px
     // column truncating at the 6-line tier).
-    const qw = Math.max(fitSpanToCamera(qx, qwRaw, 70), 600);
+    // U-REVIEW F2.1: the 600px floor overrode the camera-safe span and the
+    // quote crossed the right margin (21:42, "…credit nev[er]" sliced). The
+    // floor now lives INSIDE the safe lane: never wider than the span that
+    // keeps the frame margin under the live camera.
+    const spanCam = fitSpanToCamera(qx, qwRaw, 70);
+    const safeRQ = screenSafeRight(ctx, W - 64);
+    const qw = Math.min(Math.max(spanCam, 600), Math.max(360, safeRQ - qx));
     ctx.save();
     ctx.globalAlpha = clamp01(t / 120);
     setFont(ctx, 54, 700, FONT_DISPLAY);
@@ -852,7 +879,9 @@ export function hostScene(g: SceneCtx): void {
     declareOnScreenHeadline(quote);
   }
   const note = (s.note as string) ?? '';
-  if (note) noteChip(g, note);
+  // U-REVIEW F10.3: the identity chip seats bottom-RIGHT — the left seat
+  // printed it on the left-staged host's feet (16:00/18:10/21:42).
+  if (note) noteChip(g, note, undefined, null, 'right');
 }
 
 // ── THE LETTER — the BCRED gate cold open ────────────────────────────────────
@@ -2893,11 +2922,16 @@ export function defaultGridScene(g: SceneCtx): void {
   // the grid's frame label — MARKET VISUAL REVIEW D2: lifted out of the
   // 14px-grey register (readable ink) and REGISTERED so the collision
   // guard owns it against the caption pill.
+  // U-REVIEW F10.2: the caption was CENTERED under the grid, which put its
+  // first word behind the left-staged host's hip at 7:10 ("00 loans" — the
+  // "1" hidden). It left-aligns at the grid edge, clamped right of the
+  // host lane (hostX 170 × rig 1.45 ⇒ envelope ends ≈ 320px).
   setFont(ctx, 26, 600, FONT_UI);
-  ctx.textAlign = 'center';
+  ctx.textAlign = 'left';
   ctx.fillStyle = PALETTE.inkSoft;
-  ctx.fillText('100 loans · 1 unit each · 10% cash coupon', gx + gw / 2, gy + gh + 34);
-  registerRect('grid-note', gx, gy + gh + 10, gw, 34, 'content');
+  const gridNoteX = Math.max(gx, 336);
+  ctx.fillText('100 loans · 1 unit each · 10% cash coupon', gridNoteX, gy + gh + 34);
+  registerRect('grid-note', gridNoteX, gy + gh + 10, 520, 34, 'content');
 
   // the recovery gauge — the slider that changes everything
   const rpY = gy + gh + 62;
@@ -3134,7 +3168,11 @@ export function capWaterfallScene(g: SceneCtx): void {
   // declares a right host slot, the stack narrows so its right edge keeps
   // 40px clear of the envelope; the stack re-centers in the remaining zone.
   const hostXw = (s.hostX as number | undefined) ?? (s.hostSlot === 'right' ? 1600 : null);
-  const envLw = hostXw != null ? hostXw - 110 * slotRig((s.hostRig as number) ?? 1.45) : null;
+  // U-REVIEW F10.2 (ONE SEAT LAW): the stack narrows to the host's
+  // EFFECTIVE (camera-clamped) body edge, not the declared one.
+  const envLw = hostXw != null
+    ? seatSafeX(ctx, hostXw, hostTorsoMargin(slotRig((s.hostRig as number) ?? 1.45))) - 130
+    : null;
   const bw = envLw != null ? Math.max(900, Math.min(1150, (envLw - 40 - W / 2) * 2)) : 1150;
   const bx = W / 2 - bw / 2;
   // MARKET VISUAL REVIEW D1 (THE PILL PLATES THE EQUITY ROW): the 4-row
@@ -3240,7 +3278,11 @@ export function capWaterfallScene(g: SceneCtx): void {
         setFont(ctx, 24, 700, FONT_UI);
         ctx.textAlign = 'right';
         ctx.fillStyle = PALETTE.goldInk;
-        ctx.fillText('priority', bx - 56, y0 + 4);
+        // U-REVIEW F2.2: the axis name ships right-aligned at bx-56 — when
+        // the camera trucks the waterfall left the word crossed the frame
+        // edge ("riority", 10:00). The anchor keeps the full word on-frame.
+        const prioW = ctx.measureText('priority').width;
+        ctx.fillText('priority', Math.max(bx - 56, 24 + prioW), y0 + 4);
         ctx.restore();
       }
     }
@@ -3298,7 +3340,14 @@ export function covenantClockScene(g: SceneCtx): void {
   // the build mode's second lane reads as a REAL ghost lane — 0.55 alpha
   // sockets from t=600 — so the 27s build beat never reads as one-lane-empty.
   const hostRight = (s.hostSlot as string) === 'right';
-  const tx0 = 150, tx1 = hostRight ? W - 380 : W - 150;
+  // U-REVIEW F10.2 (ONE SEAT LAW): the lane ends left of the host's
+  // EFFECTIVE (camera-clamped) body edge — the shipped W-380 reserved for
+  // the declared seat while the director clamped the real one, so the
+  // presenter landed on the track's right segment (12:10).
+  const hostSeatEff = hostRight && s.hostX != null
+    ? seatSafeX(ctx, Number(s.hostX), hostTorsoMargin(slotRig((s.hostRig as number | undefined) ?? 1.45)))
+    : null;
+  const tx0 = 150, tx1 = hostSeatEff != null ? hostSeatEff - 100 : hostRight ? W - 380 : W - 150;
   const lanes = mode2 === 'compare'
     ? [
         { label: 'MAINTENANCE COVENANT', color: PALETTE.up, events: [[0.10, 'breach — month 3'], [0.34, 'negotiate · restructure'], [0.62, 'value still recoverable']] },
@@ -4520,9 +4569,20 @@ export function maturityWallScene(g: SceneCtx): void {
     // the tower's gold outline box was ~5px (verified 16:59.5); 170 gives
     // the callout a real lane instead of a lucky gap.
     const labelX = Math.max(bigX, barRightM + 170);
-    const labelRoom = Math.max(150, Math.min(190, W - 110 - labelX));
+    // U-REVIEW F2.1 (THE MARGINS ARE LAW): the shipped lane wrapped the
+    // label but the second line ("2026–2028") still crossed the frame edge
+    // at 17:00 because the draw was CENTERED on an anchor near the margin.
+    // The label now RIGHT-ALIGNS to the 64px safe margin and wraps in the
+    // lane between the measured tower edge and that margin — no certified
+    // camera can clip a glyph off-frame.
+    // U-REVIEW F2.1: the margin clamp derives from the LIVE transform (the
+    // beat camera carries push/shake terms camState does not publish).
+    const safeR = screenSafeRight(ctx, W - 64);
+    const labelLaneL = Math.max(barRightM + 40, labelX - 130);
+    const labelRoom = Math.max(150, safeR - labelLaneL);
+    ctx.textAlign = 'right';
     fitLines(ctx, bigLabel, labelRoom, 2, 30, 400, FONT_UI, 34).forEach((ln, li) => {
-      ctx.fillText(ln, labelX, H * 0.40 + 40 + li * 34);
+      ctx.fillText(ln, safeR, H * 0.40 + 40 + li * 34);
     });
     ctx.restore();
   }
@@ -4604,6 +4664,14 @@ export function valueLiquidityScene(g: SceneCtx): void {
   // stacked both 640px cards on the same rect (REVIEW FIX B6).
   const rw = 640, rh = mode === 'stats' ? 330 : 420;
   let rx = W * 0.775 - rw / 2;
+  // U-REVIEW F2.1: the queue panel rode the beat's push camera past the
+  // right margin (20:30 — the plate itself crossed the frame edge). The
+  // panel's design-space right edge clamps against the LIVE camera so the
+  // plate stays on-frame at every camera state.
+  {
+    const maxRightDesign = screenSafeRight(ctx, 1872);
+    rx = Math.min(rx, maxRightDesign - rw);
+  }
   // F-A4: the panels lift so the beat's own caption clears their bottom
   // border — the cap/fair caption printed ACROSS both panel edges (the
   // captionSafeY clamp lands inside the tall panels' footprint).
@@ -4778,9 +4846,23 @@ export function valueLiquidityScene(g: SceneCtx): void {
     ctx.fillText(reqTxt, rx + 52, ry + 338 * qk);
     // AUDIT-PASS F22 — THE NOTE AT THE LABEL FLOOR: 22px dissolved at the
     // 320px feed twin; 26px is the film's own enforced floor (theme.TYPE_FLOOR).
+    // U-REVIEW F2.1: the note WRAPS inside its card now — on the right card
+    // it ran past the frame edge (20:30, "…that repurchas[e cap]" sliced).
     setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
-    ctx.fillText(gate.note, rx + 52, ry + 376 * qk);
+    const noteRoom = rw - 104;
+    const noteLines: string[] = [];
+    {
+      const wordsN = String(gate.note).split(' ');
+      let curN = '';
+      for (const w of wordsN) {
+        const cand = curN ? `${curN} ${w}` : w;
+        if (ctx.measureText(cand).width > noteRoom && curN) { noteLines.push(curN); curN = w; }
+        else curN = cand;
+      }
+      if (curN) noteLines.push(curN);
+    }
+    noteLines.forEach((ln, li) => ctx.fillText(ln, rx + 52, ry + 376 * qk + li * 32));
   }
   ctx.restore();
 
@@ -5132,7 +5214,12 @@ export function statVersusScene(g: SceneCtx): void {
   // 2.5-4s event bar.
   const crossAt = Math.min(d * 0.42, 3000);
   const WALK_MS = 950;
-  const xA = 895, xB = 1025;
+  // U-REVIEW F3.1 (THE PHYSICAL ARGUMENT): the shipped seats (895/1025)
+  // floated the presenter mid-corridor, gesturing at neither card. The
+  // seats now hug the panels — he grips the LEFT card's edge, crosses to
+  // grip the RIGHT card's edge (the existing fist contact verbs), so the
+  // versus reads as a body leaning between two claims.
+  const xA = Math.min(lx + pw + 82, 920), xB = Math.max(rx2 - 104, 1020);
   const groundY = 756;
   const rigF = 1.5;
 
@@ -5403,15 +5490,26 @@ export function checklistScene(g: SceneCtx): void {
     // band — the evidence chip printed over the header zone. It now anchors
     // to the card's RIGHT edge (clear of the left-seated headline), with a
     // 100px design-space floor below the top chrome.
-    const panelX = cx + cw - 430;
+    // U-REVIEW F9.3: the panel anchored at the card's RIGHT edge — the same
+    // lane a right-staged host occupies, so the evidence chip printed on the
+    // presenter's head at 25:30. It now anchors on the side OPPOSITE the
+    // host (right host → panel left of the card, left host → panel right),
+    // clamped inside the safe frame.
+    const hostIsRight = ((s.hostSlot as string) === 'right');
+    const panelX = hostIsRight
+      ? Math.max(110, cx - 410)
+      : Math.min(W - 500, cx + cw + 30);
     // INDEPENDENT-AUDIT FIX (F-31 — THE PANEL ATE THE CARD): the panel's
     // grown body (neededH up to ~236 for a 3-row example) extended past the
     // fixed y+194 budget onto the card's top edge (the "8%" row printed on
     // the checklist header). The panel now reserves a 12px design gap above
     // the card and is capped at 224px tall — the compact type path fits
     // three rows in that budget, so the plate never touches the card.
-    const panelY = Math.max(cy - 236, minYDesign, 100);
-    const panelH = Math.max(120, Math.min(224, cy - 12 - panelY));
+    // U-REVIEW F9.3 note: the shipped head-room (cy-236 / bottom cy-12)
+    // let the panel's chip collide with the card header on the five-mode
+    // beat — the bottom now holds 36px clear of the card's top edge.
+    const panelY = Math.max(cy - 260, minYDesign, 96);
+    const panelH = Math.max(120, Math.min(224, cy - 36 - panelY));
     // U5 (review — THE 89s STAGE HOLD): the worked example SWAPS with a
     // directional slide per question (each new question is a new framing),
     // and the card header gains the film's own 5-cell progress strip —

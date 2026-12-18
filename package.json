@@ -15,6 +15,7 @@
     "thumb": "node tools/frame-dump.mjs --thumb 0 --out public/thumbnail.png",
     "thumb:variants": "for v in 0 1 2 3 4 5; do node tools/frame-dump.mjs --thumb $v --out public/thumbnail-v$v.png; done",
     "gates": "node tools/render-check.mjs --guard && node tools/novelty-audit.mjs && node tools/gate-check.mjs && node tools/interrupt-sweep.mjs && node tools/walk-probe.mjs --strip evidence/walk-probe-strip.png && node tools/feed-gate.mjs && node tools/manifest-gate.mjs --vo vo && node tools/retention-gate.mjs && node tools/figure-check.mjs",
+    "gate:edges": "node tools/edge-audit.mjs --at 17:00 --at 20:30 --at 21:42 --at 10:00 --at 24:05",
     "evidence": "node tools/frame-dump.mjs --sweep 4000 --out-dir evidence/ --guard",
     "analytics:ingest": "node scripts/ingest-analytics.mjs",
     "voice:ab": "node tools/voice-ab-prep.mjs",

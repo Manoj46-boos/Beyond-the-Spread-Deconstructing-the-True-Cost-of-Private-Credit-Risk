@@ -18,6 +18,11 @@ export const camState = {
   dx: 0, dy: 0, scale: 1,
   /** the character-exit progress published by director.cameraV2 (0..1). */
   exitCharP: 0,
+  /** UPGRADE P2 (visual review): published by director BEFORE scenes draw —
+   *  when true, the chrome "transition headline floor" owns the headline for
+   *  this frame (chapter entry window) and the scene header stands down, so
+   *  the two never stack at full alpha ("The gate / The gate", 0:00.5). */
+  headlineOwnedByChrome: false,
 };
 export const guardCamState = { dx: 0, dy: 0, scale: 1 };
 

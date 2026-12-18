@@ -276,3 +276,22 @@ export function valueMassViolations(sample: ValueSample, family: FrameFamily): s
   }
   return out;
 }
+
+/** U-REVIEW F10.2 (ONE SEAT LAW): design-space clamp that keeps a seat (and
+ *  its margin) on-screen under the LIVE canvas transform. Both the director
+ *  (which seats the host) and the scenes (which reserve lanes from the seat)
+ *  derive from THIS function, so a push camera can never seat the presenter
+ *  onto a lane that was reserved for an unclamped seat. */
+export function seatSafeX(ctx: CanvasRenderingContext2D, xDesign: number, marginPx: number): number {
+  const m = ctx.getTransform();
+  const sc = m.a || 1;
+  const maxD = (1920 - 24 - m.e) / sc;
+  const minD = (24 - m.e) / sc;
+  return Math.min(maxD - marginPx, Math.max(minD + marginPx, xDesign));
+}
+
+/** The seat clamp margin: torso half-width (+40px breathing), not the guard's
+ *  full-body envelope — over-reserving pulled presenters onto the data. */
+export function hostTorsoMargin(rig: number): number {
+  return Math.round(110 * rig * 0.62) + 40;
+}

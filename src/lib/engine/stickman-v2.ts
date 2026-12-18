@@ -25,7 +25,7 @@
  */
 
 import { PALETTE, rgba, roundRect, hexLerp } from './theme';
-import { clamp, clamp01, hash01, easeOutCubic, easeInOutSine } from './easing';
+import { clamp, clamp01, hash01, easeOutCubic, easeInOutSine, springTo } from './easing';
 import { registerRect } from './collision';
 import { camState, drawK } from './effects';
 import { AMP, INK, INK_WORKING } from './perception';
@@ -2026,14 +2026,22 @@ export function drawStickmanV2(
   const grip = 1 + 0.16 * Math.sin(t / 3100 + seed * 2.1);
   const pose: import('./stickman').Pose = {
     ...pose0,
-    lAU: pose0.lAU - counter * AMP.shoulderCounterDeg,
-    rAU: pose0.rAU + counter * AMP.shoulderCounterDeg,
+    // U-REVIEW P5 (F7.1 — THE BODY NEVER FREEZES): sentence gestures spring
+    // between held poses, and inside each hold the shipped body sat still
+    // (measured: flat inter-frame motion while the voice runs). A
+    // deterministic breath layer — ±0.55° torso lean, ±1.4° arm drift, a
+    // 2.2px root bob — keeps the figure alive inside every hold. Periods
+    // 630/760/880 ms sit under the gesture cadence, so it reads as breathing
+    // and weight, not as a second gesture system. Pure function of t.
+    lAU: pose0.lAU - counter * AMP.shoulderCounterDeg + Math.sin(t / 630 + seed * 1.1) * 1.4,
+    rAU: pose0.rAU + counter * AMP.shoulderCounterDeg + Math.sin(t / 880 + seed * 0.7) * 1.4,
     // A7 FIX (100-JUDGE PANEL REPORT §2.1 — THE RE-SETTLE): the head and
     // torso RE-SETTLE after every accent — a small counter-lean under the
     // gesture's smear (the strike's follow-through the report names). The
     // body answers the accent instead of returning to the same pose two
     // seconds running. Pure function of the rig's own smear term.
-    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5,
+    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5 + Math.sin(t / 880) * 0.55,
+    rootY: (pose0.rootY ?? 0) + Math.abs(Math.sin(t / 760)) * 2.2,
   };
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
   // PELVIS TILT (the hip line tilts; the torso grows from the tilted
@@ -3312,11 +3320,17 @@ export function drawStickmanV2(
   // a floating decal (the audit's "nothing free-floats" rule).
   if ((r.briefcase || r.lunchbox) && farHandRef) {
     const swing = Math.sin(t / 340 + seed * 2.2) * 0.09;
+    // U-REVIEW F6.2 (PROPS ARE PUT ON, NOT POPPED): the case grew from 0 to
+    // full size between frames when its beat switched on. It now scales in
+    // with a 260ms spring (0.55 → 1.06 → 1) on the caller's clock — a held
+    // prop attaching at the grip, never a sprite appearing mid-air.
+    const attach = 0.55 + 0.45 * springTo(0, 1, Math.min(Math.max(t, 0), 300), 260, 12);
     ctx.save();
     // the prop hangs FROM the hand (handle at the grip) — the case body
     // starts at the hand line so the carry reads held, never dragged.
     ctx.translate(farHandRef.ex, farHandRef.ey + 2);
     ctx.rotate(swing);
+    ctx.scale(attach, attach);
     ctx.lineWidth = 4;
     ctx.strokeStyle = ink;
     if (r.briefcase) {

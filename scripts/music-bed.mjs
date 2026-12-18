@@ -68,6 +68,26 @@ for (let bar = 0; bar * BAR < DUR; bar++) {
     addSine(L, 55, tb, Math.min(DUR, tb + 0.28), 0.09, 0.01, 0.26);
     addSine(R, 55, tb, Math.min(DUR, tb + 0.28), 0.09, 0.01, 0.26);
   }
+  // UPGRADE P6 (sound review): the shipped bed is sub-bass only — measured
+  // spectrogram shows no harmonic energy above ~800 Hz, so on phone speakers
+  // it reads as a faint drone, not a score. Two bright layers, level-matched
+  // so bed RMS stays ~ -24 dBFS under the -16 LUFS voice:
+  //  (a) a slow-attack string trio one octave up (detuned, + 2nd partial)
+  //      carrying the same progression at ~300-1050 Hz;
+  //  (b) a piano attack transient on the motif notes (fast decay, partials
+  //      to x5) so the "felt piano" reads as a piano, not a sine.
+  for (const n of chord.pad) {
+    const f = notes[n] * 2;            // one octave up: 293-523 Hz base
+    for (const [buf, det] of [[L, +1.8], [L, -1.2], [R, +0.9], [R, -2.1]]) {
+      addSine(buf, f, t0, Math.min(DUR, t0 + BAR + 0.4), 0.020, 1.9, 1.3, det);
+    }
+    // second partial carries the 590-1050 Hz band the film was missing
+    for (const [buf, det] of [[L, +2.4], [R, -1.6]]) {
+      addSine(buf, f * 2, t0, Math.min(DUR, t0 + BAR), 0.012, 2.2, 1.0, det);
+      addSine(buf, f * 3, t0, Math.min(DUR, t0 + BAR), 0.005, 2.4, 1.0, det); // 880-1570 Hz
+      addSine(buf, f * 5, t0, Math.min(DUR, t0 + BAR), 0.0022, 2.6, 0.9, det); // 1.5-2.6 kHz air
+    }
+  }
   // motif: stated on the first bar of every 4-bar cycle (the "spread motif")
   if (bar % 4 === 0) {
     for (const [n, off, dur] of MOTIF) {
@@ -76,6 +96,13 @@ for (let bar = 0; bar * BAR < DUR; bar++) {
       addSine(R, notes[n] * 1.003, t, Math.min(DUR, t + dur), 0.05, 0.01, dur * 0.7);
       addSine(L, notes[n] * 3, t, Math.min(DUR, t + 0.3), 0.012, 0.005, 0.28); // felt-hammer partial
       addSine(R, notes[n] * 3, t, Math.min(DUR, t + 0.3), 0.010, 0.005, 0.28);
+      // piano attack transient: bright, short, dies like a hammer strike
+      addSine(L, notes[n] * 4, t, Math.min(DUR, t + 0.22), 0.024, 0.002, 0.18);
+      addSine(R, notes[n] * 4, t, Math.min(DUR, t + 0.22), 0.022, 0.002, 0.18);
+      addSine(L, notes[n] * 6, t, Math.min(DUR, t + 0.14), 0.010, 0.002, 0.12);
+      addSine(R, notes[n] * 6, t, Math.min(DUR, t + 0.14), 0.009, 0.002, 0.12);
+      addSine(L, notes[n] * 8, t, Math.min(DUR, t + 0.09), 0.005, 0.002, 0.08);
+      addSine(R, notes[n] * 8, t, Math.min(DUR, t + 0.09), 0.004, 0.002, 0.08);
     }
   }
 }

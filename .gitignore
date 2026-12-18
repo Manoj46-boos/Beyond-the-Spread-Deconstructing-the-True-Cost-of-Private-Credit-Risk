@@ -104,3 +104,4 @@ tools/stitch-dolly.mjs
 download/before-after/
 .render-frames/
 .render-check-build-before/
+vo/

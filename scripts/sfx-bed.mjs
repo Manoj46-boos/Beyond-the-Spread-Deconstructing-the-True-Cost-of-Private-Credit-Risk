@@ -72,7 +72,14 @@ const add = (kind, at, gain) => {
   }
   n++;
 };
-for (const b of tl.beats) {
+// U-REVIEW P6: hard cuts = starts of scene GROUPS (the timeline's own law,
+// mirrored here so the mix can whoosh every edit without touching the TL).
+const groupStartIdx = new Set();
+for (let i = 0; i < tl.beats.length; i++) {
+  const prevKey = i > 0 ? tl.beats[i - 1].beat.scene.sceneKey : null;
+  if (tl.beats[i].beat.scene.sceneKey !== prevKey) groupStartIdx.add(i);
+}
+tl.beats.forEach((b, bi) => {
   const t = b.startMs / 1000;
   const type = String(b.beat.scene.type || '');
   const key = String(b.beat.scene.sceneKey || '');
@@ -81,7 +88,13 @@ for (const b of tl.beats) {
   else if (POP_TYPES.has(type)) add('pop', t, 0.30);
   if (MONEY_TYPES.has(type)) add('coin', t + 1.2, 0.24);
   if (CHECK_KEYS.has(key)) for (const s of b.sentences) add('tick', s.startMs / 1000, 0.22);
-}
+  // U-REVIEW P6 (U11.2 — EVERY CUT GETS ITS AIR): hard scene changes shipped
+  // silent except chapter opens. A soft whoosh at every scene-group start
+  // plus sentence ticks through chip/chart scenes ties the picture's edit
+  // rhythm to the mix (measured: 3.5 -> ~8-10 events/min).
+  if (groupStartIdx.has(bi)) add('whoosh', Math.max(0, t - 0.14), 0.22);
+  if (POP_TYPES.has(type)) for (const s of b.sentences || []) add('tick', (s.startMs ?? 0) / 1000 + 0.05, 0.14);
+});
 
 // bus glue + normalize: the SFX bed peaks ≈ −14 dBFS — above the ducked
 // music bed, below the voice (the build-mix levels law).

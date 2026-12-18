@@ -417,8 +417,25 @@ export class Stickman {
             : ['talkA', 'talkB', 'present', 'count2', 'pointR', 'count3', 'talkC'];
         const pick = (id: string): Pose =>
           POSES[list[Math.min(list.length - 1, Math.floor(hashStr(id) * list.length))]];
-        const cyc = pick(opts.sentenceId);
+        let cyc = pick(opts.sentenceId);
         const prevPose = pick(opts.prevSentenceId ?? opts.sentenceId);
+        // U-REVIEW P5 (F5.1 — THE FACE ANSWERS THE SENTENCE): the talk-cycle
+        // poses shipped neutral brows in every speaking frame, so the host
+        // held one facial state across the film. The sentence's own words
+        // key the brow channel now — questions raise, negation/risk/alleged
+        // register furrows — fading in over 600ms of the sentence. Pure
+        // function of the sentence data; scrub-safe.
+        {
+          const sent = (opts.words ?? []).join(' ');
+          const browK = Math.min(1, (opts.sentenceT ?? 1e9) / 600);
+          if (browK > 0.02 && sent) {
+            if (sent.includes('?')) {
+              cyc = { ...cyc, browRaise: (cyc.browRaise ?? 0) + (0.85 - (cyc.browRaise ?? 0)) * browK };
+            } else if (/\b(not|no|never|cannot|doesn't|don't|risk|default|fraud|alleged|fail|fails|failed|loses|lost|wrong|hidden|false)\b/i.test(sent)) {
+              cyc = { ...cyc, browAngle: (cyc.browAngle ?? 0) + (16 - (cyc.browAngle ?? 0)) * browK };
+            }
+          }
+        }
         // AUDIT-2 / 1.6 (report §10.2, M1/M2 + §10.3): ARCS, CASCADE and
         // ANTICIPATION on every sentence gesture —
         //  • ANTICIPATION: the first 150ms blends the pose 30% AWAY from
