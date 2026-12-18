@@ -83,7 +83,11 @@ export const SCRIPT: ChapterSpec[] = [
           big: '10%',
           sub: 'of shares: redemption requests, June 2026',
           cap: 'BCRED investor letter · June 2026',
-          stamp: { text: '5%', label: 'the fund agreed to repurchase', tone: 'gold' },
+          // MG-3 (Visual Quality Review round 2 — ONE FACT, ONE FORM): the
+          // gate's repurchase fact printed as '5%' here and '5.0%' on the
+          // letter strips — the same number styled two ways invites a
+          // 'different numbers?' misread. Every site now carries '5.0%'.
+          stamp: { text: '5.0%', label: 'the fund agreed to repurchase', tone: 'gold' },
         }),
       },
       {
@@ -961,7 +965,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "For an investor, the more immediate distinction is between value and access. Return to BCRED. The June letter said Q2 repurchase requests were approximately ten percent of shares and that the fund would repurchase five percent, subject to its program. That is a restriction. It is not, by itself, proof of insolvency.",
         pauseAfter: 700,
-        scene: P('valueLiquidity', 'c9-vl', { mode: 'gate', title: '', hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560], gate: { req: '10%', rep: '5%', note: 'Q2 repurchase requests vs the repurchase cap' } }),
+        scene: P('valueLiquidity', 'c9-vl', { mode: 'gate', title: '', hostSlot: 'left', hostX: 170, hostRig: 1.45, hostTarget: [345, 560], gate: { req: '10%', rep: '5.0%', note: 'Q2 repurchase requests vs the repurchase cap' } }),
       },
       {
         vo: 'The Q3 letter then reported that roughly 75 percent of requested capital from investors seeking liquidity in Q2 and Q3 had been fulfilled within approximately ninety days. It also reported more than seventeen billion dollars of available liquidity, including cash and borrowing capacity, and debt-to-equity of 0.85 times.',

@@ -278,6 +278,82 @@ export function drawStageWorld(
   }  // F-16: end of the parallax-wrapped architecture band
   ctx.restore();
 
+  // BG-1 (Visual Quality Review round 2 — THE ROOM TELLS YOU THE CHAPTER):
+  // the four-set rotation keyed on chapterIdx%4 still re-lit the same room
+  // family for 11 chapters — the frame census called chapter 8's fund room
+  // "chapter 3's loan room". Each chapter now owns one DESK SILHOUETTE on
+  // the stage's right furniture zone (the same alpha ≤ 0.16 structural
+  // register the sets use, a pure function of chapterIdx — scrub-safe):
+  // ch2 a payment ledger, ch5 the covenant clock, ch6 the document stacks,
+  // ch7 the maturity bars, ch8 the vault-strongbox, ch9 the evidence
+  // columns. The set rotation keeps running underneath; the prop makes the
+  // chapter nameable at a glance.
+  {
+    const ch = frameContext().chapterIdx ?? 0;
+    const propX = W * 0.865;
+    const propBase = horizonY + H * 0.015;
+    const pa = 0.15;
+    ctx.save();
+    if (ch === 2) {
+      // the payment ledger — three stacked sheets with rule lines
+      for (let i2 = 0; i2 < 3; i2++) {
+        const ly = propBase - 34 + i2 * 12;
+        ctx.fillStyle = rgba(i2 === 2 ? warm : ink, pa * (0.8 + i2 * 0.1));
+        roundRect(ctx, propX - 46, ly, 92, 10, 3);
+        ctx.fill();
+      }
+    } else if (ch === 5) {
+      // the covenant clock — a face with one hand a tick short of twelve
+      ctx.strokeStyle = rgba(warm, pa + 0.05);
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(propX, propBase - 62, 44, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(propX, propBase - 62);
+      ctx.lineTo(propX + 30, propBase - 88);
+      ctx.stroke();
+    } else if (ch === 6) {
+      // the document stacks — two file piles with a flagged top sheet
+      for (let i2 = 0; i2 < 4; i2++) {
+        ctx.fillStyle = rgba(ink, pa);
+        roundRect(ctx, propX - 52 + (i2 % 2) * 6, propBase - 16 - i2 * 14, 56, 11, 3);
+        ctx.fill();
+      }
+      ctx.fillStyle = rgba(warm, pa + 0.06);
+      roundRect(ctx, propX + 8, propBase - 78, 16, 24, 2);
+      ctx.fill();
+    } else if (ch === 7) {
+      // the maturity bars — a rising four-bar board
+      for (let i2 = 0; i2 < 4; i2++) {
+        const bh2 = 18 + i2 * 13;
+        ctx.fillStyle = rgba(i2 === 3 ? warm : ink, pa);
+        roundRect(ctx, propX - 44 + i2 * 24, propBase - bh2, 16, bh2, 3);
+        ctx.fill();
+      }
+    } else if (ch === 8) {
+      // the strongbox — a vault box with the dial
+      ctx.fillStyle = rgba(ink, pa);
+      roundRect(ctx, propX - 48, propBase - 66, 96, 62, 8);
+      ctx.fill();
+      ctx.strokeStyle = rgba(warm, pa + 0.05);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(propX, propBase - 35, 13, 0, Math.PI * 2);
+      ctx.stroke();
+    } else if (ch === 9) {
+      // the evidence columns — three pillars on a plinth
+      for (let i2 = 0; i2 < 3; i2++) {
+        const ph2 = 30 + i2 * 12;
+        ctx.fillStyle = rgba(i2 === 1 ? warm : ink, pa);
+        roundRect(ctx, propX - 44 + i2 * 30, propBase - ph2, 18, ph2, 3);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   // ── 3. THE DESK EDGE ── the frame's foot
   g = ctx.createLinearGradient(0, H - H * 0.075, 0, H);
   g.addColorStop(0, rgba(PALETTE.shadow, 0));

@@ -114,6 +114,17 @@ export const POSES: Record<string, Pose> = {
   // head committing toward the content side. The figure now rests like
   // a person waits, not like a puppet hangs.
   idle: { ...base(), lean: 5, pelvisTilt: 11, shoulderTilt: -6, headTilt: -2, lLU: -6, lLL: -1, rLU: 16, rLL: 10, lAU: -16, lAL: -34, rAU: 12, rAL: 40 },
+  // U-4/CD-2 (Visual Quality Review round 2 — THE BORROWER'S STRAIN): the
+  // counterpart figure braces the seesaw's falling end — one knee DOWN
+  // (front leg folded under, lLift lifts the trailing foot), both arms
+  // raised pressing (upper arms out, elbows bent in), torso leaned INTO
+  // the load, brows knotted, no smile. The pose reads "holding up a heavy
+  // bill" at feed scale — the borrower is a person under load, not an icon.
+  strainKneel: {
+    ...base(), lean: 12, pelvisTilt: -8, shoulderTilt: 5, headTilt: 4, browRaise: 0.55, browAngle: -0.15, smile: -0.2,
+    lLU: -26, lLL: 78, rLU: 22, rLL: -12, lLift: 4,
+    lAU: -104, lAL: -88, rAU: 98, rAL: 84, lHand: 'fist', rHand: 'fist',
+  },
   // B13 (Visual Quality Audit — THE CAMERA DOES ALL THE ACTING): the
   // sentence-spring poses are the body's own voice — their gesture
   // register rises ~28% so the BODY carries the energy the camera

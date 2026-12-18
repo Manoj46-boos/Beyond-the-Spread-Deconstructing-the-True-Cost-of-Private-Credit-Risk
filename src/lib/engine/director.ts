@@ -16,7 +16,7 @@ import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawW
 import { pulseScheduleFor, pulseAt, drawPulse } from './retention-pulse';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup, getDeclaredHeadlineText } from './scene-context';
-import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction } from './collision';
+import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction, guardRects } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
 // scale law + the prop ledger (the harness asserts them per evidence frame).
@@ -40,6 +40,7 @@ import {
   capWaterfallScene, covenantClockScene, covLiteShiftScene, leverageMathScene,
   pikToggleScene, fraudDocsScene, maturityWallScene, valueLiquidityScene,
   returnColumnsScene, checklistScene, chainFlowTarget, keepOnScreenX, chipsRowTarget,
+  loanTicketAnnotator,
   // REVIEW UPGRADE U-01 — the layout-target law: scenes export the geometry
   // their drawer uses, and the presenter/annotator aim at it.
   loanTicketTarget, defaultGridTarget, maturityWallTarget, covenantClockTarget, valueLiquidityTarget,
@@ -723,6 +724,16 @@ function cameraV2(
   // fundSplit's right-column host can take the full travel. The guard
   // sweep (tools/render-check.mjs, dense exit/mid grid) is the referee.
   const rP = reactionAt(sceneKey, gt, groupDur);
+  // AN-4 (Visual Quality Review round 2 — THE FINALE ARRIVES): the film's
+  // last chapter ran the same camera energy as minute 2 — the closer
+  // ('KNOW WHERE IT BREAKS. GET PAID FOR IT.') landed with setup-level
+  // amplitude, so completion energy sagged exactly where the film asks to
+  // be shared. Chapter 10 statements carry a +3% arrival push (eased over
+  // 1.2s, inside the content-edge clamp that still runs below): the finale
+  // reads as an arrival, not another beat.
+  if (chapterIdx === 10 && (sceneType === 'bigText' || sceneType === 'stampCard')) {
+    camScale += 0.03 * Math.min(1, gt / 1200);
+  }
   // the pre-reaction camera (the reaction beat is guard-exempt — see the
   // guardCamState publish below the exit grammar)
   const prX = camX, prY = camY, prS = camScale;
@@ -1224,6 +1235,74 @@ export function drawFrame(
     }
     paintBg(ctx, 1920, 1080, gt, chapterTone);
   }
+  // U-2 (Visual Quality Review round 2 — THE NUMBER FLASH, the content
+  // micro-shot): the sentence-cut layer already reframes the CAMERA on
+  // sentence boundaries; what the pacing census still missed was a CONTENT
+  // event between build and settle. Every ~3rd sentence that carries a
+  // number flashes a stat card in the top-right band (104..232px — below
+  // the 92px watermark, above the tallest pillar tops at 288) for 1.5s:
+  // the sentence's own first number in the display serif + a 3-word
+  // kicker. The card registers as content and SKIPS itself whenever any
+  // registered rect intersects the seat — content density wins over the
+  // device, never the reverse. Benchmark: visible change every 3-5s
+  // (overseeros scene-length median 3.62s), number readable at feed (MG).
+  {
+    const sents = beat.sentences;
+    let fsi = -1;
+    for (let si = 0; si < sents.length; si++) {
+      if (bt >= sents[si].startMs - beat.startMs) fsi = si;
+    }
+    if (fsi > 0 && (beat.beatIndex * 7 + fsi) % 3 === 2) {
+      const sLoc = sents[fsi].startMs - beat.startMs;
+      const fAge = bt - sLoc;
+      if (fAge >= 0 && fAge <= 1500) {
+        const sText = String(sents[fsi].text ?? '');
+        // the sentence's own number — digits as written, or the script's
+        // spelled-out numbers converted ('ten percent' → '10%'): the flash
+        // never shows a number the voice does not say.
+        const WORD_NUM: Record<string, string> = { one: '1', two: '2', three: '3', four: '4', five: '5', six: '6', seven: '7', eight: '8', nine: '9', ten: '10', eleven: '11', twelve: '12', twenty: '20', thirty: '30', forty: '40', fifty: '50', sixty: '60', seventy: '70', eighty: '80', ninety: '90', hundred: '100' };
+        let flashNum = '';
+        const numM = /-?\$?[\d][\d.,]*\s*(?:%|bn|x|percent|times)?/.exec(sText);
+        if (numM) flashNum = numM[0];
+        else {
+          const wordM = /\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b(?:\s+(percent|times))?/i.exec(sText);
+          if (wordM && WORD_NUM[wordM[1].toLowerCase()]) {
+            flashNum = WORD_NUM[wordM[1].toLowerCase()] + (wordM[2] === 'percent' ? '%' : wordM[2] === 'times' ? 'x' : '');
+          }
+        }
+        if (flashNum) {
+          const flash = { x: 1150, y: 104, w: 706, h: 128 };
+          const hits = guardRects().some((r2) =>
+            r2.x < flash.x + flash.w && r2.x + r2.w > flash.x
+            && r2.y < flash.y + flash.h && r2.y + r2.h > flash.y);
+          if (!hits) {
+            const fa = Math.min(1, fAge / 260) * (fAge > 1200 ? Math.max(0, (1500 - fAge) / 300) : 1);
+            ctx.save();
+            ctx.globalAlpha = 0.92 * fa;
+            ctx.fillStyle = 'rgba(11,19,38,0.88)';
+            roundRect(ctx, flash.x, flash.y, flash.w, flash.h, 16);
+            ctx.fill();
+            ctx.strokeStyle = rgba(PALETTE.gold, 0.55 * fa);
+            ctx.lineWidth = 1.5;
+            roundRect(ctx, flash.x, flash.y, flash.w, flash.h, 16);
+            ctx.stroke();
+            ctx.fillStyle = PALETTE.gold;
+            ctx.fillRect(flash.x, flash.y, 5, flash.h);
+            ctx.textAlign = 'left';
+            setFont(ctx, 30, 700, FONT_UI);
+            ctx.fillStyle = '#C9A84C';
+            const kicker = sText.split(/\s+/).slice(0, 3).join(' ').toUpperCase();
+            ctx.fillText(kicker, flash.x + 34, flash.y + 40);
+            setFont(ctx, 62, 700, FONT_DISPLAY);
+            ctx.fillStyle = '#F2EFE6';
+            ctx.fillText(flashNum, flash.x + 34, flash.y + 102);
+            ctx.restore();
+            registerRect('u2-flash', flash.x, flash.y, flash.w, flash.h, 'content');
+          }
+        }
+      }
+    }
+  }
   // 100-JUDGE PANEL / Phase 3 item 1 — THE EMITTER PARTICLE LAYER (report
   // §6 Phase 3, p.17): world atmosphere between the scene drawer and the
   // fgBokeh lens plane — heat shimmer over the datacenter, gold motes over
@@ -1608,13 +1687,20 @@ export function drawFrame(
       if (process.env.BTA_BEFORE !== '1' && annotAwayFromHost && hostTarget
         && annotatorWants(String(sceneNow.type), runT)
         && (groupDur - gt) > 600) {
+        // CO-5: plate scenes annotate their own hero geometry — the scene
+        // exports the anchor (loanTicket: the highlighted row band), so the
+        // ring never hangs on the projected reach point (air between the
+        // ticket edge and the presenter).
+        const annotAnchor = String(sceneNow.type ?? '') === 'loanTicket'
+          ? loanTicketAnnotator(sceneNow as Record<string, unknown>, 1920, 1080, seamIdx)
+          : null;
         drawAnnotatorPass(ctx, {
-          x: hostTarget[0],
-          y: hostTarget[1],
+          x: annotAnchor ? annotAnchor.x : hostTarget[0],
+          y: annotAnchor ? annotAnchor.y : hostTarget[1],
           // PART-2 (panel round-2): on statCards the ring hugs the numeral —
           // the 150px ring's left arc crossed the card's own text line.
-          rx: String(sceneNow.type ?? '') === 'statCards' ? 112 : 150,
-          ry: String(sceneNow.type ?? '') === 'statCards' ? 64 : 92,
+          rx: annotAnchor ? annotAnchor.rx : (String(sceneNow.type ?? '') === 'statCards' ? 112 : 150),
+          ry: annotAnchor ? annotAnchor.ry : (String(sceneNow.type ?? '') === 'statCards' ? 64 : 92),
           gt: runT,
           sceneKey: sceneKeyStr,
           seamIdx,
@@ -2005,7 +2091,9 @@ export function drawFrame(
   // before the chapter answers it (the report's breadcrumbing law: re-hooks
   // at the 30%, 60% and final marks lift average view duration). Drawn in
   // screen space UNDER the captions, skipped during chapter cards.
-  drawReHook(ctx, beat.chapter, bt, isStatementScene || Boolean((tl.chapterCards || []).some((c: { startMs: number; endMs: number }) => t >= c.startMs && t < c.endMs)));
+  drawReHook(ctx, beat.chapter, bt, isStatementScene
+    || beat.beat.scene.type === 'checklist'
+    || Boolean((tl.chapterCards || []).some((c: { startMs: number; endMs: number }) => t >= c.startMs && t < c.endMs)));
   drawCaptions(ctx, DW, DH, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,
@@ -2228,8 +2316,19 @@ function drawReHook(ctx: CanvasRenderingContext2D, chapter: number, btMs: number
   if (btMs < 0 || btMs >= HOLD) return;
   const a = Math.min(1, btMs / 220) * (btMs > HOLD - 380 ? Math.max(0, (HOLD - btMs) / 380) : 1);
   if (a <= 0.02) return;
+  // CO-3/CO-4a (Visual Quality Review round 2 — THE RE-HOOK GETS A FREE LANE):
+  // the centered seat (510..1410 x 320..478) plated chapter 7's maturity-wall
+  // towers (tops at 326) and their cap labels, and chapter 10's checklist
+  // rows. Chapters 4 and 7 seat the card in the certified top-right band
+  // (960..1860 x 118..276): below the 92px watermark, right of the scene
+  // headline (glyph band bottom 186, x <= ~900), above the wall towers
+  // (326) and the cap stack (373), and above every right-host head top
+  // (>= 311 at the presence rigs). Chapter 10 is suppressed at the call
+  // site — the checklist scene IS the five questions; an overlay repeating
+  // one of them on top of the rows was a collision, not a re-hook.
   const cw = 900, chh = 158;
-  const cx = (1920 - cw) / 2, cy = 320;
+  const cx = chapter === 10 ? (1920 - cw) / 2 : 960;
+  const cy = chapter === 10 ? 320 : 118;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(11,19,38,0.94)';

@@ -169,7 +169,12 @@ export function buildTimeline(
           startMs: now + local,
           audioDurMs: entry.durationMs,
           words: entry.words,
-          text: '',
+          // QC-fix (Visual Quality Review round 2): the sentence's text was
+          // hard-coded empty — every consumer that reads SentenceSeg.text
+          // (the sfx bed's number/break-point rules, the U-2 number flash)
+          // matched against an empty string and never fired. The segment
+          // carries its own text (the same upstream split, chunk[si]).
+          text: chunks[si] ?? '',
         });
         const gap = chunks[si] !== undefined ? gapAfter(chunks[si]) : SENTENCE_GAP;
         lastGap = gap;

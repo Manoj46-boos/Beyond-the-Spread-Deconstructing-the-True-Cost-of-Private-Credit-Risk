@@ -62,7 +62,7 @@ globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, 
 
 const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
-const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
+const { buildTimeline, beatAt } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
 
 function arg(name, def) {
@@ -83,31 +83,37 @@ const cut = process.argv.includes('--cut');
 // — a transcode/render regression fails the run with exit 1.
 const gate = process.argv.includes('--gate');
 
-// the voice manifest: real Edge-TTS word timings when provided, the
-// deterministic estimator otherwise (same as the QA harness).
+// the voice manifest: real Edge-TTS word timings when provided (or when
+// vo/manifest.json exists — QC-2: the render measures the timings that
+// ship), the deterministic estimator otherwise (same as the QA harness).
 let manifest;
-if (arg('manifest')) {
-  manifest = JSON.parse(fs.readFileSync(String(arg('manifest')), 'utf8'));
-} else {
-  manifest = { lines: {} };
-  const estWords = (text) => {
-    const words = text.split(/\s+/).filter(Boolean);
-    const out = []; let t = 0;
-    for (const w of words) {
-      const d = Math.min(650, 180 + w.length * 38);
-      out.push({ t: Math.round(t), d: Math.round(d), w });
-      t += d + 45;
-    }
-    return { words: out, durMs: Math.round(t) };
-  };
-  SCRIPT.forEach((chapter, ci) => {
-    chapter.beats.forEach((beat, bi) => {
-      splitSentences(beat.vo).forEach((text, si) => {
-        const { words, durMs } = estWords(text);
-        manifest.lines[`${ci}-${bi}-${si}`] = { key: `syn-${ci}-${bi}-${si}`, durationMs: durMs, words };
+{
+  const mPath = arg('manifest') || (fs.existsSync(path.join(REPO, 'vo', 'manifest.json')) ? path.join(REPO, 'vo', 'manifest.json') : null);
+  if (mPath) {
+    manifest = JSON.parse(fs.readFileSync(String(mPath), 'utf8'));
+    console.log(`manifest: real word timings from ${mPath}`);
+  } else {
+    manifest = { lines: {} };
+    const estWords = (text) => {
+      const words = text.split(/\s+/).filter(Boolean);
+      const out = []; let t = 0;
+      for (const w of words) {
+        const d = Math.min(650, 180 + w.length * 38);
+        out.push({ t: Math.round(t), d: Math.round(d), w });
+        t += d + 45;
+      }
+      return { words: out, durMs: Math.round(t) };
+    };
+    SCRIPT.forEach((chapter, ci) => {
+      chapter.beats.forEach((beat, bi) => {
+        splitSentences(beat.vo).forEach((text, si) => {
+          const { words, durMs } = estWords(text);
+          manifest.lines[`${ci}-${bi}-${si}`] = { key: `syn-${ci}-${bi}-${si}`, durationMs: durMs, words };
+        });
       });
     });
-  });
+    console.log('manifest: synthetic estimator (no vo/manifest.json found)');
+  }
 }
 
 const tl = buildTimeline(manifest, FPS, { cut });
@@ -258,6 +264,20 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
   const gateStats = [];
   const gSmall = gate ? createCanvas(320, 180) : null;
   const gSmallCtx = gate ? gSmall.getContext('2d') : null;
+  // U-6 (Visual Quality Review round 2 — THE PACING GATE): pacing becomes a
+  // build gate, not a review opinion. The render tracks inter-frame change
+  // on a 480x270 twin every frame and FAILS if any 7-second window carries
+  // no new-information event (mean abs diff > 1.6 on the twin — calibrated
+  // above the drift+boil floor 0.68-1.06, below real counter/underline
+  // events). Checklist runs its own floor (1.2 — its events are ticks).
+  // Benchmark: no layout holds 7s without an event (the report's retention
+  // pacing law; the market's 3-5s change rhythm at 1080p).
+  const pacingEvery = Math.max(1, Math.round(FPS / 4)); // sample 4x per second
+  const pSmall = createCanvas(480, 270);
+  const pSmallCtx = pSmall.getContext('2d');
+  let pPrev = null;
+  let lastEventF = f0;
+  const pacingGaps = [];
   for (let f = f0; f <= f1; f++) {
     const fp = path.join(framesDir, `f_${String(f).padStart(6, '0')}.png`);
     if (resume && fs.existsSync(fp)) { skipped++; continue; }
@@ -301,12 +321,46 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
       gateStats.push({ f, fgPct, std });
     }
     fs.writeFileSync(fp, canvas.toBuffer('image/png'));
+    // U-6 pacing sample: 4x per second, 480x270 twin, mean abs luminance diff
+    if (f % pacingEvery === 0) {
+      pSmallCtx.drawImage(canvas, 0, 0, 480, 270);
+      const pd = pSmallCtx.getImageData(0, 0, 480, 270).data;
+      const beatNow = beatAt(tl, tMs);
+      const floor = beatNow && beatNow.chapter === 10 ? 1.2 : 1.6;
+      if (pPrev) {
+        let acc = 0;
+        for (let i = 0; i < pd.length; i += 40) { // 1-in-10 pixel stride
+          acc += Math.abs(pd[i] - pPrev[i]) + Math.abs(pd[i + 1] - pPrev[i + 1]) + Math.abs(pd[i + 2] - pPrev[i + 2]);
+        }
+        const mean3 = acc / (pd.length / 40) / 3;
+        if (mean3 > floor) {
+          if ((f - lastEventF) / FPS > 7) pacingGaps.push({ from: lastEventF / FPS, gapS: (f - lastEventF) / FPS });
+          lastEventF = f;
+        }
+        pPrev = pd.slice();
+      } else {
+        pPrev = pd.slice();
+        lastEventF = f;
+      }
+    }
     n++;
     if (n % 500 === 0) {
       const rate = n / ((Date.now() - t0) / 1000);
       const etaMin = ((frames - skipped - n) / rate / 60).toFixed(1);
       console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
     }
+  }
+  // U-6 pacing verdict: any >7s event-free window fails the render
+  // (unless --lenient) the same way a scene error does.
+  if (pacingGaps.length > 0) {
+    console.error(`PACING GATE: ${pacingGaps.length} window(s) over 7s without a visual event:`);
+    for (const g2 of pacingGaps.slice(0, 12)) console.error(`  from ${g2.from.toFixed(1)}s — ${g2.gapS.toFixed(1)}s`);
+    if (!process.argv.includes('--lenient')) {
+      console.error('PACING GATE failed — raise the scene event density (U-2 flash, counters, underline seams) before shipping.');
+      process.exitCode = 1;
+    }
+  } else {
+    console.log(`pacing gate: no event-free window over 7s across ${frames} frames ✓`);
   }
   console.log(`frames written: ${n} · resumed/skipped: ${skipped} → ${framesDir}`);
   if (sceneRenderErrors.length > 0) {

@@ -70,7 +70,8 @@ function bbTouch(x: number, y: number, pad = 0): void {
  * prof/walker background variants keep ink (different PEOPLE, not the
  * brand). Referenced by the torso mass and the rolled-sleeve cuffs.
  */
-const BODY_MASS = '#7A5D10';
+const BODY_MASS_BANKER_CONST = '#7A5D10';
+let BODY_MASS_CUR: string = BODY_MASS_BANKER_CONST;
 
 /**
  * P1 (100-judge audit §13 — SIGNATURE IDENTITY): the two-tone outfit. The
@@ -94,7 +95,7 @@ const OUTFIT = { tee: '#3A3A28', vest: '#D9B224', trouser: '#2A3432' } as const;
  * keep DARK heads (silhouette-first, the becker rule inverted for the dark
  * room) so the host is always the light figure in the frame.
  */
-const FIG = {
+const FIG_BASE = {
   body: '#F5F2E9',          // the ivory mass (limbs, torso, head, hands)
   // U7 (Market Visual Review §4.5.1 — ONE CONTOUR FAMILY): the contour was a
   // COOL blue-grey (#B9BDCE) on an ivory body — a second, unrelated ink
@@ -117,6 +118,38 @@ const FIG = {
  *  darker/warmer in tone than the far — the mismatched limb shading
  *  persists in a subtler form". The torso owns the gold; ALL limbs draw
  *  in the one ink. Depth is overlap + width + the knuckle joints. */
+
+/** CD-2 (Visual Quality Review round 2 — THE CAST HAS A SECOND FACE):
+ *  the film argued about a BORROWER for 27 minutes while only ever casting
+ *  the lender's side. The rig now serves two palettes — the BANKER (the
+ *  film's signature host, unchanged) and the BORROWER (slate vest, red tie,
+ *  warm-brown hair, no gold wire). Scenes opt in around a draw call with
+ *  setFigurePalette('borrower') ... setFigurePalette('banker'); every
+ *  FIG_CUR./BODY_MASS_CUR. read below resolves through the live palette,
+ *  so the second character reuses the WHOLE rig (poses, visemes, contact
+ *  verbs) with zero duplicated draw code. Benchmarks: CD-2 (a counterparty
+ *  figure), U-4 (reusable rig, palette override). */
+const FIG_BORROWER: Record<keyof typeof FIG_BASE, string> = {
+  ...FIG_BASE,
+  body: '#EDE7D6',
+  contour: '#2E3854',
+  featureInk: '#141B2E',
+  hair: '#4A3524',
+  glasses: '#8A93A8',
+  tie: '#B0483C',
+  tieDeep: '#7E3229',
+  shirt: '#F2EFE6',
+};
+const BODY_MASS_BANKER = BODY_MASS_CUR;
+const BODY_MASS_BORROWER = '#5E6672';
+let FIG_CUR: Record<keyof typeof FIG_BASE, string> = FIG_BASE;
+let FIG_CUR_PAL: 'banker' | 'borrower' = 'banker';
+export function setFigurePalette(p: 'banker' | 'borrower'): void {
+  if (FIG_CUR_PAL === p) return;
+  FIG_CUR_PAL = p;
+  FIG_CUR = p === 'borrower' ? FIG_BORROWER : FIG_BASE;
+  BODY_MASS_CUR = p === 'borrower' ? BODY_MASS_BORROWER : BODY_MASS_BANKER;
+}
 
 const lerp2 = (a: number, b: number, t: number): number => a + (b - a) * t;
 
@@ -934,7 +967,7 @@ export function handGlyph(
     // ink out-masses the 25px mass and reads as noise, so the small fist
     // ships as a clean outlined mass — the read the feed can actually use.
     if (s >= 26) {
-      ctx.strokeStyle = FIG.contour;
+      ctx.strokeStyle = FIG_CUR.contour;
       ctx.lineWidth = Math.max(1.4, s * 0.07);
       ctx.lineCap = 'round';
       for (const fy of [-0.17, 0.03, 0.23]) {
@@ -951,7 +984,7 @@ export function handGlyph(
     ctx.rotate(a);
     ctx.beginPath();
     roundRect(ctx, -s * 0.55, -s * 0.45, s * 1.04, s * 0.9, s * 0.32);
-    ctx.strokeStyle = FIG.contour;
+    ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = Math.max(1.8, s * 0.085);
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -980,7 +1013,7 @@ export function handGlyph(
     }
     ctx.fillStyle = col; // fingers only — the mass keeps its own outline
     ctx.fill();
-    ctx.strokeStyle = rgba(FIG.contour, 0.85);
+    ctx.strokeStyle = rgba(FIG_CUR.contour, 0.85);
     ctx.lineWidth = Math.max(1.2, s * 0.07);
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -1054,7 +1087,7 @@ export function handGlyph(
     ctx.rotate(a);
     ctx.beginPath();
     roundRect(ctx, -s * 0.62, -s * 0.44, s * 0.84, s * 0.9, s * 0.4);
-    ctx.strokeStyle = FIG.contour;
+    ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = Math.max(1.8, s * 0.09);
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -1118,7 +1151,7 @@ export function handGlyph(
     ctx.fill();
     // U-07 (F-07): the wedge carries the ink edge too — the open palm
     // reads against the ivory sleeve and the objects it touches.
-    ctx.strokeStyle = FIG.contour;
+    ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = Math.max(2, hs * 0.10);
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -1183,7 +1216,7 @@ export function handGlyph(
     }
     ctx.fill();
     // U-07 (F-07): the pinch mass takes the ink edge as well.
-    ctx.strokeStyle = FIG.contour;
+    ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = Math.max(2, s * 0.11);
     ctx.lineJoin = 'round';
     ctx.stroke();
@@ -1275,7 +1308,7 @@ export function handGlyph(
   // the shipped stroke ran over the capsule+scallops+thumb union, and the
   // scallop circles stroked as dark RINGS across the resting hand at every
   // rig (the "C-ring" artifact). The thumb/scallop masses stay fill-only.
-  ctx.strokeStyle = FIG.contour;
+  ctx.strokeStyle = FIG_CUR.contour;
   ctx.lineWidth = Math.max(1.8, s * 0.09);
   ctx.lineJoin = 'round';
   ctx.beginPath();
@@ -1441,6 +1474,14 @@ export function groundShadowV2(
   ctx.save();
   ctx.translate(cx, groundY);
   ctx.scale(scale, scale);
+  // RG-1 (Visual Quality Review round 2 — THE CONTACT GLUES AT EVERY RIG):
+  // the shadow's ink scaled down with the rig, so small presenters
+  // (rig < 1.4 — the slot-host band) lost the floor contact and mid-stride
+  // frames read as floating. The contact now compensates: below rig 1.4 the
+  // ambient patch and the crisp line gain opacity and the ellipse widens
+  // slightly, so the figure is anchored at every staging.
+  const smallRig = Math.max(0, (1.4 - scale) / 1.4); // 0 at rig 1.4 → ~0.45 at rig 0.77
+  const inkBoost = 1 + 0.45 * Math.min(1, smallRig * 2);
   // AUDIT-2 / §10.2: `rot` rotates the whole shadow rig to a scene's
   // ground slope (the ownerWorker owner stands ON a rising line — his
   // shadow now lies on the same plane as his footing instead of a third
@@ -1449,16 +1490,17 @@ export function groundShadowV2(
   // the ambient ring — the soft outer claim on the floor (deeper on the
   // midnight floor so the contact still reads)
   const g = ctx.createRadialGradient(-4 + skewX, 4, 6, -4 + skewX, 4, 88);
-  g.addColorStop(0, rgba(PALETTE.shadow, 0.68));
-  g.addColorStop(0.5, rgba(PALETTE.shadow, 0.30));
+  g.addColorStop(0, rgba(PALETTE.shadow, Math.min(0.88, 0.68 * inkBoost)));
+  g.addColorStop(0.5, rgba(PALETTE.shadow, Math.min(0.5, 0.30 * inkBoost)));
   g.addColorStop(1, rgba(PALETTE.shadow, 0));
   ctx.fillStyle = g;
   ctx.beginPath();
-  ctx.ellipse(-4 + skewX, 7, 86, 17, 0, 0, Math.PI * 2);
+  ctx.ellipse(-4 + skewX, 7, 86 * (1 + 0.12 * Math.min(1, smallRig * 2)), 17, 0, 0, Math.PI * 2);
   ctx.fill();
   // the CRISP contact line — the tight dark line right under the feet
-  ctx.strokeStyle = rgba(PALETTE.shadow, 0.85);
-  ctx.lineWidth = 4.6;
+  // (RG-1: opacity + width rise at small rigs so the contact glues)
+  ctx.strokeStyle = rgba(PALETTE.shadow, Math.min(0.97, 0.85 * inkBoost));
+  ctx.lineWidth = 4.6 + 1.6 * Math.min(1, smallRig * 2);
   ctx.lineCap = 'round';
   ctx.beginPath(); ctx.moveTo(-40, 10); ctx.lineTo(40, 10); ctx.stroke();
   // 100-JUDGE PANEL REPORT (fix B1 — ONE GROUND LANGUAGE): the ground
@@ -2042,6 +2084,16 @@ export function drawStickmanV2(
     // seconds running. Pure function of the rig's own smear term.
     lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5 + Math.sin(t / 880) * 0.55,
     rootY: (pose0.rootY ?? 0) + Math.abs(Math.sin(t / 760)) * 2.2,
+    // CA-3 (Visual Quality Review round 2 — THE WALK HAS HIPS): walked
+    // figures rode walkPose's fixed pelvisTilt — no hip roll across the
+    // stride, the gait read mechanical. The pelvis now rolls ±3.2° over the
+    // stride and the shoulders counter ±1.8°, keyed to walkPhase (two rolls
+    // per stride pair — the human hip line rocks once per foot-strike).
+    // Pure function of walkPhase — scrub-safe.
+    pelvisTilt: (pose0.pelvisTilt ?? 0)
+      + (r.walkPhase !== undefined ? Math.sin(((r.walkPhase % 1) + 1) % 1 * Math.PI * 2) * 3.2 : 0),
+    shoulderTilt: (pose0.shoulderTilt ?? 0)
+      - (r.walkPhase !== undefined ? Math.sin(((r.walkPhase % 1) + 1) % 1 * Math.PI * 2) * 1.8 : 0),
   };
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
   // PELVIS TILT (the hip line tilts; the torso grows from the tilted
@@ -2449,7 +2501,7 @@ export function drawStickmanV2(
     // v3 — THE SUIT CRAFT: the ivory torso gains a soft cool contour (a
     // drawn edge, not a hood) plus two lapel lines from the shoulders to
     // mid-chest — the silhouette of a tailored jacket, not a capsule.
-    ctx.strokeStyle = FIG.contour;
+    ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = 3.5;
     ctx.stroke();
     // P1 — THE LAPELS + THE GOLD TIE: the host's one brand accent. Two
@@ -2478,7 +2530,7 @@ export function drawStickmanV2(
       ctx.quadraticCurveTo(lX(0.72, wW * 0.2), lY(0.72, wW * 0.2), lX(0.50, 0), lY(0.50, 0));
       ctx.stroke();
       // the shirt collar — two small white wedges at the neck
-      ctx.fillStyle = FIG.shirt;
+      ctx.fillStyle = FIG_CUR.shirt;
       ctx.beginPath();
       ctx.moveTo(rX(0.99, wS * 0.18), rY(0.99, wS * 0.18));
       ctx.lineTo(rX(0.88, wS * 0.05), rY(0.88, wS * 0.05));
@@ -2504,11 +2556,11 @@ export function drawStickmanV2(
         + (r.smear ?? 0) * 3;
       const knotY = rY(0.995, 0) - 1.5, knotX = rX(0.995, 0);
       const knotR = idFloor(8.5, 11);
-      ctx.fillStyle = FIG.tie;
+      ctx.fillStyle = FIG_CUR.tie;
       ctx.beginPath();
       ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
       ctx.fill();
-      ctx.strokeStyle = FIG.tieDeep;
+      ctx.strokeStyle = FIG_CUR.tieDeep;
       ctx.lineWidth = 1.6;
       ctx.beginPath();
       ctx.ellipse(knotX, knotY + 2, knotR, knotR * 0.74, 0, 0, Math.PI * 2);
@@ -2539,9 +2591,9 @@ export function drawStickmanV2(
           tipY = knotY + 4 + (tdy / blen) * minLen;
         }
       }
-      taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(10.5, 13), 4.0, FIG.tie);
+      taper(ctx, knotX, knotY + 4, tipX, tipY, idFloor(10.5, 13), 4.0, FIG_CUR.tie);
       // the blade's centre crease — the silk read
-      ctx.strokeStyle = rgba(FIG.tieDeep, 0.75);
+      ctx.strokeStyle = rgba(FIG_CUR.tieDeep, 0.75);
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(knotX, knotY + 5);
@@ -2559,14 +2611,14 @@ export function drawStickmanV2(
         // knot (review sheet C, 3:01-3:22). The square drops ~25% and stays
         // a whisper accent — the knot remains THE gold anchor of the chest.
         const psR = idFloor(5.6, 6.6);
-        ctx.fillStyle = FIG.tie;
+        ctx.fillStyle = FIG_CUR.tie;
         ctx.beginPath();
         ctx.moveTo(psX - psR, psY + psR * 0.67);
         ctx.lineTo(psX, psY - psR * 0.87);
         ctx.lineTo(psX + psR, psY + psR * 0.67);
         ctx.closePath();
         ctx.fill();
-        ctx.strokeStyle = FIG.tieDeep;
+        ctx.strokeStyle = FIG_CUR.tieDeep;
         ctx.lineWidth = 1.4;
         ctx.stroke();
       }
@@ -2592,7 +2644,7 @@ export function drawStickmanV2(
     // capsule's bottom edge — the ivory mass becomes a hemmed jacket
     // instead of a leotard. Skips the prof (tone-on-tone).
     if (!prof) {
-      ctx.strokeStyle = rgba(FIG.contour, 0.9);
+      ctx.strokeStyle = rgba(FIG_CUR.contour, 0.9);
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.moveTo(lX(0.045, wH * 0.86), lY(0.045, wH * 0.86));
@@ -2858,8 +2910,16 @@ export function drawStickmanV2(
       const natP = (U_ARM + L_ARM) * 0.92;
       const dxT = tLxp0 - shXp, dyT = tLyp0 - shYp;
       const distT = Math.hypot(dxT, dyT) || 1;
-      const tLxp = distT > natP ? shXp + (dxT / distT) * natP : tLxp0;
-      const tLyp = distT > natP ? shYp + (dyT / distT) * natP : tLyp0;
+      // RG-2 (Visual Quality Review round 2 — NO ELBOW SNAP AT THE CLAMP):
+      // the hard clamp at natP made the wrist land discontinuously — a
+      // target crossing the reach sphere between frames snapped the elbow
+      // straight for a frame (the joint pop at reach extremes). The wrist
+      // now compresses INTO a 14px soft shoulder past natP: continuous at
+      // the boundary (effDist = natP exactly when distT = natP), capped at
+      // natP+14 (an imperceptible 2% overreach the torso lean absorbs).
+      const effDist = distT <= natP ? distT : natP + Math.min(14, (distT - natP) * 0.3);
+      const tLxp = distT > natP ? shXp + (dxT / distT) * effDist : tLxp0;
+      const tLyp = distT > natP ? shYp + (dyT / distT) * effDist : tLyp0;
       if (distT > natP) {
         const leanDir = (r.flip ? -1 : 1) * Math.sign(dxT || 1);
         pose.lean = (pose.lean ?? 0) + Math.min((distT - natP) * 0.06, 5) * leanDir;
@@ -3528,7 +3588,7 @@ export function drawStickmanV2(
   // rule inverted for the midnight room); the host's head is the ivory egg.
   // The contour is a soft cool edge on ivory, a lit edge on the cast.
   ctx.fillStyle = becker ? '#16203C' : ivory ? PALETTE.white : '#E8D5B7';
-  ctx.strokeStyle = becker ? rgba('#FFFFFF', 0.25) : FIG.contour;
+  ctx.strokeStyle = becker ? rgba('#FFFFFF', 0.25) : FIG_CUR.contour;
   // 100-JUDGE PANEL REPORT (fix A1 — THE HELMET RING): the contour width
   // was in LOCAL units (9.5) multiplied by the whole head transform — at
   // the host's rig 2.6 × faceS 1.1 × HEAD_SHRINK 0.87 it rendered as a
@@ -3589,7 +3649,7 @@ export function drawStickmanV2(
   // hair volume, body width"). Drawn in the same ink as the contour, under
   // the glasses layer, inside the head's own transform. Pure geometry.
   if (prof) {
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.ellipse(hb.dx, 33, 15.5, 10.5, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -3625,7 +3685,7 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.moveTo(-37, -12);
     ctx.quadraticCurveTo(-30, -44, 0, -44);
@@ -3669,7 +3729,7 @@ export function drawStickmanV2(
     // ON the skull — at feed scale it read as a sailor cap. The crown
     // grows one register (30×25 at y −40) so it reads as a real bowler
     // dome with mass, and the brim widens past the crown's footprint.
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.ellipse(0, -40, 30, 25, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -3687,7 +3747,7 @@ export function drawStickmanV2(
     ctx.stroke();
     // the gold band — the spread ribbon at the dome's foot
     const bandH = Math.max(7, 9 / hatS);
-    ctx.fillStyle = FIG.tie;
+    ctx.fillStyle = FIG_CUR.tie;
     ctx.fillRect(-27, -28, 54, bandH);
     ctx.fillStyle = rgba('#FFFFFF', 0.18);
     ctx.fillRect(-27, -28, 54, Math.max(2, bandH * 0.3));
@@ -3696,7 +3756,7 @@ export function drawStickmanV2(
     // F03: the brim drops below the band and widens past the crown so the
     // hat's T-silhouette survives the 320px feed.
     const brimRy = Math.max(8, 11 / hatS);
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.ellipse(0, -21, 37, brimRy, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -3724,7 +3784,7 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.ellipse(0, -1, 35, 42, 0, 0, Math.PI * 2);
     ctx.clip();
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.ellipse(0, -27, 35, 24, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -3738,7 +3798,7 @@ export function drawStickmanV2(
     ctx.restore();
     // the brim — a flat bar jutting toward the look direction
     const brimDir = (r.look ?? 0) >= 0 ? 1 : -1;
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.save();
     ctx.translate(brimDir * 6, -23);
     ctx.rotate(brimDir * -0.08);
@@ -3763,7 +3823,7 @@ export function drawStickmanV2(
     // sat at lip height beside the mouth corner and read as a soul-patch at
     // side rigs. The profile shortens and lifts — tip stops ABOVE the lip
     // line, the nostril shadow shrinks and fades — the nose reads as a nose.
-    ctx.strokeStyle = rgba(FIG.featureInk, 0.5);
+    ctx.strokeStyle = rgba(FIG_CUR.featureInk, 0.5);
     ctx.lineWidth = 2.3;
     ctx.lineCap = 'round';
     ctx.beginPath();
@@ -3771,7 +3831,7 @@ export function drawStickmanV2(
     ctx.quadraticCurveTo(9.0, 3.5, 6.8, 6.8);
     ctx.stroke();
     // the nostril shadow — one small ellipse under the stroke's tip
-    ctx.fillStyle = rgba(FIG.featureInk, 0.18);
+    ctx.fillStyle = rgba(FIG_CUR.featureInk, 0.18);
     ctx.beginPath();
     ctx.ellipse(4.8, 8.0, 2.4, 1.6, -0.35, 0, Math.PI * 2);
     ctx.fill();
@@ -4009,7 +4069,7 @@ export function drawStickmanV2(
     ctx.ellipse(-14 + eyeDX, -6, surSclera * eyeSL, surSclera * eyeOpen * eyeSL, 0, 0, Math.PI * 2);
     ctx.ellipse(14 + eyeDX, -6, surSclera * eyeSR, surSclera * eyeOpen * eyeSR, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = FIG.featureInk;
+    ctx.fillStyle = FIG_CUR.featureInk;
     // 100-JUDGE REPORT (fix D02/D26 — THE GOGGLE READ): the pupil ran at
     // 0.55 of the LENS radius — 89% of the sclera's diameter — and the
     // surprise dilation (x1.28) bloated it PAST the sclera entirely, so
@@ -4035,7 +4095,7 @@ export function drawStickmanV2(
     // DRAWN closed lid (one soft lash line per eye) — a blink reads as a
     // blink in close-ups, never a flicker.
     if (eyeOpen < 0.12) {
-      ctx.strokeStyle = FIG.featureInk;
+      ctx.strokeStyle = FIG_CUR.featureInk;
       ctx.lineWidth = Math.max(1.6, featureFloor(2.2));
       ctx.lineCap = 'round';
       ctx.beginPath();
@@ -4058,7 +4118,7 @@ export function drawStickmanV2(
     ctx.ellipse(14 + eyeDX, -6, pupR * eyeSR, pupR * eyeOpen * eyeSR, 0, 0, Math.PI * 2);
     ctx.fill();
   } else {
-    ctx.fillStyle = FIG.featureInk;
+    ctx.fillStyle = FIG_CUR.featureInk;
     ctx.beginPath();
     ctx.ellipse(-14 + eyeDX, -6, eyeR * eyeSL, eyeR * eyeOpen * eyeSL, 0, 0, Math.PI * 2);
     ctx.ellipse(14 + eyeDX, -6, eyeR * eyeSR, eyeR * eyeOpen * eyeSR, 0, 0, Math.PI * 2);
@@ -4068,7 +4128,7 @@ export function drawStickmanV2(
   // rides the lid's lower edge so the squint/concern reads as anatomy,
   // not as a shorter eye.
   if (lid > 0.08 && !becker) {
-    ctx.strokeStyle = FIG.featureInk;
+    ctx.strokeStyle = FIG_CUR.featureInk;
     ctx.lineWidth = 2.6;
     ctx.lineCap = 'round';
     const lidY = -6 - 5.2 * (1 - lid);
@@ -4120,7 +4180,7 @@ export function drawStickmanV2(
     const lift = (ivory ? 3.2 : 0) + 2.0;
     const y0 = -15.5 - lift - bRaise - dir * Math.tan(bAng) * 4.5;
     const y1 = -13.5 - lift - bRaise + dir * Math.tan(bAng) * 4.5;
-    ctx.strokeStyle = becker ? faceInk : FIG.featureInk;
+    ctx.strokeStyle = becker ? faceInk : FIG_CUR.featureInk;
     // C1 FIX: the brow slabs thin 9.5/6.5px → 5.0/4.6px and the tilt lever
     // drops 7 → 4.5 — the default read is calm line-work above the glasses,
     // not a permanent frown; the emotion channel (browEmo curvature + travel)
@@ -4156,7 +4216,7 @@ export function drawStickmanV2(
     // first at every scale) over a THIN bottom rim, plus the bridge and the
     // temples. The signature feature now survives at rig 1.0 by weight
     // hierarchy, not by luck.
-    ctx.strokeStyle = rgba(FIG.glasses, 0.95);
+    ctx.strokeStyle = rgba(FIG_CUR.glasses, 0.95);
     const gR = lensR;
     const topW = Math.max(1.6, featureFloor(5.6));  // the brow bar — heavy
     const rimW = Math.max(0.8, featureFloor(2.4));  // the lower rim — light
@@ -4219,7 +4279,7 @@ export function drawStickmanV2(
   if (ivory && !worker && !prof) {
     const hatS2 = Math.max(0.3, scale * (r.faceScale ?? 1.1) * HEAD_SHRINK);
     const brimRy2 = Math.max(6.5, 9 / hatS2);
-    ctx.fillStyle = FIG.hair;
+    ctx.fillStyle = FIG_CUR.hair;
     ctx.beginPath();
     ctx.ellipse(hb.dx, -19 + hb.dy, 35, brimRy2, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -4290,7 +4350,7 @@ export function drawStickmanV2(
       ? (r.talk ?? 0)
       : (surprise > 0.55 ? Math.max(0.86, surprise) : (r.talk ?? 0));
     ctx.restore(); // U-01: end the gaze group before the mouth
-    drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FIG.featureInk, scale > 1.5, vm);
+    drawMouthV2(ctx, eyeDX, pose.smile, mouthTalk, jaw2x, becker ? faceInk : FIG_CUR.featureInk, scale > 1.5, vm);
   }
   // cheek warmth — very subtle (P1-1 'becker': skipped — no interior clutter)
   // 100-JUDGE PANEL REPORT (fix A4): cheek warmth 0.16 → 0.09 — the plush

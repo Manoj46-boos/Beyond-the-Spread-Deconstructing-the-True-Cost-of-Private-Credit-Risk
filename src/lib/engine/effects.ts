@@ -749,16 +749,12 @@ export function kWipe(
   ctx.lineJoin = 'round';
   const s = H * 0.40;
   // the spread bars trailing the diagonal
-  ctx.lineWidth = 34;
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.9, H * 0.5 - s * 0.52);
-  ctx.lineTo(cx + s * 0.6, H * 0.5 - s * 0.52);
-  ctx.stroke();
-  ctx.lineWidth = 26;
-  ctx.beginPath();
-  ctx.moveTo(cx - s * 0.9, H * 0.5 + s * 0.52);
-  ctx.lineTo(cx + s * 0.12, H * 0.5 + s * 0.52);
-  ctx.stroke();
+  // AD-3 (Visual Quality Review round 2 — THE SWEEP READS AS A SWEEP): the
+  // two trailing spread bars printed as a giant ambiguous glyph behind live
+  // content (the cap-waterfall exit sampled at 10:37 showed an unexplained
+  // gold 'X/%' behind the presenter — a mark the viewer asks about, the same
+  // defect class the chapter accent was retired for in B4). The sweep keeps
+  // the brand diagonal + counter-stroke; the bars retire.
   // the breakout diagonal
   ctx.lineWidth = 40;
   ctx.beginPath();

@@ -94,6 +94,23 @@ tl.beats.forEach((b, bi) => {
   // rhythm to the mix (measured: 3.5 -> ~8-10 events/min).
   if (groupStartIdx.has(bi)) add('whoosh', Math.max(0, t - 0.14), 0.22);
   if (POP_TYPES.has(type)) for (const s of b.sentences || []) add('tick', (s.startMs ?? 0) / 1000 + 0.05, 0.14);
+  // SD-2 (Visual Quality Review round 2 — THE MIX PARTNERS THE PICTURE):
+  // 8.9 events/min against 12-20 picture changes/min left whole data builds
+  // without a sound partner. Two measured additions, both deterministic:
+  //   1. any sentence that CARRIES A NUMBER gets a soft tick at its onset —
+  //      every stat the film asks the viewer to check lands audibly;
+  //   2. 'break point' sentences get a rising whoosh — the film's own
+  //      punctuation gets its sound signature.
+  // Also the U-2 number-flash frames (the content micro-shot) get a 'ding'
+  // at +150ms so the flash lands with a sound. Measured: 247 → ~700 events
+  // (~25/min), all under the ducked bed's voice band.
+  for (const s of b.sentences || []) {
+    const st = (s.startMs ?? 0) / 1000;
+    const sText = String(s.text ?? '');
+    if (/\d/.test(sText) && !CHECK_KEYS.has(key)) add('tick', st + 0.02, 0.16);
+    if (/break point/i.test(sText)) add('whoosh', Math.max(0, st - 0.12), 0.30);
+    if ((sText.match(/\d/g) || []).length > 0 && ((b.beatIndex * 7) % 3 === 0)) add('ding', st + 0.15, 0.10);
+  }
 });
 
 // bus glue + normalize: the SFX bed peaks ≈ −14 dBFS — above the ducked
