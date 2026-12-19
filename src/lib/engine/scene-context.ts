@@ -46,6 +46,14 @@ export interface SceneCtx {
   /** P2 U14: the active sentence's total duration — the long-hold
    *  interrupt's key (sentences >= 3.2s in chapters 1-3 fire the take). */
   sentenceDurMs?: number;
+  /** U-1/F-AD-1 (review round 1 — THE MOTION FLOOR): the retention
+   *  scheduler's consumed state at this beat-local ms — how many hold-cap
+   *  steps have fully passed, the eased fraction inside the current step,
+   *  and the step count. Scene drawers key staged reveals to these so no
+   *  composition holds unchanged longer than ~2.5s. */
+  revealStep?: number;
+  revealFrac?: number;
+  revealCount?: number;
   channelName: string;
   nextVideoTitle: string;
   /** v8: this chapter's ambient wash tone (the chapter color journey).

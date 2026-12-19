@@ -469,7 +469,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('stampCard', 'c4-same', {
           stamp: 'SAME DEFAULTS',
           kicker: 'THE 100-LOAN MODEL',
-          tone: 'down',
+          tone: 'gold',
           sub: 'different economic outcome — recovery decides',
         }),
       },
@@ -752,11 +752,11 @@ export const SCRIPT: ChapterSpec[] = [
           // alleged pair as its payoff field — the two numbers the chapter
           // is about, drawn by the certified clip-proof payoff renderer.
           dotPayoff: {
-            total: 11, gold: 0, kind: 'bars',
+            total: 11, gold: 0, kind: 'bars', totalDisp: 'in total ≈$11bn alleged',
             label: 'the alleged register — charged, not convicted',
             bars: [
-              { label: 'First Brands — $9bn+ alleged', v: 9 },
-              { label: 'Tricolor — $1.9bn alleged', v: 1.9 },
+              { label: 'First Brands — alleged', v: 9, disp: '$9bn+' },
+              { label: 'Tricolor — alleged', v: 1.9, disp: '$1.9bn' },
             ],
           },
         }),
@@ -831,7 +831,7 @@ export const SCRIPT: ChapterSpec[] = [
           sub: 'no coupon makes informational risk disappear — it only pays you to bear it',
           tone: 'down',
           // F-06: this chapter's own fraud figures (the $9bn+ / $1.9bn chain).
-          dotPayoff: { kind: 'bars', bars: [{ label: 'First Brands — $9bn+ alleged', v: 9 }, { label: 'Tricolor — $1.9bn alleged', v: 1.9 }], label: 'prosecutors, Jan 2026 — alleged charges, not convictions' },
+          dotPayoff: { kind: 'bars', totalDisp: 'in total ≈$11bn alleged', bars: [{ label: 'First Brands — alleged', v: 9, disp: '$9bn+' }, { label: 'Tricolor — alleged', v: 1.9, disp: '$1.9bn' }], label: 'prosecutors, Jan 2026 — alleged charges, not convictions' },
         }),
       },
     ],
@@ -885,7 +885,7 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('stampCard', 'c8-sequence', {
           words: ['A SEQUENCE,', 'NOT ONE WALL'],
           kicker: 'THE MATURITY WALL',
-          tone: 'down',
+          tone: 'gold',
           sub: 'near-term maturity × weak cash × low value × thin sponsor support',
         }),
       },
@@ -1105,7 +1105,7 @@ export const SCRIPT: ChapterSpec[] = [
           // F-06: this chapter's own evidence endpoint — the NBER net
           // abnormal-return finding (all-gray field: nothing separates the
           // manager from the market).
-          dotPayoff: { total: 100, gold: 0, label: 'net abnormal return ≈ 0 under the broader risk adjustment — Erel, Flanagan & Weisbach (NBER 2024)' },
+          dotPayoff: { total: 100, gold: 0, goldDisp: '≈0', label: 'net abnormal return ≈ 0 under the broader risk adjustment — Erel, Flanagan & Weisbach (NBER 2024)' },
         }),
       },
       {

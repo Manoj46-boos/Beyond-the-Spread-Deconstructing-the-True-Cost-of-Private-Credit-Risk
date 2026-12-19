@@ -29,19 +29,40 @@ import edge_tts
 SENT_SPLIT = re.compile(r"(?<=[.!?])\s+")
 
 
+# F-SD-2 (review round 1 — THE FLAT DELIVERY): the script assigns each beat
+# a vocal direction (voStyle: urgent / reveal / calm / quote); the browser
+# TTS service applies it as rate+pitch, but the offline pass dropped it —
+# 27.6 minutes of one flat register. The style map below mirrors
+# src/lib/server/tts-service.ts's per-style offsets.
+STYLE_RATE = {
+    'calm': '-8%', 'neutral': '+0%', 'urgent': '+8%',
+    'reveal': '-6%', 'quote': '-4%',
+}
+STYLE_PITCH = {
+    'calm': '-2Hz', 'neutral': '+0Hz', 'urgent': '+2Hz',
+    'reveal': '-1Hz', 'quote': '+1Hz',
+}
+
+
 def load_sentences():
     with open("script.json", "r", encoding="utf-8") as f:
         chapters = json.load(f)
     out = []
     for ci, beats in enumerate(chapters):
-        for bi, vo in enumerate(beats):
+        for bi, beat in enumerate(beats):
+            # backward compatible: a beat may be the vo string or {vo, style}
+            if isinstance(beat, dict):
+                vo, style = beat.get('vo', ''), beat.get('style', 'neutral')
+            else:
+                vo, style = beat, 'neutral'
+            style = style if style in STYLE_RATE else 'neutral'
             for si, text in enumerate(SENT_SPLIT.split(vo.strip())):
                 if text.strip():
-                    out.append((ci, bi, si, text.strip()))
+                    out.append((ci, bi, si, text.strip(), style))
     return out
 
 
-async def synth_one(ci, bi, si, text, voice, outdir, lines):
+async def synth_one(ci, bi, si, text, voice, outdir, lines, style='neutral'):
     key = f"{ci}-{bi}-{si}"
     mp3 = os.path.join(outdir, f"{key}.mp3")
     # F-24 (Visual Quality Review): edge-tts >= 7 emits SentenceBoundary by
@@ -49,7 +70,10 @@ async def synth_one(ci, bi, si, text, voice, outdir, lines):
     # line fell back to durationMs=1000 — collapsing the timeline and killing
     # the karaoke captions. boundary="WordBoundary" restores the word stream
     # on every edge-tts version.
-    comm = edge_tts.Communicate(text, voice, boundary="WordBoundary")
+    comm = edge_tts.Communicate(
+        text, voice, boundary="WordBoundary",
+        rate=STYLE_RATE.get(style, '+0%'), pitch=STYLE_PITCH.get(style, '+0Hz'),
+    )
     words = []
     dur_ms = 0
     with open(mp3, "wb") as f:
@@ -85,10 +109,10 @@ async def main():
 
     async def worker(jobs):
         while jobs:
-            ci, bi, si, text = jobs.pop(0)
+            ci, bi, si, text, style = jobs.pop(0)
             for attempt in range(3):
                 try:
-                    await synth_one(ci, bi, si, text, args.voice, args.out, lines)
+                    await synth_one(ci, bi, si, text, args.voice, args.out, lines, style)
                     break
                 except Exception as e:  # network retry
                     print(f"  retry {attempt + 1} for {ci}-{bi}-{si}: {e}")

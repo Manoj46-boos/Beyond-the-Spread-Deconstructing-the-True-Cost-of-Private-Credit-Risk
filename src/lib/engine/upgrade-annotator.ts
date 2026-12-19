@@ -27,10 +27,40 @@
 
 import { PALETTE, rgba } from './theme';
 import { clamp01, easeOutCubic, hashStr } from './easing';
+import { guardRects, type GuardRect } from './collision';
 
 /** Plate scenes: a gold RULE across a glass plate reads as UI debris (the
  *  panel's F-08 follow-up note) — those scenes always get the pen-circle. */
 const PLATE_TYPES = new Set(['loanTicket', 'upstreamFlow']);
+
+/** F-CMP-1 (review round 1 — THE MARK THAT CROSSED THE CONTENT): the pass
+ *  drew its ellipse/rule at the DECLARED target with the rig's default
+ *  half-extents, so rings landed on empty card corners and rules crossed
+ *  body text. The mark now SNAPS to the scene's own registered content
+ *  rect nearest the declared target (the scenes register their cards,
+ *  rows and pills in collision.ts), so the circle circles the object and
+ *  the underline runs UNDER the object — never through a glyph. */
+function snapToContent(x: number, y: number): GuardRect & { id: string } | null {
+  const rects = guardRects().filter((r) => {
+    if (r.cls === 'host' || r.cls === 'contact') return false;
+    if (r.id === 'host-overlay' || r.id === 'slot-carry') return false;
+    if (r.w > 900 || r.h > 420) return false; // full-width bands are not hero objects
+    // footnote chips / source tags / note cards are never the hero object —
+    // circling a footnote read as annotating the fine print (8:25)
+    if (/(note|foot|source|chip-lane|disclosure)/i.test(r.id)) return false;
+    const cx = r.x + r.w / 2;
+    const cy = r.y + r.h / 2;
+    return Math.hypot(cx - x, cy - y) < 340;
+  });
+  if (!rects.length) return null;
+  let best = rects[0];
+  let bd = Infinity;
+  for (const r of rects) {
+    const d = Math.hypot(r.x + r.w / 2 - x, r.y + r.h / 2 - y);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return best;
+}
 
 export interface AnnotatorSpec {
   /** the owning scene's type (plate scenes force the circle mark). */
@@ -64,7 +94,10 @@ export function annotatorWants(
   sceneType: string,
   gt: number
 ): boolean {
-  if (sceneType === 'covLiteShift') return false; // VFX-R2 P11 (F08): the scene already carries the Δ bracket + idle pulse — a third device stacks the hero zone
+  // F-CMP-1 round 3 (reviewer): dimmed ellipses still read as debris on
+  // plate scenes and leverage math — the pass stands down entirely there.
+  if (sceneType === 'covLiteShift' || sceneType === 'loanTicket'
+    || sceneType === 'upstreamFlow' || sceneType === 'leverageMath') return false; // VFX-R2 P11 (F08): the scene already carries the Δ bracket + idle pulse — a third device stacks the hero zone
   if (!DATA_TYPES.has(sceneType)) return false;
   if (gt < 2600) return false;           // never during the build
   return true;
@@ -77,13 +110,30 @@ export function annotatorWants(
  * circle / underline by seam parity.
  */
 export function drawAnnotatorPass(ctx: CanvasRenderingContext2D, spec: AnnotatorSpec): void {
-  const { x, y, gt, sceneKey, seamIdx } = spec;
-  const rx = spec.rx ?? 150;
-  const ry = spec.ry ?? 96;
+  const { gt, sceneKey, seamIdx } = spec;
+  // F-CMP-1: snap to the scene's registered hero rect when one sits near
+  // the declared target; the mark's geometry then derives from the rect.
+  const snap = snapToContent(spec.x, spec.y);
+  // F-CMP-1 round 2 (reviewer): on plate scenes a circle around the WHOLE
+  // card is clutter (the ring crossed the ticket borders). When the nearest
+  // rect is a full card plate (>520px wide), the annotation stands down.
+  if (snap && snap.w > 520) return;
+  const x = snap ? snap.x + snap.w / 2 : spec.x;
+  const y = snap ? snap.y + snap.h / 2 : spec.y;
+  const rx = snap ? Math.min(300, snap.w / 2 + 22) : (spec.rx ?? 150);
+  const ry = snap ? Math.min(150, snap.h / 2 + 18) : (spec.ry ?? 96);
+  // the underline baseline: the snapped rect's BOTTOM edge (+12px) — the
+  // rule lives under the object, never through its text rows.
+  const underY = snap ? snap.y + snap.h + 12 : y + ry + 26;
+  const underHalfW = snap ? Math.min(300, snap.w / 2) : rx;
   // the event window: one 1400 ms annotation every 4200 ms of hold, first at 2.6 s
+  // F-AD-1/U-1 (review round 1 — THE 2.5s MOTION FLOOR): the annotation
+  // cadence was one event per 4.2s of hold; the market bar (and the
+  // rubric's motion-floor check) wants a visible event at least every
+  // 2.5s. The hold now annotates on the floor cadence.
   const HOLD_START = 2600;
-  const PERIOD = 4200;
-  const DUR = 1400;
+  const PERIOD = 2500;
+  const DUR = 1200;
   const local = gt - HOLD_START;
   if (local < 0) return;
   const slot = Math.floor(local / PERIOD);
@@ -136,14 +186,14 @@ export function drawAnnotatorPass(ctx: CanvasRenderingContext2D, spec: Annotator
       ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.moveTo(x - rx * breatheR, y + ry + 26);
-      ctx.lineTo(x + rx * breatheR, y + ry + 26);
+      ctx.moveTo(x - underHalfW * breatheR, underY);
+      ctx.lineTo(x + underHalfW * breatheR, underY);
       ctx.stroke();
       ctx.restore();
       return;
     }
-    const w = (rx * 2) * p;
-    const uy = y + ry + 26;
+    const w = (underHalfW * 2) * p;
+    const uy = underY;
     ctx.strokeStyle = rgba(PALETTE.gold, 0.85);
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';
@@ -155,7 +205,7 @@ export function drawAnnotatorPass(ctx: CanvasRenderingContext2D, spec: Annotator
       const tp = clamp01((p - 0.85) / 0.15);
       ctx.fillStyle = PALETTE.gold;
       ctx.beginPath();
-      ctx.arc(x + rx, uy, 4 + 3 * tp, 0, Math.PI * 2);
+      ctx.arc(x + underHalfW, uy, 4 + 3 * tp, 0, Math.PI * 2);
       ctx.fill();
     }
   }

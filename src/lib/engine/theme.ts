@@ -744,31 +744,12 @@ export function scenePlate(
     if (!archOnly) {
     ctx.lineCap = 'round';
     if (tone === 'up' || tone === 'down') {
-      // THE DATA WINDOW — top-right: a glowing terminal pane
-      const wx = W * 0.775, wy = H * 0.10, ww = W * 0.085, wh = H * 0.20;
-      ctx.save();
-      const wg = ctx.createLinearGradient(wx, wy, wx, wy + wh);
-      wg.addColorStop(0, rgba(PALETTE.gold, 0.26));
-      wg.addColorStop(1, rgba(PALETTE.gold, 0.07));
-      ctx.fillStyle = wg;
-      roundRect(ctx, wx, wy, ww, wh, 10);
-      ctx.fill();
-      ctx.strokeStyle = rgba('#FFFFFF', 0.22);
-      ctx.lineWidth = 3.5;
-      roundRect(ctx, wx, wy, ww, wh, 10);
-      ctx.stroke();
-      ctx.strokeStyle = rgba('#FFFFFF', 0.14);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(wx + ww / 2, wy);
-      ctx.lineTo(wx + ww / 2, wy + wh);
-      ctx.moveTo(wx, wy + wh / 2);
-      ctx.lineTo(wx + ww, wy + wh / 2);
-      ctx.stroke();
-      ctx.fillStyle = rgba(PALETTE.shadow, 0.5);
-      roundRect(ctx, wx - 10, wy + wh, ww + 20, 9, 4);
-      ctx.fill();
-      ctx.restore();
+      // F-ART-1 (review round 1 — THE UNEXPLAINED WINDOW): the floating
+      // 3x3 gold "terminal pane" repeated identically in every data
+      // chapter, carried no narrative meaning, and read as an unfinished
+      // asset. RETIRED from the room: the architecture band, the mullion
+      // light and the desk edge carry the scene depth instead. (The
+      // chapter cards keep their own composed identity system.)
       // THE DESK EDGE — bottom-right
       const dy2 = H * 0.905;
       ctx.save();
@@ -1024,6 +1005,79 @@ export function chapterFamily(chapterIdx: number): string | null {
   ] as (string | null)[])[chapterIdx] ?? null;
 }
 
+
+/** F-BG-2 (review round 1 — THE ONE-OFF DOODLE SYSTEMATIZED): the fraud
+ *  chapter's radar doodle was the only bespoke background illustration in
+ *  27 minutes. Every chapter family now carries its own faint hairline
+ *  motif on the left wall — the setting is illustrated per chapter, in one
+ *  ink register (0.07 alpha), never competing with content. */
+export function drawFamilyMotif(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  family: string,
+  t: number
+): void {
+  if (!family || family === 'null') return;
+  const mx = W * 0.095, my = H * 0.30, r = Math.min(W, H) * 0.085;
+  ctx.save();
+  ctx.globalAlpha = 0.075;
+  ctx.strokeStyle = '#FFFFFF';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  const drift = Math.sin(t / 3000) * r * 0.04;
+  ctx.beginPath();
+  if (family === 'market') {
+    // the tape — a rising zigzag with a step
+    ctx.moveTo(mx - r, my + r * 0.5);
+    ctx.lineTo(mx - r * 0.4, my - r * 0.1);
+    ctx.lineTo(mx + r * 0.1, my + r * 0.25 + drift);
+    ctx.lineTo(mx + r, my - r * 0.6);
+  } else if (family === 'machines') {
+    // the gear — a circle with teeth
+    ctx.arc(mx, my, r * 0.72, 0, Math.PI * 2);
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + drift * 0.02;
+      ctx.moveTo(mx + Math.cos(a) * r * 0.72, my + Math.sin(a) * r * 0.72);
+      ctx.lineTo(mx + Math.cos(a) * r * 0.95, my + Math.sin(a) * r * 0.95);
+    }
+  } else if (family === 'odds') {
+    // the dice — a rounded square with pips
+    ctx.roundRect ? ctx.roundRect(mx - r * 0.7, my - r * 0.7, r * 1.4, r * 1.4, r * 0.22)
+      : ctx.rect(mx - r * 0.7, my - r * 0.7, r * 1.4, r * 1.4);
+    for (const [px, py] of [[-0.35, -0.35], [0, 0], [0.35, 0.35]]) {
+      ctx.moveTo(mx + px * r + 2, my + py * r);
+      ctx.arc(mx + px * r, my + py * r, 3, 0, Math.PI * 2);
+    }
+  } else if (family === 'charts') {
+    // the ascending bars
+    for (let i = 0; i < 4; i++) {
+      const bh = r * (0.35 + i * 0.22);
+      ctx.moveTo(mx - r * 0.7 + i * r * 0.44, my + r * 0.7);
+      ctx.lineTo(mx - r * 0.7 + i * r * 0.44, my + r * 0.7 - bh - drift);
+    }
+  } else if (family === 'data') {
+    // the document — a sheet with ruled lines
+    ctx.rect(mx - r * 0.5, my - r * 0.8, r, r * 1.6);
+    for (let i = 0; i < 4; i++) {
+      ctx.moveTo(mx - r * 0.3, my - r * 0.5 + i * r * 0.32);
+      ctx.lineTo(mx + r * 0.3, my - r * 0.5 + i * r * 0.32);
+    }
+  } else if (family === 'survey') {
+    // the pie — a circle with one slice pulled
+    ctx.arc(mx, my, r * 0.75, 0, Math.PI * 1.6);
+    ctx.moveTo(mx, my);
+    ctx.lineTo(mx + r * 0.75, my);
+  } else if (family === 'debt') {
+    // the stack — three coin discs
+    for (let i = 0; i < 3; i++) {
+      ctx.ellipse(mx, my + r * 0.5 - i * r * 0.3 + drift, r * 0.8, r * 0.22, 0, 0, Math.PI * 2);
+    }
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+
 /** Paints the standard scene background: the midnight room. */
 /** F-24/F-25 — THE DRAWN ROOM SET: vertical mullions + floor lines under
  *  the horizon. The stage.ts family table was dead code on the 16:9 path;
@@ -1101,6 +1155,33 @@ export function paintBg(
     const t2 = tint[washChapter];
     if (t2 && t2[1] > 0) wash = mixHex(wash, t2[0], t2[1]);
   }
+  // F-BG-1 (review round 1 — THE INVISIBLE CHAPTER JOURNEY): the per-chapter
+  // wash ran under the perception threshold — sampled rooms differed by ≤3
+  // RGB points. Each chapter family now carries its own ambient tint at a
+  // deliberately perceptible ~4%: chapters read as different rooms of one
+  // building (measured ΔRGB ≥ 6 between families) while the navy identity
+  // holds.
+  {
+    const famTint: Record<string, [string, number]> = {
+      market: [PALETTE.gold, 0.045],
+      survey: [PALETTE.up, 0.03],
+      machines: ['#5FA8D3', 0.04],
+      odds: [PALETTE.down, 0.04],
+      debt: [PALETTE.gold, 0.03],
+      charts: [PALETTE.up, 0.035],
+      data: ['#C7CDDD', 0.03],
+    };
+    const fam = chapterFamily(washChapter);
+    const ft = fam ? famTint[fam] : null;
+    if (ft) {
+      ctx.fillStyle = rgba(ft[0], ft[1]);
+      ctx.fillRect(-96, -96, W + 192, H + 192);
+    }
+  }
+  // F-BG-2: the chapter family's own faint motif — set dressing UNDER the
+  // content (the radar doodle's one-off, systematized into a per-chapter
+  // kit; see drawFamilyMotif).
+  drawFamilyMotif(ctx, W, H, chapterFamily(washChapter) ?? '', t);
   // the ambient light blobs — the room breathes (deep, moody pools)
   // U13 (Market Visual Review defect #10 — THE WASH STAYS IN THE NAVY BAND):
   // the per-chapter wash ran at 17-22% blob alpha over the base navy — the
@@ -1116,9 +1197,15 @@ export function paintBg(
   glowBlob(ctx, W * 0.82, H * 0.16 + driftY(t), W * 0.5, wash, strength + 0.012 * pulse);
   glowBlob(ctx, W * 0.1, H * 0.9, W * 0.42, wash, strength * 0.7 + 0.010 * (1 - pulse));
   // THE KEY LIGHT — a warm gold shaft from the upper-right
+  // F-ART-4/F-BG-3 (review round 1 — THE BANDS THROUGH THE CHART): the
+  // diagonal gradient banded into two crisp gold bars that crossed the
+  // bar chart, the host and the caption band (rendered 8:25). The wash
+  // halves its alpha, shortens its run so it lives in the upper-right
+  // corner, and the film grain now dithers the remainder — light, not bars.
   {
-    const key = ctx.createLinearGradient(W, 0, W * 0.42, H * 0.85);
-    key.addColorStop(0, rgba(PALETTE.gold, 0.10));
+    const key = ctx.createLinearGradient(W, 0, W * 0.62, H * 0.42);
+    key.addColorStop(0, rgba(PALETTE.gold, 0.038));
+    key.addColorStop(0.6, rgba(PALETTE.gold, 0.02));
     key.addColorStop(1, rgba(PALETTE.gold, 0));
     ctx.fillStyle = key;
     ctx.fillRect(-96, -96, W + 192, H + 192);

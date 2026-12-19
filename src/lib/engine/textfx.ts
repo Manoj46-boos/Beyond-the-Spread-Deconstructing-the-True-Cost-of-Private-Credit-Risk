@@ -481,10 +481,14 @@ export function slatWipe(
 ): void {
   if (cct < 0 || cct > DUR) return;
   const p = clamp01(cct / DUR);
-  const N = 6;
+  // F-AD-3 (review round 1 — THE BLOCKY WIPE): six 320px slats read as
+  // heavy shutters next to the film's fine-line grammar. The wipe now
+  // runs 32 slats of 60px on a 14ms stagger — the same diagonal spread,
+  // one register finer (the film's own hairline language).
+  const N = 32;
   const sw = W / N;
   for (let i = 0; i < N; i++) {
-    const delay = i * 40;
+    const delay = i * 14;
     const sp = clamp01((cct - delay) / (DUR - delay));
     if (sp <= 0) continue;
     const h = easeOutCubic(sp) * H;
@@ -492,7 +496,7 @@ export function slatWipe(
     ctx.fillStyle = '#0B1326';
     ctx.fillRect(x, 0, sw + 1, h);
     ctx.fillStyle = 'rgba(217,169,60,0.5)';
-    ctx.fillRect(x, Math.max(0, h - 5), sw + 1, 5);
+    ctx.fillRect(x, Math.max(0, h - 3), sw + 1, 3);
   }
 }
 

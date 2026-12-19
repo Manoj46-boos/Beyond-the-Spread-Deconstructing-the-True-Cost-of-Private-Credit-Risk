@@ -36,12 +36,16 @@ export interface DotPayoff {
   gold?: number;
   total?: number;
   label?: string;
+  /** F-MG-2: display override for the derived gold bar's badge (e.g. '≈0'). */
+  goldDisp?: string;
+  /** Reviewer round 2: the bracket label may carry its unit. */
+  totalDisp?: string;
   /** U-3 — THE STATEMENT MICRO-VIZ: a payoff may render as a labeled BAR
    *  pair or a single SEGMENTED stack instead of the dot field, when the
    *  beat's own numbers read better as magnitudes (10% vs 5%, 63/37) than
    *  as a dot population. Values are the beat's verbatim figures. */
   kind?: 'dots' | 'bars' | 'stack';
-  bars?: Array<{ label: string; v: number }>;
+  bars?: Array<{ label: string; v: number; disp?: string }>;
 }
 
 /** The live camera off the ctx itself — never stale, no shared state. */
@@ -62,7 +66,14 @@ export function drawDotPayoffFixed(
    *  screen-space block (right-aligned, clear of field/statement/host). */
   sub = ''
 ): void {
-  const totalDots = payoff.total ?? 500;
+  // F-QC-1 (review round 1 — THE 500 DEFAULT LEAKED ONTO SCREEN): the
+  // bracket total fell back to a bare 500 when a beat declared bars but no
+  // total, so the $9bn+$1.9bn fraud evidence printed "in total 500"
+  // (16:50). The total now derives from the beat's own bars when the total
+  // is not declared — the bracket can only print data the beat carries.
+  const propBars = payoff.kind === 'bars' && payoff.bars ? payoff.bars : null;
+  const totalDots = payoff.total
+    ?? (propBars ? Math.round(propBars.reduce((a, b) => a + b.v, 0)) : 100);
   const goldN = Math.min(payoff.gold ?? 7, totalDots);
   const label = payoff.label ?? '';
   // F-06 (independent audit — THE DOT STRIP READ AS DECORATION): the default
@@ -80,8 +91,15 @@ export function drawDotPayoffFixed(
         // truncated the label at 18 chars — "of 53 defaulting i…" was a
         // hard slice, not a clip. The full label carries; the bar-row
         // draw wraps it (below).
-        { label: label || 'the few that matter', v: Math.max(1, goldN) },
-        { label: 'in total', v: Math.max(totalDots, goldN + 1) },
+        // F-MG-2: the derived gold bar may carry a display override
+        // ('≈0' — a zero-value bar must not print a phantom '1').
+        { label: label || 'the few that matter', v: Math.max(1, goldN), disp: payoff.goldDisp },
+        // F-QC-2 (review round 1 — THE INFLATED TOTAL): `Math.max(totalDots,
+        // goldN + 1)` silently rewrote a declared total upward — the
+        // five-question payoff (total 5, gold 5) rendered "5 of 6" / "6" /
+        // "in total 5" on the recap statement (26:38). The total bar now
+        // prints the DECLARED total, and never less than the gold value.
+        { label: 'in total', v: Math.max(totalDots, goldN) },
       ],
     };
   }
@@ -175,7 +193,11 @@ export function drawDotPayoffFixed(
       const whole = (v: number) => Number.isInteger(v) && v >= 1;
       const partWhole = i === 0 && bars.length === 2
         && whole(b.v) && whole(bars[1].v) && b.v <= bars[1].v;
-      const vText = partWhole ? `${b.v} of ${bars[1].v}` : String(b.v);
+      // F-MG-2 (review round 1 — UNIT-LESS BADGES): a bare "9" / "1.9" on a
+      // bar whose unit story lives only in a sub-label reads as decoration
+      // at feed scale. A bar may now declare `disp` — the verbatim figure
+      // with its unit ($9bn+, 1.9, 5) — and the badge prints it verbatim.
+      const vText = b.disp ?? (partWhole ? `${b.v} of ${bars[1].v}` : String(b.v));
       setFont(ctx, i === 0 && bars.length === 2 ? 30 : 36, 700, FONT_UI);
       ctx.textAlign = 'center';
       if (bh > 110) {
@@ -228,7 +250,7 @@ export function drawDotPayoffFixed(
       setFont(ctx, 30, 700, FONT_UI);
       ctx.textAlign = 'left';
       ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.fillText(`in total ${Math.round(totalDots)}`, totalCx + 12, tickY - 12);
+      ctx.fillText(payoff.totalDisp ?? `in total ${Math.round(totalDots)}`, totalCx + 12, tickY - 12);
       ctx.restore();
     }
     return;

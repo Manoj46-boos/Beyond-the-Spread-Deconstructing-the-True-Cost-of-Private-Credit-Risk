@@ -217,6 +217,22 @@ function countUp(target: number, p: number, decimals = 0, prefix = '', suffix = 
   return fmtCountUp(target, clamp01(p / 0.5), { decimals, prefix, suffix });
 }
 
+// F-AN-2 (review round 1 — THE SNAP COUNTER): per-beat counter content
+// ("10.0 / 0.0 / 10.0" → "9.4 / -2.4 / 7.0") flipped in ONE frame at beat
+// boundaries. rollNum settles a numeric string from ~82% of its value to
+// 100% over the first 550ms of the beat (easeOutCubic) — the flip becomes
+// a short roll, direction-aware for signed values. k=1 prints the input
+// verbatim, so the settled frame is byte-identical to the old render.
+function rollNum(str: string, k: number): string {
+  if (k >= 1) return str;
+  const m = String(str).match(/^([-+]?)(\d+(?:\.\d+)?)(.*)$/);
+  if (!m) return str;
+  const v = parseFloat(m[2]);
+  const decimals = m[2].includes('.') ? m[2].split('.')[1].length : 0;
+  const shown = v * (0.82 + 0.18 * easeOutCubic(clamp01(k)));
+  return `${m[1]}${shown.toFixed(decimals)}${m[3]}`;
+}
+
 // MARKET VISUAL REVIEW U7 (THE HERO SWEEP): the film's hero masses (the
 // letter, the chart board) carry a slow gold sheen that sweeps them every
 // ~5.2s — the eye always has a landing spot on the frame's most valuable
@@ -672,9 +688,9 @@ export function hostScene(g: SceneCtx): void {
         ctx.textAlign = 'left';
         // the value — 22px display serif, shrink-to-fit the cell (direct
         // font: the SETFONT_FLOOR would inflate it past the cell)
-        let vFs = 22;
+        let vFs = 26;
         ctx.font = `700 ${vFs}px Fraunces, Georgia, serif`;
-        while (vFs > 14 && ctx.measureText(c.big).width > cellW - 24) {
+        while (vFs > 26 && ctx.measureText(c.big).width > cellW - 24) {
           vFs -= 1;
           ctx.font = `700 ${vFs}px Fraunces, Georgia, serif`;
         }
@@ -684,24 +700,48 @@ export function hostScene(g: SceneCtx): void {
         // REVIEW FIX E9 (sub-floor type): the board band labels shipped at a
         // direct 14px ctx.font (below the 30px setFont floor, invisible at
         // feed scale). They render at the 30px register via setFont.
-        setFont(ctx, 30, 600, FONT_UI);
-        ctx.fillStyle = PALETTE.inkFaint;
+        // F-MG-3 + F-USER-3 (review round 1): the tail was a raw character
+        // slice ("cov-lite …") and the row pitch (19px) sat UNDER the 30px
+        // glyph height — rows printed through each other. The label now
+        // shrink-fits to two rows at a 32px pitch, and a tail (if still
+        // needed) ellipsizes at a WORD boundary, never mid-word.
         const labMax = cellW - 24;
         const words = String(c.label).split(/\s+/);
-        let line = '';
-        let li = 0;
-        for (const w of words) {
-          const cand = line ? line + ' ' + w : w;
-          if (ctx.measureText(cand).width <= labMax || !line) line = cand;
-          else {
-            ctx.fillText(line, cxc + 12, chipY + 44 + li * 19);
-            line = w;
-            li++;
-            if (li > 1) break; // two lines max — then a designed tail
+        let labFs = 30;
+        const wrapLabel = (fs: number): { rows: string[]; tail: string } => {
+          setFont(ctx, fs, 600, FONT_UI);
+          const rows: string[] = [];
+          let tail = '';
+          let cur = '';
+          for (const w of words) {
+            const cand = cur ? cur + ' ' + w : w;
+            if (ctx.measureText(cand).width <= labMax || !cur) cur = cand;
+            else {
+              rows.push(cur);
+              cur = w;
+              if (rows.length === 2) break;
+            }
           }
+          if (rows.length < 2 && cur) rows.push(cur);
+          else if (rows.length === 2 && cur) tail = cur; // overflow beyond two rows
+          return { rows, tail };
+        };
+        let wrapped = wrapLabel(labFs);
+        while (wrapped.tail && labFs > 26) {
+          labFs -= 2;
+          wrapped = wrapLabel(labFs);
         }
-        if (line && li <= 1) ctx.fillText(line, cxc + 12, chipY + 44 + li * 19);
-        else if (line) ctx.fillText(line.slice(0, Math.max(4, Math.floor(labMax / 8))) + '…', cxc + 12, chipY + 44); // F-A3: the tail lives on ROW 2 — never a third row printed below the cell
+        const labPitch = labFs + 2;
+        ctx.fillStyle = PALETTE.inkFaint;
+        if (wrapped.tail) {
+          // ellipsize the SECOND row at a word boundary — never mid-word
+          let r2 = wrapped.rows[1];
+          while (ctx.measureText(r2 + '…').width > labMax && r2.includes(' ')) {
+            r2 = r2.slice(0, r2.lastIndexOf(' '));
+          }
+          wrapped.rows[1] = r2 + '…';
+        }
+        wrapped.rows.forEach((ln, li2) => ctx.fillText(ln, cxc + 12, chipY + 46 + li2 * labPitch));
       });
       ctx.globalAlpha = op;
     }
@@ -1267,7 +1307,53 @@ export function letterRevealScene(g: SceneCtx): void {
   // the gold glow behind the numeral
   glowBlob(ctx, bx, by - 40, mode === 'gate' ? 320 : 230, PALETTE.gold, 0.22 * bp);
   ctx.fillStyle = PALETTE.goldDisplay;
-  ctx.fillText(big, bx, by);
+  // F-SB-1/U-8 (review round 1 — THE HOOK'S NUMBERS MUST MOVE): the hook
+  // numeral faded in as a static glyph. In gate mode it now ROLLS up to
+  // its value as the letter crashes in (count-up keyed to the same clock),
+  // so the film's first number is an event, not a print.
+  const bigNum = parseFloat(String(big).replace(/[^0-9.]/g, ''));
+  const bigSuffix = String(big).replace(/^[^0-9.]*[0-9.]+/, '');
+  if (mode === 'gate' && Number.isFinite(bigNum)) {
+    ctx.fillText(countUp(bigNum, bp, big.includes('.') ? 1 : 0) + bigSuffix, bx, by);
+  } else {
+    ctx.fillText(big, bx, by);
+  }
+  // F-SB-1/U-8: the paradox COLLIDES inside the first 2.2s — the two gate
+  // numbers (10 requested vs 5 repurchased) wipe across ONE compact
+  // proportion strip in the free band under the stamp plate (y 756-788,
+  // clear of the letter, the stamp chip lane 768 and the 808 pill top).
+  // The strip is the film's own 'stack' grammar (BREAK POINT 5) — no new
+  // geometry, values printed inside their fills.
+  if (mode === 'gate' && Number.isFinite(bigNum)) {
+    const barK = clamp01((t - 1600) / 800);
+    if (barK > 0) {
+      const stY = H * 0.705, stH = 26, stW = 300;
+      const stX = Math.max(40, Math.min(bx - stW / 2, 360));
+      const segs = [
+        { v: bigNum, col: PALETTE.gold },
+        { v: bigNum * 0.5, col: PALETTE.up },
+      ];
+      const tot = segs.reduce((a2, b2) => a2 + b2.v, 0);
+      let sx = stX;
+      segs.forEach((b2, i2) => {
+        const e2 = clamp01(barK * 1.5 - i2 * 0.5);
+        if (e2 <= 0) return;
+        const w2 = (stW * (b2.v / tot)) * easeOutCubic(e2);
+        ctx.globalAlpha = bp;
+        ctx.fillStyle = b2.col;
+        roundRect(ctx, sx, stY, Math.max(4, w2), stH, i2 === 0 ? 8 : 0);
+        ctx.fill();
+        sx += stW * (b2.v / tot);
+      });
+      // F-MG-1: the strip's label sits ABOVE it at the 30px reading floor —
+      // in-segment text at 22px would clamp up and overflow the 26px band.
+      setFont(ctx, 30, 600, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.inkFaint;
+      ctx.fillText('requested vs repurchased', stX, stY - 12);
+      ctx.globalAlpha = 1;
+    }
+  }
   setFont(ctx, 30, 600, FONT_UI);
   ctx.fillStyle = PALETTE.inkSoft;
   const sub = String(s.sub ?? '');
@@ -3213,7 +3299,9 @@ export function defaultGridScene(g: SceneCtx): void {
     setFont(ctx, 72, 700, FONT_DISPLAY);
     ctx.textAlign = 'left';
     ctx.fillStyle = TONE(c.tone).main;
-    ctx.fillText(c.big, 30, 0);
+    // F-AN-2: the counter rolls into its value over the first 550ms of the
+    // beat (per-beat content used to flip in one frame at 7:10.5).
+    ctx.fillText(rollNum(c.big, clamp01((t - i * 60) / 550)), 30, 0);
     setFont(ctx, 26, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText(c.label, 34, 38);
@@ -3329,19 +3417,23 @@ export function defaultMixScene(g: SceneCtx): void {
     ctx.fillStyle = PALETTE.track;
     // F7 (Visual Quality Review): 22px bars carried too little ink mass on
     // a 1920px canvas — 30px reads as a data bar at the feed twin.
-    roundRect(ctx, bx, y + 18, bw, 30, 15);
+    // F-MG-1: the track grows with the fill (36px) so the badge fits inside.
+    roundRect(ctx, bx, y + 14, bw, 36, 18);
     ctx.fill();
     ctx.fillStyle = TONE(b.tone).vivid ?? TONE(b.tone).main;
     const fillW = bw * (b.pct / 100) * e * breathe;
-    roundRect(ctx, bx, y + 18, fillW, 30, 15);
+    // F-MG-1 (review round 1): the in-bar badge wanted 24px (below the
+    // 26px floor) in a 30px bar — the 30px clamp overflowed the bar. The
+    // bar grows to 36px so the 30px-rendered badge sits INSIDE the fill.
+    roundRect(ctx, bx, y + 14, fillW, 36, 18);
     ctx.fill();
     // MG-4: the percentage rides INSIDE the fill's end (dark ink on the
     // vivid fill) whenever the bar can carry it — number and bar read as one.
     if (fillW > 96) {
-      setFont(ctx, 24, 700, FONT_UI);
+      setFont(ctx, 26, 700, FONT_UI);
       ctx.textAlign = 'right';
       ctx.fillStyle = rgba('#101826', 0.85);
-      ctx.fillText(`${b.pct}%`, bx + fillW - 14, y + 40);
+      ctx.fillText(`${b.pct}%`, bx + fillW - 14, y + 42);
     }
     ctx.restore();
   });
@@ -5749,6 +5841,22 @@ export function checklistScene(g: SceneCtx): void {
     setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.goldDisplay;
     ctx.fillText(String(i + 1), cx + 64, iy);
+    // F-SB-3 (review round 1 — THE 89-SECOND CARD): the recap staged by
+    // stagger alone — no per-question event. The question being asked NOW
+    // (the newest row) carries a gold ring on its numeral that breathes
+    // with the motion-floor reveal fraction (U-1 consumer), so every
+    // question lands as its own visible event across the long card.
+    if (i === items.length - 1) {
+      const ringP = clamp01((g.revealFrac ?? 1));
+      ctx.save();
+      ctx.globalAlpha = ip * (0.40 + 0.20 * Math.sin(g.t / 700));
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.85);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(cx + 42, iy - 12, 24 + 3 * ringP, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
     // the question
     setFont(ctx, 30, 600, FONT_UI);
     ctx.fillStyle = roomInk().ink;

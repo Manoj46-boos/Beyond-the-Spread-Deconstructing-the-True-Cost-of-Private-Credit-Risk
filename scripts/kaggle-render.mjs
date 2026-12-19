@@ -64,6 +64,12 @@ const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline, beatAt } = require(path.join(BUILD, 'timeline.js'));
 const { drawFrame } = require(path.join(BUILD, 'director.js'));
+// F-USER-1/F-USER-3: the production render runs the collision guard too —
+// violations log (rate-limited) and the seat guard can resolve against
+// registered text. Disable with BTA_GUARD=0.
+const guard = require(path.join(BUILD, 'collision.js'));
+const GUARD_ON = process.env.BTA_GUARD !== '0';
+if (GUARD_ON) guard.collisionGuard.enabled = true;
 
 function arg(name, def) {
   const i = process.argv.indexOf('--' + name);
@@ -210,6 +216,12 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
   const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
   for (let f = f0; f <= f1; f++) {
     drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
+    if (GUARD_ON && (f % 30 === 0)) {
+      const vs = guard.collectViolations();
+      for (const v of vs.slice(0, 2)) {
+        console.log(`[guard] f${f} ${v.kind} ${v.id} depth ${v.depth}px`);
+      }
+    }
     await writeFrame(rawPipe ? canvas.toBuffer('raw') : canvas.toBuffer('image/png'));
     n++;
     if (n % 500 === 0) {

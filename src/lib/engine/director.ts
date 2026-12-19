@@ -16,6 +16,7 @@ import { drawCaptions, drawChapterCard, drawChapterLabel, drawProgressBar, drawW
 import { pulseScheduleFor, pulseAt, drawPulse } from './retention-pulse';
 import { Timeline, beatAt } from './timeline';
 import { SceneCtx, SceneDrawer, REACTIONS, reactionAt, resetHeadlineDedup, getDeclaredHeadlineText } from './scene-context';
+import { revealStepsFor, revealStateAt } from './retention-scheduler';
 import { collisionGuard, collisionGuard as guardRef, resetGuard, setGuardOverlay, setGuardCamera, collectViolations, registerRect, registeredAreaFraction, guardRects } from './collision';
 import { AMP, HERO } from './perception';
 // PHASE 1 (100-Judge audit Table 6): per-frame registry resets for the
@@ -1157,6 +1158,16 @@ export function drawFrame(
     // PART-3 R3: this group's seam-payload kind (see the note above).
     seamEvent: SEAM_EVENTS[((groupIdx % 3) + 3) % 3],
     seamIdx,
+    // U-1/F-AD-1: the motion-floor schedule for THIS beat (sentence onsets
+    // + hold-cap fills), consumed as revealStep/revealFrac by the scenes.
+    ...(() => {
+      const rev = revealStepsFor(
+        beat.sentences.map((s2) => ({ startMs: s2.startMs - beat.startMs, text: s2.text })),
+        beatDur,
+      );
+      const st = revealStateAt(rev, bt);
+      return { revealStep: st.step, revealFrac: st.frac, revealCount: st.total };
+    })(),
   };
 
   // scale context for non-1080p targets (design grid is 1920×1080)

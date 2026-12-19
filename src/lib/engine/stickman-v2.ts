@@ -795,13 +795,15 @@ export function limb2(
     ctx.beginPath();
     ctx.arc(jx, jy, wJ * 0.36 * jointK, 0, Math.PI * 2);
     ctx.fill();
-    // the hinge reads only with an edge — one ink ring, cheaper than a
-    // second disc, and it keeps the joint legible on the ivory limbs.
-    ctx.strokeStyle = rgba('#0B1226', 0.55);
-    ctx.lineWidth = 1.6;
+    // F-CR-1 (review round 1 — THE RIG-MARKER READ): the ink ring stroked
+    // around every hinge rendered as a dark-outlined circle at wrists and
+    // elbows — the "rig pin" the review flagged at 0:46/0:53. The hinge
+    // now reads through the disc's own tone step alone: a slightly deeper
+    // ivory disc, no outline ring.
+    ctx.fillStyle = rgba('#FFFFFF', 0.16);
     ctx.beginPath();
     ctx.arc(jx, jy, wJ * 0.36 * jointK, 0, Math.PI * 2);
-    ctx.stroke();
+    ctx.fill();
   }
   // PHASE-1 VISUAL AUDIT (Fix 1 — the WRIST TAPER): the end disc was
   // 0.72×w1 — as wide as the hand mass root, so forearm met hand at full
@@ -971,7 +973,7 @@ export function handGlyph(
     ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
     ctx.rotate(a);
     ctx.beginPath();
-    roundRect(ctx, -s * 0.55, -s * 0.45, s * 1.04, s * 0.9, s * 0.32);
+    roundRect(ctx, -s * 0.5, -s * 0.46, s * 0.96, s * 0.92, s * 0.44);
     ctx.fillStyle = col;
     ctx.fill();
     // the knuckle creases — interior detail ONLY when the fist is large
@@ -988,6 +990,12 @@ export function handGlyph(
         ctx.quadraticCurveTo(s * 0.33, fy * s, s * 0.16, fy * s + s * 0.08);
         ctx.stroke();
       }
+      // F-CD-2: the thumb bar across the lower face — a fist reads by its
+      // thumb, not by its rectangle silhouette.
+      ctx.beginPath();
+      ctx.moveTo(-s * 0.34, s * 0.16);
+      ctx.quadraticCurveTo(0, s * 0.34, s * 0.34, s * 0.12);
+      ctx.stroke();
     }
     ctx.restore();
     // the outer contour — the mass path ONLY (never the interior creases)
@@ -995,7 +1003,7 @@ export function handGlyph(
     ctx.translate(x + Math.sin(a) * s * 0.1, y + Math.cos(a) * s * 0.1);
     ctx.rotate(a);
     ctx.beginPath();
-    roundRect(ctx, -s * 0.55, -s * 0.45, s * 1.04, s * 0.9, s * 0.32);
+    roundRect(ctx, -s * 0.5, -s * 0.46, s * 0.96, s * 0.92, s * 0.44);
     ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = Math.max(1.8, s * 0.085);
     ctx.lineJoin = 'round';
@@ -1816,6 +1824,17 @@ export function drawStickmanV2(
     const pAmt = r.parallaxAmt ?? 0.4;
     cx += camState.dx * pAmt;
     groundY += camState.dy * pAmt;
+  }
+  // F-CA-1 / U-5 (review round 1 — THE PARKED FIGURE): between poses the
+  // figure held one frozen vector drawing for entire holds — no breath, no
+  // weight shift. A planted (non-walking) figure now rides an idle layer:
+  // a calm ~3px chest lift at ≈10 breaths/min and a slow 1.4px weight
+  // sway, both pure functions of t (scrub-safe). The blink rig already
+  // runs on its own cadence. The walk keeps its own bob; contact verbs
+  // re-solve every frame, so the hand stays planted while the body lives.
+  if (r.walkPhase === undefined) {
+    groundY -= Math.sin(t / 620) * 1.6 + 1.6;
+    cx += Math.sin(t / 1450 + 1) * 1.4;
   }
   // AUDIT-PASS F05/U01 — THE VERTICAL CONTENT FLOOR (hero figures): a hero
   // staging (the host body, or any rig ≥ 2.2) whose registered apex band
@@ -2788,7 +2807,11 @@ export function drawStickmanV2(
     // back along the approach axis by the glyph's own tip reach, so the tip
     // kisses the data (~6px inside) and the palm stays outside the edge.
     // Grip/fist contacts (holding, leaning, the K stem) keep the wrist solve.
-    const handRaw = r.contact.hand ?? pose.rHand ?? 'mitten';
+    let handRaw = r.contact.hand ?? pose.rHand ?? 'mitten';
+    // F-CD-2 round 2 (reviewer): a contact 'fist' at working rigs rendered as
+    // a dark block on a stick — the mallet read at 3:10. It maps to the OPEN
+    // grip glyph (fingers wrap the contact edge); carries stay fist.
+    if (handRaw === 'fist' && !r.holdCardData && (scale ?? 1) >= 1.2) handRaw = 'grip';
     const handMode = handRaw === 'palm' ? 'point' : handRaw;
     if (handMode === 'point') {
       const sG = Math.max(19, 20 / Math.max(0.5, scale));
@@ -3241,42 +3264,52 @@ export function drawStickmanV2(
     ctx.translate(hand.ex + propS * 10, hand.ey - 26);
     ctx.rotate(Math.max(-0.3, Math.min(0.3, (armA - Math.PI / 2) * 0.35 * propS)) + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = PALETTE.card;
-    roundRect(ctx, -4, -30, 52, 64, 7);
+    roundRect(ctx, -6, -32, 62, 68, 7);
     ctx.fill();
     ctx.strokeStyle = ink;
     ctx.lineWidth = 3;
-    roundRect(ctx, -4, -30, 52, 64, 7);
+    roundRect(ctx, -6, -32, 62, 68, 7);
     ctx.stroke();
     ctx.fillStyle = PALETTE.gold;
-    roundRect(ctx, 4, -20, 36, 14, 4);
+    roundRect(ctx, 2, -22, 44, 16, 4);
     ctx.fill();
     // A3 (market review): the card carries the beat's OWN number — value
     // first, label under the band. The grey placeholder lines retire: a
     // card the host holds is a card the viewer can read.
+    // F-MG-3/CD (review round 1): the label chopped by CHARACTER count
+    // ("BBB: …"); the card grew one register and the label now wraps to
+    // two rows at word boundaries.
     if (r.holdCardData) {
       // (direct ctx.font, not setFont — this is a MINIATURE card in rig
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
-      // UPGRADE-PACK A9 — THE SUB-FLOOR RETIRES: the card's value shipped at
-      // 13px local (≈4px at the feed twin on a rig-1 host) with a shrink
-      // floor of 8px; the label at 6.5px was unreadable at ANY rig. The
-      // floored registers are 20px value (shrink floor 14) and 12px label,
-      // and the label slices by MEASURED width — a character-count slice
-      // spilled past the 52px card at the larger size.
-      ctx.font = '700 20px Inter, sans-serif';
-      let vSize = 20;
-      while (vSize > 14 && ctx.measureText(r.holdCardData.value).width > 40) {
+      ctx.font = '700 24px Inter, sans-serif';
+      let vSize = 24;
+      while (vSize > 15 && ctx.measureText(r.holdCardData.value).width > 48) {
         vSize -= 1;
         ctx.font = `700 ${vSize}px Inter, sans-serif`;
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = 'left';
-      ctx.fillText(r.holdCardData.value, 4, 9);
-      ctx.font = '600 12px Inter, sans-serif';
+      ctx.fillText(r.holdCardData.value, 3, 10);
+      ctx.font = '600 14px Inter, sans-serif';
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
-      let lab = r.holdCardData.label;
-      while (lab.length > 4 && ctx.measureText(lab + '…').width > 42) lab = lab.slice(0, -1);
-      if (lab !== r.holdCardData.label) lab += '…';
-      ctx.fillText(lab, 4, 22);
+      // two-row word wrap inside the plate; ellipsize ROW 2 at a word
+      // boundary — never a character slice
+      const wordsLab = String(r.holdCardData.label).split(/\s+/);
+      const rowsLab: string[] = [];
+      let curLab = '';
+      for (const wd of wordsLab) {
+        const cand = curLab ? curLab + ' ' + wd : wd;
+        if (ctx.measureText(cand).width <= 52 || !curLab) curLab = cand;
+        else { rowsLab.push(curLab); curLab = wd; if (rowsLab.length === 2) break; }
+      }
+      if (rowsLab.length < 2 && curLab) rowsLab.push(curLab);
+      if (rowsLab.length === 2 && curLab && curLab !== rowsLab[1]) {
+        let r2 = rowsLab[1] + ' ' + curLab;
+        while (ctx.measureText(r2 + '…').width > 52 && r2.includes(' ')) r2 = r2.slice(0, r2.lastIndexOf(' '));
+        rowsLab[1] = r2 + '…';
+      }
+      rowsLab.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, 3, 28 + li * 16));
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
       roundRect(ctx, 4, 2, 30, 5, 2.5);

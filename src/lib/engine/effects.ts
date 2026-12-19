@@ -740,14 +740,20 @@ export function kWipe(
   // F15a/U12 (V17 review): the brand's own sweep peaked at alpha 0.10 —
   // effectively invisible at feed scale. The peak rises to 0.22 so the
   // K-wipe registers as an owned transition, not a rumor.
-  const a = Math.sin(p * Math.PI) * 0.22;
+  // F-ART-4/F-BG-3 (review round 1 — THE BEAM THROUGH THE BARS): the sweep
+  // crossed the full frame at alpha 0.22 — mid-seam stills rendered a giant
+  // gold diagonal through the chart, the host and the caption band. The
+  // sweep now lives in the frame's UPPER band (above the data zone), shorter
+  // and quieter: it reads as the brand's flourish on the cut, never as a
+  // beam over the evidence.
+  const a = Math.sin(p * Math.PI) * 0.10;
   const cx = -W * 0.35 + e * W * 1.7;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.strokeStyle = PALETTE.goldDisplay;
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  const s = H * 0.40;
+  const s = H * 0.26;
   // the spread bars trailing the diagonal
   // AD-3 (Visual Quality Review round 2 — THE SWEEP READS AS A SWEEP): the
   // two trailing spread bars printed as a giant ambiguous glyph behind live
@@ -758,17 +764,17 @@ export function kWipe(
   // the breakout diagonal
   ctx.lineWidth = 40;
   ctx.beginPath();
-  ctx.moveTo(cx - s * 0.55, H * 0.5 + s * 0.85);
-  ctx.lineTo(cx + s * 1.0, H * 0.5 - s * 0.85);
+  ctx.moveTo(cx - s * 0.55, H * 0.34 + s * 0.85);
+  ctx.lineTo(cx + s * 1.0, H * 0.34 - s * 0.85);
   ctx.stroke();
   // a warm counter-stroke a beat behind
   ctx.globalAlpha = a * 0.6;
   ctx.strokeStyle = PALETTE.gold;
   const cx2 = cx - W * 0.05;
-  ctx.lineWidth = 18;
+  ctx.lineWidth = 14;
   ctx.beginPath();
-  ctx.moveTo(cx2 - s * 0.55, H * 0.5 + s * 0.8);
-  ctx.lineTo(cx2 + s * 0.9, H * 0.5 - s * 0.8);
+  ctx.moveTo(cx2 - s * 0.55, H * 0.34 + s * 0.8);
+  ctx.lineTo(cx2 + s * 0.9, H * 0.34 - s * 0.8);
   ctx.stroke();
   ctx.restore();
 }

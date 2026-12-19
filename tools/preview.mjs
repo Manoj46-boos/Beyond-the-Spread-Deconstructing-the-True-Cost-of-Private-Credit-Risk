@@ -46,6 +46,13 @@ for (const [f, family, weight] of FONTS) {
 globalThis.document = { createElement: (tag) => createCanvas(192, 192) };
 globalThis.OffscreenCanvas = class { constructor(w, h) { return createCanvas(w, h); } };
 
+// F-USER-1/F-USER-3 (review round 1): the collision guard now runs in the
+// offline harness — every sampled frame's registered rects are checked and
+// violations (host-on-text, text-on-text, off-canvas) print as measurable
+// evidence. Env-gated off with BTA_GUARD=0.
+const guard = require(path.join(BUILD, 'collision.js'));
+const GUARD_ON = process.env.BTA_GUARD !== '0';
+if (GUARD_ON) guard.collisionGuard.enabled = true;
 const { SCRIPT } = require(path.join(BUILD, 'script-data.js'));
 const { splitSentences } = require(path.join(BUILD, 'easing.js'));
 const { buildTimeline } = require(path.join(BUILD, 'timeline.js'));
@@ -115,6 +122,14 @@ if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
 let n = 0;
 function renderAt(tMs, name) {
   drawFrame(ctx, tl, Math.round(tMs), OPTS);
+  if (GUARD_ON) {
+    const vs = guard.collectViolations();
+    if (vs.length) {
+      for (const v of vs.slice(0, 4)) {
+        console.log(`[guard] ${Math.round(tMs)}ms ${v.kind} ${v.id} depth ${v.depth}px`);
+      }
+    }
+  }
   const p = path.join(dir, name);
   fs.writeFileSync(p, canvas.toBuffer('image/png'));
   return p;

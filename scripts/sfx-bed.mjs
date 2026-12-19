@@ -93,6 +93,12 @@ tl.beats.forEach((b, bi) => {
   // plus sentence ticks through chip/chart scenes ties the picture's edit
   // rhythm to the mix (measured: 3.5 -> ~8-10 events/min).
   if (groupStartIdx.has(bi)) add('whoosh', Math.max(0, t - 0.14), 0.22);
+  // F-SD-3 (review round 1 — SYNC BY MEANING): the picture's own data
+  // events get dedicated hits at their render clocks — the grid's default
+  // stamps land ~1.3-2.4s into the run; the payoff bars land 1.15-2.0s
+  // into the beat. Sound now confirms the exact moment the data moves.
+  if (type === 'defaultGrid') add('coin', t + 1.5, 0.20);
+  if (type === 'bigText' && b.beat.scene.dotPayoff) add('ding', t + 1.65, 0.12);
   if (POP_TYPES.has(type)) for (const s of b.sentences || []) add('tick', (s.startMs ?? 0) / 1000 + 0.05, 0.14);
   // SD-2 (Visual Quality Review round 2 — THE MIX PARTNERS THE PICTURE):
   // 8.9 events/min against 12-20 picture changes/min left whole data builds

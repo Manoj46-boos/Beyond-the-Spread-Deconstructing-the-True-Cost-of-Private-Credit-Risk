@@ -102,11 +102,20 @@ export function drawWorkedExample(
   const labelFs = compact ? 26 : LABEL_FS;
   const valueFs = compact ? 32 : VALUE_FS;
   const rowLead = compact ? 40 : ROW_LEAD;
+  // F-MG-3 (review round 1 — THE ELLIPSIZED EVIDENCE): row labels were
+  // squeezed to ONE line and ellipsized ("cov-lite …", "principal …") —
+  // the evidence chips truncated their own data. Labels now wrap to TWO
+  // lines at the same floors, and the plate grows to carry the extra row.
+  setFont(ctx, valueFs, 700, FONT_DISPLAY);
+  const rowValueW = ex.rows.map(([, value]) => ctx.measureText(value).width);
+  const rowLines = ex.rows.map(([label], i) =>
+    fitLines(ctx, label, w - 48 - rowValueW[i] - 18, 2, labelFs, 600, FONT_UI, 26));
   ctx.save();
   ctx.font = `700 ${titleFs}px Inter, sans-serif`;
   const titleLinesPre = (compact && ex.short ? ex.short : ex.title).split('\n');
-  const estRows = ex.rows.length;
-  const neededH = 20 + titleLinesPre.length * (titleFs + 4) + 12 + estRows * rowLead + (compact ? 14 : 40);
+  const neededH = 20 + titleLinesPre.length * (titleFs + 4) + 12
+    + rowLines.reduce((a, ls, i) => a + rowLead + (ls.length - 1) * 28, 0)
+    + (compact ? 14 : 40);
   const hEff = Math.max(h, neededH);
   const yEff = y + h - hEff; // grow UPWARD — the caller's bottom edge holds
   const yy = yEff, hh = hEff;
@@ -137,7 +146,7 @@ export function drawWorkedExample(
   // its line budget, so the compact panel keeps its full label instead of
   // ellipsizing ("RECOVERY …").
   const fitTitle = (text: string, maxW: number, maxLines: number): string[] => {
-    for (let fs = titleFs; fs >= 22; fs -= 2) {
+    for (let fs = titleFs; fs >= 26; fs -= 2) {
       ctx.font = `700 ${fs}px Inter, sans-serif`;
       const lines: string[] = [];
       let cur = '';
@@ -149,7 +158,7 @@ export function drawWorkedExample(
       if (cur) lines.push(cur);
       if (lines.length <= maxLines) return lines;
     }
-    ctx.font = `700 22px Inter, sans-serif`;
+    ctx.font = `700 26px Inter, sans-serif`;
     const lines: string[] = [];
     let cur = '';
     for (const wd of text.split(' ')) {
@@ -177,10 +186,11 @@ export function drawWorkedExample(
     // into the value with no air. The zone now subtracts the VALUE's own
     // measured width + an 18px gap, so label and value can never touch.
     setFont(ctx, valueFs, 700, FONT_DISPLAY);
-    const valueW = ctx.measureText(value).width;
     setFont(ctx, labelFs, 600, FONT_UI);
     ctx.fillStyle = PALETTE.inkSoft;
-    const lns = fitLines(ctx, label, w - 48 - valueW - 18, 1, labelFs, 600, FONT_UI, 24);
+    // F-MG-3: the precomputed two-line wrap (same measure the plate grew
+    // with) — never a one-line ellipsis, never a mid-word slice.
+    const lns = rowLines[i];
     lns.forEach((ln, li) => ctx.fillText(ln, x + 24, ry + 6 + li * 28));
     setFont(ctx, valueFs, 700, FONT_DISPLAY);
     ctx.textAlign = 'right';

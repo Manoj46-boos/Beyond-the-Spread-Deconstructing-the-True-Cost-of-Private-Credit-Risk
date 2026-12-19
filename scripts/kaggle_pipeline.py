@@ -134,9 +134,11 @@ def stage_script(args) -> None:
             "--outDir", ".render-check-build", "--module", "commonjs",
             "--moduleResolution", "node", "--target", "es2022",
             "--skipLibCheck", "--esModuleInterop", "--resolveJsonModule"], cwd=REPO)
+    # F-SD-2 (review round 1): the dump carries each beat's voStyle so the
+    # voice pass can apply the script's own vocal direction (rate/pitch).
     sh(["node", "-e",
         "const {SCRIPT}=require('./.render-check-build/script-data.js');"
-        "console.log(JSON.stringify(SCRIPT.map(c=>c.beats.map(b=>b.vo))))"],
+        "console.log(JSON.stringify(SCRIPT.map(c=>c.beats.map(b=>({vo:b.vo,style:b.voStyle||'neutral'})))))"],
        cwd=REPO)
 
 

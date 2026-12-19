@@ -56,6 +56,24 @@ export function bigTextScene(g: SceneCtx): void {
   // A statement beat is typography + room tone — furniture OFF, kMotifs OFF.
   scenePlate(ctx, W, H, g.chapterTone ?? 'up', 0.88, null, { furniture: false });
   softBloom(ctx, W, H, t, 180); // v2: warm 12% bloom, not a white strobe (PATCH 5)
+  // F-ART-2 (review round 1 — THE BARE STATEMENT FIELD): pure-statement
+  // frames centered one or two serif lines in ~60% empty navy. The field
+  // now composes itself: the chapter's ghost numeral (the chapter card's
+  // own identity element) sits behind the statement at furniture alpha,
+  // and a short gold accent rule anchors the block's top — negative space
+  // with intent, the chapter system the film already owns.
+  {
+    const ghostA = 0.10 * clamp01(g.t / 500);
+    if (ghostA > 0.004) {
+      ctx.save();
+      ctx.globalAlpha = ghostA;
+      setFont(ctx, 340, 700, FONT_DISPLAY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillText(String((g.chapterIdx ?? 0) + 1), W * 0.90, H * 0.44);
+      ctx.restore();
+    }
+  }
   // AUDIT-ROUND-3 iter-2 (Fix 4 — STATEMENT ATMOSPHERE): the re-review
   // read the statement room as "a flat gradient void with no atmosphere,
   // no vignette weight, no mid-ground element — depth by shadow alone is
@@ -1917,6 +1935,10 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.fillStyle = PALETTE.up;
       roundRect(ctx, chx, chy, chipW, chipH, 37);
       ctx.fill();
+      // F-AN-3 (review round 1 — THE FROZEN FAREWELL): the end hold is the
+      // subscribe moment; the chip breathes a soft glow on a ~2.4s clock so
+      // the click mechanism stays alive through the 6.5s hold.
+      glowBlob(ctx, ax, ay, 340, PALETTE.up, 0.16 + 0.10 * Math.sin(t / 1200));
       setFont(ctx, 42, 700, FONT_UI);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'alphabetic';

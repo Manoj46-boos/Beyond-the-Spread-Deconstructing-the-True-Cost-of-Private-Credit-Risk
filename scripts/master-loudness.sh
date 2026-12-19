@@ -16,4 +16,9 @@ II=$(echo "$JSON"  | sed -n 's/.*"input_i" *: *"\([^"]*\)".*/\1/p')
 TP=$(echo "$JSON"  | sed -n 's/.*"input_tp" *: *"\([^"]*\)".*/\1/p')
 LRA=$(echo "$JSON" | sed -n 's/.*"input_lra" *: *"\([^"]*\)".*/\1/p')
 TH=$(echo "$JSON"  | sed -n 's/.*"input_thresh" *: *"\([^"]*\)".*/\1/p')
-ffmpeg -y -i "$IN" -af "loudnorm=I=-16:TP=-1.5:LRA=9:measured_I=${II}:measured_TP=${TP}:measured_LRA=${LRA}:measured_thresh=${TH}:linear=true" -ar 48000 "$OUT"
+# F-SD-5 (review round 1 — THE MISSING DRC STAGE): dialogue intelligibility
+# on phone speakers needs gentle compression before the loudness master.
+# A soft acompressor (2:1, gentle knee) keeps the voice over the bed in
+# noisy environments; the limiter guards the -1.5 dBTP ceiling loudnorm
+# targets, so the two-pass numbers stay valid.
+ffmpeg -y -i "$IN" -af "acompressor=threshold=0.18:ratio=2:attack=12:release=220:makeup=1: knee=2.5,alimiter=limit=0.84:level=false,loudnorm=I=-16:TP=-1.5:LRA=9:measured_I=${II}:measured_TP=${TP}:measured_LRA=${LRA}:measured_thresh=${TH}:linear=true" -ar 48000 "$OUT"

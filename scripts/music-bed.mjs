@@ -114,6 +114,7 @@ function chapterStarts() {
       const req = createRequire(path.join(REPO, 'package.json'));
       const { buildTimeline } = req(path.join(BUILD, 'timeline.js'));
       const tl = buildTimeline(JSON.parse(fs.readFileSync(MANIFEST, 'utf8')), 30);
+      TL_SILENCE = tl.silenceWindows ?? [];
       const starts = tl.chapters.map((c) => c.startMs / 1000);
       console.log(`music-bed: sections keyed to ${starts.length} chapters from ${MANIFEST}`);
       return starts;
@@ -124,6 +125,9 @@ function chapterStarts() {
   }
   return null;
 }
+// F-SD-1: the timeline's dramatic-silence windows (dropOut beats), captured
+// during the chapter map build; null when no manifest was available.
+let TL_SILENCE = null;
 const CH_STARTS = chapterStarts();
 
 function sectionAt(tS) {
@@ -240,6 +244,26 @@ for (let bar = 0; bar * BAR < DUR; bar++) {
     addSine(L, notes[n] ?? 185, tEnd, Math.min(DUR, tEnd + 20), 0.035, 2.4, 2.0);
     addSine(R, (notes[n] ?? 185) * 1.003, tEnd, Math.min(DUR, tEnd + 20), 0.032, 2.4, 2.0);
   }
+}
+// F-SD-1 (review round 1 — THE DRAMATIC-SILENCE PARITY): the browser mixer
+// ducks the bed to ~4% inside tl.silenceWindows (the dropOut beats' payoff
+// windows); the offline mix never applied them, so the shipped film played
+// the full bed through every dramatic landing. The envelope rides the SAME
+// timeline the picture uses, with fast 180ms ramps so the duck is a breath,
+// not a mute.
+if (TL_SILENCE && TL_SILENCE.length) {
+  const fade = Math.floor(0.18 * SR);
+  for (const sw of TL_SILENCE) {
+    const a = Math.max(0, Math.floor((sw.start / 1000) * SR));
+    const b = Math.min(L.length, Math.ceil((sw.end / 1000) * SR));
+    for (let i = a; i < b; i++) {
+      let k = 0.06;
+      if (i - a < fade) k = 0.06 + 0.94 * ((i - a) / fade);
+      if (b - i < fade) k = Math.min(k, 0.06 + 0.94 * ((b - i) / fade));
+      L[i] *= k; R[i] *= k;
+    }
+  }
+  console.log(`music-bed: ${TL_SILENCE.length} dramatic-silence windows rendered`);
 }
 // master: soft clip + normalize to ≈ −10 dBFS peak (bed stays well under VO)
 let peak = 0;

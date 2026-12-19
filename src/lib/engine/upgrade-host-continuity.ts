@@ -28,7 +28,7 @@
 
 import { drawStickmanV2 } from './stickman-v2';
 import { Stickman, POSES, blendPose, walkIn, type Pose } from './stickman';
-import { registerRect } from './collision';
+import { registerRect, guardRects } from './collision';
 import { PALETTE, rgba, roundRect, setFont, FONT_DISPLAY, FONT_UI } from './theme';
 import { hashStr, clamp01, easeOutCubic, easeOutBack, anticipate } from './easing';
 
@@ -130,7 +130,8 @@ export function drawSlotHost(
   const exitP = Math.max(0, Math.min(1, opts.exitP ?? 0));
   const exitD = 430 * exitP * exitP;
   const exitDir = slot === 'left' ? -1 : 1;
-  const x = exitP > 0
+  // F-USER-1: let — the seat may nudge outward against registered text
+  let x = exitP > 0
     ? opts.hostX + exitDir * exitD
     : (entrance.walking ? entrance.x : opts.hostX);
   const walkPhaseOut = exitP > 0
@@ -217,6 +218,28 @@ export function drawSlotHost(
     const leanDir = slot === 'left' ? 1 : -1;
     poseOut = { ...poseOut, lean: (poseOut.lean ?? 0) + leanDir * 2.5 };
   }
+  // F-USER-1 (review round 1 — THE HOST ON THE TEXT): a declared seat could
+  // plate the scene's own reading text and cards (statCards host over the
+  // 12.4% card, checklist host over the pill column). The seat now resolves
+  // against the frame's registered rects BEFORE the figure draws: nudge
+  // outward toward the slot edge while the body envelope intersects a
+  // blocker, 24px steps, max 240px. Deterministic per frame; no-op when the
+  // guard registry is empty (guard disabled).
+  {
+    const hw = Math.max(95, 84 * rigF);
+    const hh = Math.max(320, 172 * rigF);
+    const blockers = guardRects().filter((r) => {
+      if (r.id === 'host-overlay' || r.id === 'slot-carry') return false;
+      if (r.cls === 'contact' || r.cls === 'host') return false;
+      return r.w < 560 && r.h < 500; // cards, chips, stat lanes — not room architecture
+    });
+    const hits = (px: number) => blockers.some((r) =>
+      !(px - hw > r.x + r.w || px + hw < r.x || groundY - hh > r.y + r.h || groundY < r.y));
+    if (blockers.length && !entrance.walking && exitP === 0) {
+      const nudgeDir = slot === 'left' ? -1 : 1;
+      for (let k = 0; k < 10 && hits(x); k++) x += nudgeDir * 24;
+    }
+  }
   drawStickmanV2(ctx, x, groundY, rigF, gt, {
     pose: poseOut,
     alpha,
@@ -238,7 +261,7 @@ export function drawSlotHost(
     // keeps the body's own arm grammar until then. A carry beat grips the
     // card's edge instead of pointing past it.
     ...(contactTarget && !entrance.walking && exitP === 0
-      ? { contact: { x: contactTarget[0], y: contactTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand === 'wand' ? 'point' : (opts.hostHand ?? 'point')) } }
+      ? { contact: { x: contactTarget[0], y: contactTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand === 'wand' ? 'point' : 'fist') } }
       : {}),
     // REVIEW FIX (F-16/U-07): 'wand' hands the host the film's gold pointer
     // in pointing data scenes; F-18 threads the beat's tone to the face.
@@ -296,7 +319,9 @@ export function drawSlotHost(
       registerRect('slot-carry', tx + dir * 84 - 84, ty - 60, 168, 120, 'content');
     }
   }
-  // the guard envelope (the same rect the shipped block registered)
-  registerRect('host-overlay', x - 80, groundY - 320, 160, 320, 'content');
+  // the guard envelope — registered as class 'host' so the guard's
+  // host-vs-content pass can see the body against the scene's own rects
+  // (F-USER-1: a side host must never plate scene content).
+  registerRect('host-overlay', x - 80, groundY - 320, 160, 320, 'host');
   void bt; void sceneKey; void hashStr;
 }
