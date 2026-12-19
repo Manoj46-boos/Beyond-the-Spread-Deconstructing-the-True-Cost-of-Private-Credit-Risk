@@ -111,7 +111,10 @@ tl.beats.forEach((b, bi) => {
     // measured +9.4/min, bringing the bed from 11.4 to ~21 events/min,
     // inside the 12-20/min design band. Data builds stop sounding mute
     // between stat hits.
-    if (st > 0.5) add('tick', st, 0.08);
+    // F-34 re-tune: the 0.08 ticks were invisible to an envelope scan
+    // (measured 3.3/min vs 574 scheduled). One gain register up so every
+    // sentence onset is AUDIBLY present, not just scheduled.
+    if (st > 0.5) add('tick', st, 0.14);
     if (/\d/.test(sText) && !CHECK_KEYS.has(key)) add('tick', st + 0.02, 0.16);
     if (/break point/i.test(sText)) add('whoosh', Math.max(0, st - 0.12), 0.30);
     // REVIEW FIX (SD-1): the (beatIndex*7)%3 gate silenced the numeral ding

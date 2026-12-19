@@ -22,15 +22,15 @@ import { drawStatementHostUpgraded } from './upgrade-statement-host';
 // F2 (PREMIUM FIX PACK): plate-safe stamp ink.
 import { stampInk } from './upgrade-premium-fixes';
 
-function bg(g: SceneCtx, seed: number, gold = 0.4, strength = 0.72, bokeh = 0.85, furniture = true): void {
-  paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone);
+function bg(g: SceneCtx, seed: number, gold = 0.4, strength = 0.72, bokeh = 0.85, furniture = true, mullions = false): void {
+  paintBg(g.ctx, g.W, g.H, g.t, g.chapterTone, { mullions });
   // P1-2 (report §12.2): statement scenes live in a room too — the plate
   // lands behind every text beat (stamp/quote/takeaways/comment), so a
   // full-bleed tint carries the frame instead of raw white.
   // PHASE-0 VISUAL AUDIT (frame evidence BEFORE_fix1-2): statement beats pass
   // furniture=false — typography-first frames get the clean stage (the
   // window/desk/shelf props read as ghost UI over the type).
-  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'up', strength, undefined, { furniture });
+  scenePlate(g.ctx, g.W, g.H, g.chapterTone ?? 'up', strength, undefined, { furniture, mullions });
   // P2-3 (100-judge audit, Table 4 — "no bokeh on statement beats":
   // "why bubbles, in a data film?"): the bokeh level is now a per-scene
   // param. Statement beats (the stamp slam) pass 0 — typography owns the
@@ -361,7 +361,7 @@ export function stampCardScene(g: SceneCtx): void {
   // PHASE-0 VISUAL AUDIT: furniture OFF (same ghost-UI defect as bigText on
   // a typography-first frame) + the stamp/sub declared so the caption pill
   // stops printing the words already on screen.
-  bg(g, 221, 0.55, 0.88, 0, false);
+  bg(g, 221, 0.55, 0.88, 0, false, true);
   // U-01 (audit F-01/F-02/F-03): the stamp renders the beat's AUTHORED words
   // (s.words two-liner) with a per-beat kicker and a verdict tone — the
   // frame color and the mark follow the verdict (✓ approval, strike bar
@@ -741,7 +741,7 @@ export function stampCardScene(g: SceneCtx): void {
 // the hairline like a hand on a desk. Editorial furniture, not a box.
 export function quoteCardScene(g: SceneCtx): void {
   const { ctx, W, H, t, s } = g;
-  bg(g, 231, 0.4, 0.72, 0.45, false); // P2-3: typography-forward beat — bokeh whisper, not 0.85; PHASE-0: furniture OFF
+  bg(g, 231, 0.4, 0.72, 0.45, false, true); // P2-3: typography-forward beat — bokeh whisper, not 0.85; PHASE-0: furniture OFF
   const soft = !!s.soft;
   const lines = (s.lines as string[]) || [];
   // PHASE-0 VISUAL AUDIT (Fix 1 — CAPTION NO LONGER REPEATS THE STATEMENT):
@@ -1676,7 +1676,7 @@ export function commentPromptScene(g: SceneCtx): void {
     roundRect(ctx, hcx - hcw / 2 + 34, hcy - hch / 2 + 14, 34, 5, 2.5);
     ctx.fill();
     // the comment text — shrink-then-fit across 4 rows (F-06: no ellipsis)
-    setFont(ctx, 28, 600);
+    setFont(ctx, 30, 600);
     ctx.fillStyle = PALETTE.ink;
     ctx.textAlign = 'left';
     fitLines(ctx, held, hcw - 60, 4, 28, 600, FONT_UI, 30).forEach((ln, i) => {
@@ -1812,7 +1812,7 @@ export function endScreenScene(g: SceneCtx): void {
       const bp3 = clamp01((t - 900) / 400);
       if (bp3 > 0) {
         ctx.globalAlpha *= bp3;
-        setFont(ctx, 24, 700);
+        setFont(ctx, 30, 700);
         const bt2 = '+22% · 12 mo';
         const bw2 = ctx.measureText(bt2).width;
         ctx.fillStyle = PALETTE.up;
@@ -1947,7 +1947,7 @@ export function endScreenScene(g: SceneCtx): void {
         const my = ay + 62;
         ctx.fillStyle = PALETTE.goldWash;
         ctx.beginPath();
-        ctx.arc(mx, my, 17, 0, Math.PI * 2);
+        ctx.arc(mx, my, 20, 0, Math.PI * 2);
         ctx.fill();
         ctx.strokeStyle = rgba(PALETTE.gold, 0.6);
         ctx.lineWidth = 2;
@@ -2070,7 +2070,7 @@ export function endScreenScene(g: SceneCtx): void {
       // A5b (market review — SUB-FLOOR SOURCE STRIP): the shipped 20px
       // chips were the film's smallest reading text. The strip rises to the
       // 26px register — still one quiet line, now readable at feed.
-      setFont(ctx, 26, 600);
+      setFont(ctx, 30, 600);
       ctx.textAlign = 'left';
       // S13 final form: ONE quiet source strip — all three primary sources
       // in a single chip, the band reads lockup + click target + one line.

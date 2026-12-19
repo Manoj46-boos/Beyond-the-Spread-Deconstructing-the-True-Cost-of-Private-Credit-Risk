@@ -52,7 +52,7 @@ export function setFontEff(
   size: number,
   weight: 400 | 300 | 600 | 700,
   family: string,
-  floor = 28
+  floor = 30
 ): void {
   const s = Math.abs(camState.scale || 1);
   const comp = s < 1 ? size / s : size;

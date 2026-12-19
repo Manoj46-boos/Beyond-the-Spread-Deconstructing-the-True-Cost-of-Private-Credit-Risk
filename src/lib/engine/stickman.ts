@@ -893,7 +893,12 @@ export class Stickman {
     const U = 50, L = 46; // must match stickman-v2.ts U_LEG / L_LEG
     const reachL = Math.cos(lLU * D2R) * U + Math.cos(lLL * D2R) * L - liftL;
     const reachR = Math.cos(rLU * D2R) * U + Math.cos(rLL * D2R) * L - liftR;
-    const rootY = (U + L) - Math.max(reachL, reachR);
+    // F-20 (panel round 2 — THE BOB MUST READ): the analytic root kept the
+    // pelvis ON its reach curve, whose excursions sampled sub-pixel in the
+    // evidence strips. One explicit stride bob (two full cycles per stride
+    // pair, ±4 local units — ~11px at the walking rigs) is added ON TOP;
+    // the ground anchor keeps the planted foot on the line.
+    const rootY = (U + L) - Math.max(reachL, reachR) + Math.sin(ph * Math.PI * 4) * 4;
     // CONTRALATERAL arms — the same-side arm OPPOSES the same-side leg
     // (the analytic cycle coupled them ipsilaterally: an anatomy bug).
     // P1 (Verdict report — ARMS ANSWER THE LEGS): swing amplitude rises to

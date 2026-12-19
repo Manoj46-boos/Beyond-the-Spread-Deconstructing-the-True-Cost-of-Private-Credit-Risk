@@ -197,7 +197,7 @@ export function drawDotPayoffFixed(
       // width opens to 900px (the band's own clearance math still clamps
       // at the frame edges) so these labels hold one row (776..806), and
       // the whole label band is yield-registered below.
-      setFont(ctx, 26, 600, FONT_UI);
+      setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkFaint;
       const labMaxW = Math.max(160, Math.min(900, (1856 - cx) * 2, (cx - (bandX0 - 24)) * 2));
       fitLines(ctx, String(b.label), labMaxW, 2, 26, 600, FONT_UI, 26).forEach((ln, li) => {
@@ -206,6 +206,31 @@ export function drawDotPayoffFixed(
     });
     ctx.restore();
     registerFixed('payoff-bars', bandX0 - 10, baseYb - barMax - 34, span + 20, baseYb - (baseYb - barMax - 34) + 110);
+    // REVIEW FIX (F-09/U-06 — THE LABELLED TICK): the statement's gold rule
+    // now carries a tick at the TOTAL bar's centre with a drop line to the
+    // bar head and the film's own count printed beside it — the comparison
+    // line and the chart are one mechanism, not two overlapping graphics.
+    {
+      const totalCx = Math.min(190 + 525 * 1.5, 1240);
+      const tickY = H * 0.560;
+      ctx.save();
+      ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(totalCx, tickY - 9);
+      ctx.lineTo(totalCx, tickY + 9);
+      ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(totalCx, tickY + 9);
+      ctx.lineTo(totalCx, baseYb - barMax - 6);
+      ctx.stroke();
+      setFont(ctx, 30, 700, FONT_UI);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.goldDisplay;
+      ctx.fillText(`in total ${Math.round(totalDots)}`, totalCx + 12, tickY - 12);
+      ctx.restore();
+    }
     return;
   }
   if (payoff.kind === 'stack' && payoff.bars && payoff.bars.length >= 2) {
@@ -244,7 +269,7 @@ export function drawDotPayoffFixed(
           // narrow segment: the % rides inside, the name drops below the stack
           ctx.fillStyle = i === 0 ? '#1F1600' : '#FFFFFF';
           ctx.fillText(`${Math.round(s2.v)}%`, sx + 18, stackY + stackH / 2 + 12);
-          setFont(ctx, 26, 600, FONT_UI);
+          setFont(ctx, 30, 600, FONT_UI);
           ctx.fillStyle = PALETTE.inkFaint;
           ctx.fillText(s2.label, sx, stackY + stackH + 34);
         }

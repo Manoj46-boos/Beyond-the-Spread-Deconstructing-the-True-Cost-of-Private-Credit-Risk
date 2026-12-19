@@ -185,7 +185,7 @@ function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: st
   // measured 7-9px on the phone twin (the AD-1 census). The note chip
   // reports through the type-floor registry and clamps to the 30px floor —
   // sub-caption text can no longer ship under the feed's legibility bar.
-  const noteFs = 28 < SETFONT_FLOOR ? (typeFloorWarn('noteChip', 28), SETFONT_FLOOR) : 28;
+  const noteFs = SETFONT_FLOOR; // F-08: aligned with the floor — no clamp
   setFont(ctx, noteFs, 600, FONT_UI);
   const twR = ctx.measureText(text).width;
   const x = side === 'right'
@@ -3485,19 +3485,19 @@ export function capWaterfallScene(g: SceneCtx): void {
     // F32 (V17 review): the measurement hardcoded '400 28px Inter' — it
     // breaks the moment the UI font or its loaded weights change. It now
     // measures through the theme's own setFont.
-    setFont(ctx, 28, 400, FONT_UI);
+    setFont(ctx, 30, 400, FONT_UI);
     // F-A5: a right-slot presenter points at the row's right edge — the
     // right-aligned sub steps left of his reach zone so its tail word is
     // never under the fingertip.
     const subInset = envLw != null ? 96 : 0;
     const subFits = ctx.measureText(sub).width <= w - 88 - labelW - 40 - subInset;
     if (subFits) {
-      setFont(ctx, 28, 400, FONT_UI);
+      setFont(ctx, 30, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'right';
       ctx.fillText(sub, bx + (bw - w) / 2 + w - 44 - subInset, y + bh / 2 + 4);
     } else {
-      setFont(ctx, 28, 400, FONT_UI);
+      setFont(ctx, 30, 400, FONT_UI);
       ctx.fillStyle = isHi ? PALETTE.goldInk : PALETTE.inkFaint;
       ctx.textAlign = 'left';
       ctx.fillText(sub, subX0, y + bh / 2 + 27);
@@ -3520,7 +3520,7 @@ export function capWaterfallScene(g: SceneCtx): void {
         ctx.lineTo(bx - 40, y0 - 8);
         ctx.lineTo(bx - 28, y0 + 4);
         ctx.stroke();
-        setFont(ctx, 24, 700, FONT_UI);
+        setFont(ctx, 30, 700, FONT_UI);
         ctx.textAlign = 'right';
         ctx.fillStyle = PALETTE.goldInk;
         // U-REVIEW F2.2: the axis name ships right-aligned at bx-56 — when
@@ -3544,7 +3544,7 @@ export function capWaterfallScene(g: SceneCtx): void {
       ctx.save();
       ctx.globalAlpha = rp;
       const risks = ['collateral worth less', 'intangibles that melt', 'unitranche\u2019s hidden priorities', 'impaired is impaired'];
-      setFont(ctx, 26, 600, FONT_UI);
+      setFont(ctx, 30, 600, FONT_UI);
       let fx = 110, fy = 258;
       risks.forEach((r) => {
         const wChip = chipWidth(ctx, r, { size: 26, padX: 24 });
@@ -3613,7 +3613,7 @@ export function covenantClockScene(g: SceneCtx): void {
     const y = laneY + li * laneGap;
     ctx.save();
     ctx.globalAlpha = ap;
-    setFont(ctx, 28, 700, FONT_UI);
+    setFont(ctx, 30, 700, FONT_UI);
     ctx.textAlign = 'left';
     ctx.fillStyle = lane.color;
     ctx.fillText(lane.label, tx0, y - 74);
@@ -5087,7 +5087,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
       ctx.lineTo(rx + rw - 60, ry + 246 * qk);
       ctx.stroke();
       ctx.setLineDash([]);
-      setFont(ctx, 28, 700, FONT_UI);
+      setFont(ctx, 30, 700, FONT_UI);
       ctx.fillStyle = PALETTE.downVivid;
       ctx.textAlign = 'left';
       ctx.fillText('the quarterly cap', rx + 62, ry + 282 * qk);
@@ -5097,7 +5097,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
   if (gate) {
     // F-B4: the gate fact rides a plate of its own — a chip, not floating
     // text fused with the cap label above it.
-    setFont(ctx, 28, 700, FONT_UI);
+    setFont(ctx, 30, 700, FONT_UI);
     const reqTxt = `${gate.req} requested  →  ${gate.rep} repurchased`;
     const reqW = ctx.measureText(reqTxt).width + 44;
     ctx.fillStyle = rgba(PALETTE.gold, 0.10);
@@ -5109,7 +5109,7 @@ export function valueLiquidityScene(g: SceneCtx): void {
     // 320px feed twin; 26px is the film's own enforced floor (theme.TYPE_FLOOR).
     // U-REVIEW F2.1: the note WRAPS inside its card now — on the right card
     // it ran past the frame edge (20:30, "…that repurchas[e cap]" sliced).
-    setFont(ctx, 26, 400, FONT_UI);
+    setFont(ctx, 30, 400, FONT_UI);
     ctx.fillStyle = PALETTE.inkFaint;
     const noteRoom = rw - 104;
     const noteLines: string[] = [];
@@ -5368,7 +5368,7 @@ export function returnColumnsScene(g: SceneCtx): void {
     ctx.beginPath();
     ctx.arc(cx, topY + 46, 26, 0, Math.PI * 2);
     ctx.fill();
-    setFont(ctx, 26, 700, FONT_UI);
+    setFont(ctx, 30, 700, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = TONE(c.tone).main;
     ctx.fillText(String(i + 1), cx, topY + 38);

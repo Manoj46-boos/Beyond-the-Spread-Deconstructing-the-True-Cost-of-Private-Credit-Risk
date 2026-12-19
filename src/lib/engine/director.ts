@@ -2368,7 +2368,7 @@ function drawReHook(ctx: CanvasRenderingContext2D, chapter: number, btMs: number
   ctx.fillStyle = '#C9A84C';
   ctx.fillRect(cx, cy, 5, chh);
   ctx.textAlign = 'left';
-  setFont(ctx, 24, 700, FONT_UI);
+  setFont(ctx, 30, 700, FONT_UI);
   ctx.fillStyle = '#C9A84C';
   ctx.fillText('THE QUESTION', cx + 46, cy + 48);
   // the question line wraps at the card's inner width (never overflows)

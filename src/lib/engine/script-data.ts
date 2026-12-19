@@ -550,7 +550,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         voStyle: 'calm',
         scene: P('capWaterfall', 'c5-waterfall', {
-          mode: 'build', hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'wand', hostTarget: [1560, 470],
+          mode: 'build', hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557],
           title: 'The capital-structure waterfall',
           layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'],
           highlight: 0,
@@ -559,7 +559,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'wand', hostTarget: [1560, 470] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557] }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -583,7 +583,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'wand', hostTarget: [1560, 470] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557] }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",

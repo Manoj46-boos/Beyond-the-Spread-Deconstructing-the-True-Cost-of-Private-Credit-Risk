@@ -2091,15 +2091,17 @@ export function drawStickmanV2(
     // 2.2px root bob — keeps the figure alive inside every hold. Periods
     // 630/760/880 ms sit under the gesture cadence, so it reads as breathing
     // and weight, not as a second gesture system. Pure function of t.
-    lAU: pose0.lAU - counter * AMP.shoulderCounterDeg + Math.sin(t / 630 + seed * 1.1) * 1.4,
-    rAU: pose0.rAU + counter * AMP.shoulderCounterDeg + Math.sin(t / 880 + seed * 0.7) * 1.4,
+    // F-23 re-tune: the breath was measured at 2-3px head/shoulder travel
+    // over 1s — at/below the 3px visibility bar. One register up.
+    lAU: pose0.lAU - counter * AMP.shoulderCounterDeg + Math.sin(t / 630 + seed * 1.1) * 1.9,
+    rAU: pose0.rAU + counter * AMP.shoulderCounterDeg + Math.sin(t / 880 + seed * 0.7) * 1.9,
     // A7 FIX (100-JUDGE PANEL REPORT §2.1 — THE RE-SETTLE): the head and
     // torso RE-SETTLE after every accent — a small counter-lean under the
     // gesture's smear (the strike's follow-through the report names). The
     // body answers the accent instead of returning to the same pose two
     // seconds running. Pure function of the rig's own smear term.
-    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5 + Math.sin(t / 880) * 0.55,
-    rootY: (pose0.rootY ?? 0) + Math.abs(Math.sin(t / 760)) * 2.2,
+    lean: (pose0.lean ?? 0) - (r.smear ?? 0) * 1.5 + Math.sin(t / 880) * 0.75,
+    rootY: (pose0.rootY ?? 0) + Math.abs(Math.sin(t / 760)) * 3.0,
     // CA-3 (Visual Quality Review round 2 — THE WALK HAS HIPS): walked
     // figures rode walkPose's fixed pelvisTilt — no hip roll across the
     // stride, the gait read mechanical. The pelvis now rolls ±3.2° over the
@@ -3303,7 +3305,10 @@ export function drawStickmanV2(
     ctx.fill();
     ctx.restore();
   }
-  if (r.prop === 'wand') {
+  if (r.prop === 'wand' && r.walkPhase === undefined) {
+    // F-21 panel note: during the walk-in the pose angles are the stride's —
+    // a wand drawn then plants into the floor like a cane. The wand appears
+    // only on the planted pose, aimed at the contact target.
     // REVIEW FIX (F-16 — THE CLUB-READ ARM): in pointing data scenes the
     // near arm's white mass + oversized fist fused into one silhouette and
     // read as a baseball bat (rendered 6:00/13:00/16:30). The host now

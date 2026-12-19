@@ -376,7 +376,25 @@ export function setFont(
   family = FONT_UI
 ): void {
   const s = Math.max(size, SETFONT_FLOOR);
-  if (s !== size) typeFloorWarn('setFont', size);
+  if (s !== size) {
+    // F-08 (THE AUDIT LAW — NAME THE SITE): every clamp was lumped into one
+    // 'setFont' bucket. The site tag derives from the caller's stack frame,
+    // captured ONLY on the clamp path (cold branch — hot path unchanged).
+    let site = 'setFont';
+    try {
+      const st = new Error().stack ?? '';
+      const lines = st.split('\n');
+      const caller = (lines[2] ?? '').trim();
+      const m = caller.match(/at\s+([^\s(]+)\s*\(([^)]*)\)/) ?? caller.match(/at\s+([^\s(]+)/);
+      if (m) {
+        const fn = (m[1] ?? '').replace(/^at /, '');
+        const rest = (m[2] ?? '').trim();
+        const loc = (rest || fn).replace(/^.*engine\//, '').replace(/:\d+:\d+$/, '');
+        site = rest ? `${loc}#${fn}` : `${fn}`;
+      }
+    } catch { /* stack unavailable — keep the generic tag */ }
+    typeFloorWarn(site, size);
+  }
   ctx.font = `${weight} ${s}px ${family}`;
 }
 
@@ -646,7 +664,7 @@ export function scenePlate(
   tone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
   strength = 0.95,
   family: string | null = null,
-  opts: { furniture?: boolean } = {}
+  opts: { furniture?: boolean; mullions?: boolean } = {}
 ): void {
   const softBase =
     tone === 'up' ? PALETTE.upSoft
@@ -710,9 +728,20 @@ export function scenePlate(
     ctx.fillRect(0, bandTop - 12, W, 20);
   }
   // ── furniture per room family (dark architecture) ──
-  if (H > W || roomLook === 'lab') {
-    // portrait rooms + the deep vault are architecture-free
-  } else if (opts.furniture !== false) {
+  // REVIEW FIX (F-24/F-25 — THE ARCHITECTURE WAS DEAD CODE): the room
+  // families' mullion/floor table lived in stage.ts and nothing on the
+  // 16:9 path consumed it. The live set now draws mullions + floor for
+  // data rooms, and a mullions-only mode serves the statement beats whose
+  // PHASE-0 audit disabled full furniture (typography stays the hero).
+  if (H > W) {
+    // portrait rooms are architecture-free
+  } else if (opts.furniture !== false || opts.mullions === true) {
+    // F-24: the lab (data) rooms previously skipped the set entirely —
+    // they now draw the same architecture, one register deeper.
+    const archOnly = opts.furniture === false && opts.mullions === true;
+    const lab = roomLook === 'lab';
+    drawMullions(ctx, W, H, archOnly ? 0.12 : lab ? 0.26 : 0.30, archOnly ? 0.74 : lab ? 0.70 : 0.72, archOnly ? 3 : 5);
+    if (!archOnly) {
     ctx.lineCap = 'round';
     if (tone === 'up' || tone === 'down') {
       // THE DATA WINDOW — top-right: a glowing terminal pane
@@ -767,6 +796,7 @@ export function scenePlate(
       glowBlob(ctx, W * 0.105, H * 0.11, W * 0.09, PALETTE.gold, 0.22);
     } else {
       glowBlob(ctx, W * 0.885, H * 0.155, W * 0.11, PALETTE.gold, 0.16);
+    }
     }
   }
   setRoomFamily(family ?? null);
@@ -995,13 +1025,54 @@ export function chapterFamily(chapterIdx: number): string | null {
 }
 
 /** Paints the standard scene background: the midnight room. */
+/** F-24/F-25 — THE DRAWN ROOM SET: vertical mullions + floor lines under
+ *  the horizon. The stage.ts family table was dead code on the 16:9 path;
+ *  this helper draws the architecture where scenes actually render. */
+export function drawMullions(
+  ctx: CanvasRenderingContext2D,
+  W: number,
+  H: number,
+  alpha: number,
+  horizonY: number,
+  floorLines: number
+): void {
+  ctx.save();
+  ctx.strokeStyle = rgba('#FFFFFF', alpha * 0.55);
+  ctx.lineWidth = 2.5;
+  const horizon = H * horizonY;
+  for (const fx of [0.16, 0.38, 0.62, 0.845]) {
+    const x = W * fx;
+    ctx.beginPath();
+    ctx.moveTo(x, H * 0.10);
+    ctx.lineTo(x, horizon);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = rgba('#FFFFFF', alpha * 0.5);
+  for (let i = 0; i < floorLines; i++) {
+    const u = (i + 1) / (floorLines + 1);
+    const y = horizon + (H - horizon) * u * 0.72;
+    const inset = W * 0.5 * (1 - u * 0.55);
+    ctx.beginPath();
+    ctx.moveTo(W / 2 - inset, y);
+    ctx.lineTo(W / 2 + inset, y);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = rgba(PALETTE.gold, alpha * 0.35);
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(0, horizon);
+  ctx.lineTo(W, horizon);
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function paintBg(
   ctx: CanvasRenderingContext2D,
   W: number,
   H: number,
   t = 0,
   chapterTone: 'up' | 'down' | 'gold' | 'neutral' = 'neutral',
-  opts: { stage?: boolean } = {}
+  opts: { stage?: boolean; furniture?: boolean; mullions?: boolean } = {}
 ): void {
   // the base — a vertical navy gradient, never black
   const base = ctx.createLinearGradient(0, 0, 0, H);
