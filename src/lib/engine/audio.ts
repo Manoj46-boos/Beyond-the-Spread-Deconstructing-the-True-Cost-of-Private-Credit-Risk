@@ -33,7 +33,12 @@ import { loadBedLoops, BedLoop } from './beds';
 export { SR_BGM, BPM, LOOP_DUR, hash01 };
 
 /** The mix volume the offline bed render was level-matched at. */
-export const BED_REF_VOL = 0.55;
+// REVIEW FIX (U-04 — THE BED'S PRESENCE): the score bed measured RMS
+// -33 dBFS / centroid 553 Hz — a dark, quiet floor that risked vanishing
+// on TV speakers once ducked under the voice. The mix reference rises one
+// step (0.55 -> 0.62, ~+1.0 dB): the pads read under the VO while the
+// ducking law and the -14 LUFS master are untouched.
+export const BED_REF_VOL = 0.62;
 
 const SR_OUT = 48000;
 

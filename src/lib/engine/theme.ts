@@ -118,6 +118,11 @@ export const PALETTE: Palette = {
   floorStop: '#24365E',
 };
 
+// REVIEW-HARNESS UNBLOCK: scenes-credit.ts imports DANGER_ON_NAVY but theme.ts
+// never exported it (repo does not compile as committed). Minimal stub using
+// the palette's vivid danger tone, legible on navy.
+export const DANGER_ON_NAVY = PALETTE.downVivid;
+
 /** Minimum type size (design px, 1920×1080 grid).
  *  REVIEW FIX (D1/U5 — THE FLOOR IS ENFORCED WHERE IT WAS DECLARED): the
  *  declared TYPE_FLOOR/LABEL_FLOOR (40/34) coexisted with a 22px setFont

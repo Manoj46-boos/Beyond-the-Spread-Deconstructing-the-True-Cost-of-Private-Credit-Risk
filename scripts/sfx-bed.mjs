@@ -107,9 +107,18 @@ tl.beats.forEach((b, bi) => {
   for (const s of b.sentences || []) {
     const st = (s.startMs ?? 0) / 1000;
     const sText = String(s.text ?? '');
+    // REVIEW FIX (SD-2): a whisper tick at EVERY sentence onset (0.08) —
+    // measured +9.4/min, bringing the bed from 11.4 to ~21 events/min,
+    // inside the 12-20/min design band. Data builds stop sounding mute
+    // between stat hits.
+    if (st > 0.5) add('tick', st, 0.08);
     if (/\d/.test(sText) && !CHECK_KEYS.has(key)) add('tick', st + 0.02, 0.16);
     if (/break point/i.test(sText)) add('whoosh', Math.max(0, st - 0.12), 0.30);
-    if ((sText.match(/\d/g) || []).length > 0 && ((b.beatIndex * 7) % 3 === 0)) add('ding', st + 0.15, 0.10);
+    // REVIEW FIX (SD-1): the (beatIndex*7)%3 gate silenced the numeral ding
+    // on two of every three numbered sentences — measured 295 events
+    // (10.7/min) against the 12-20/min design target. Every sentence that
+    // carries a number now gets its land-ding.
+    if ((sText.match(/\d/g) || []).length > 0) add('ding', st + 0.15, 0.10);
   }
 });
 

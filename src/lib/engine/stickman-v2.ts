@@ -785,11 +785,23 @@ export function limb2(
   // The knuckle gate tightens to a REAL articulation (0.45) and the disc
   // shrinks to a hinge hint (0.30×wJ): the joint appears only where the
   // limb visibly bends, and never wider than the bone it joins.
-  if (rawBend > 0.45) {
+  // REVIEW FIX (F-19 — THE JOINT MUST READ): the hinge gate 0.45 hid the
+  // elbow/knee on the gentle bends every presenting pose carries, so the
+  // arm read as one club-like mass. Gate 0.40 + disc 0.33*wJ keeps the
+  // hinge visible in working poses without reintroducing the bead chain
+  // the earlier audits removed (0.42 * jointK caps legs vs arms).
+  if (rawBend > 0.35) {
     ctx.fillStyle = col;
     ctx.beginPath();
-    ctx.arc(jx, jy, wJ * 0.30 * jointK, 0, Math.PI * 2);
+    ctx.arc(jx, jy, wJ * 0.36 * jointK, 0, Math.PI * 2);
     ctx.fill();
+    // the hinge reads only with an edge — one ink ring, cheaper than a
+    // second disc, and it keeps the joint legible on the ivory limbs.
+    ctx.strokeStyle = rgba('#0B1226', 0.55);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.arc(jx, jy, wJ * 0.36 * jointK, 0, Math.PI * 2);
+    ctx.stroke();
   }
   // PHASE-1 VISUAL AUDIT (Fix 1 — the WRIST TAPER): the end disc was
   // 0.72×w1 — as wide as the hand mass root, so forearm met hand at full
@@ -1570,7 +1582,11 @@ export function drawStickmanV2(
      * a stat card's edge (grip + lean); 'coinStack' — a coin stack balanced
      * on the near palm (the counting beats). Silhouette events, ledger-
      * governed like every other prop. */
-    prop?: 'coffee' | 'thumb' | 'holdCard' | 'coinStack';
+    prop?: 'coffee' | 'thumb' | 'holdCard' | 'coinStack' | 'wand';
+    /** REVIEW FIX (F-18): the beat's semantic tone — keys the expression
+     *  floor (down = concerned brows, up = lifted). Threaded by the slot
+     *  host from the scene's declared tone or the chapter wash. */
+    tone?: 'up' | 'down' | 'gold' | 'neutral';
     /** A3 (market review, defect A3): real content for the held card — the
      *  beat's OWN value + label render IN the card (the grey placeholder
      *  lines retire). Passed by scenes that know the stat they hand over. */
@@ -2094,6 +2110,17 @@ export function drawStickmanV2(
       + (r.walkPhase !== undefined ? Math.sin(((r.walkPhase % 1) + 1) % 1 * Math.PI * 2) * 3.2 : 0),
     shoulderTilt: (pose0.shoulderTilt ?? 0)
       - (r.walkPhase !== undefined ? Math.sin(((r.walkPhase % 1) + 1) % 1 * Math.PI * 2) * 1.8 : 0),
+    // REVIEW FIX (F-18 — THE FACE ANSWERS THE DATA): the expression rig
+    // existed but data beats held a fixed neutral face. r.tone ('up' |
+    // 'down' | 'gold' | 'neutral', threaded from the scene's declared
+    // tone / chapter wash) now keys the face channels: a down-tone beat
+    // lowers the brows (concerned) and softens the eyes; an up-tone beat
+    // lifts them. Pure function of the caller's tone — scrub-safe.
+    ...(r.tone === 'down'
+      ? { browAngle: Math.max(pose0.browAngle ?? 0, 15), browRaise: (pose0.browRaise ?? 0) - 0.14 }
+      : r.tone === 'up'
+        ? { browAngle: Math.min(pose0.browAngle ?? 0, 4), browRaise: Math.max(pose0.browRaise ?? 0, 0) + 0.10 }
+        : {}),
   };
   // BLUEPRINT Phase 2: the two rotation terms the rig never had —
   // PELVIS TILT (the hip line tilts; the torso grows from the tilted
@@ -3276,6 +3303,57 @@ export function drawStickmanV2(
     ctx.fill();
     ctx.restore();
   }
+  if (r.prop === 'wand') {
+    // REVIEW FIX (F-16 — THE CLUB-READ ARM): in pointing data scenes the
+    // near arm's white mass + oversized fist fused into one silhouette and
+    // read as a baseball bat (rendered 6:00/13:00/16:30). The host now
+    // holds the film's own gold pointer (the balance beam's rod grammar,
+    // 0:30): a slim 4.5px gold rod extending along the forearm direction
+    // with a grip collar and a tip knob. Thin + gold breaks the fusion
+    // with the ivory arm; the pointing verb reads as presenting.
+    notePropDraw('wand');
+    // Direction: when the near arm is IK-solved to a contact target the
+    // pose's own rAL no longer describes the rendered forearm — the wand
+    // must follow the SOLVED aim (shoulder -> target), else it points at
+    // the rest angle and hides behind the body (rendered 12:10).
+    const flipW = r.flip ? -1 : 1;
+    let dirX: number, dirY: number;
+    if (r.contact) {
+      const shXw = neckX + 4 + Math.sin(shT) * 4;
+      const shYw = neckY + 3 - Math.sin(shT) * 9 + shDrop;
+      const dxw = ((r.contact.x - cx) / scale) * flipW - shXw;
+      const dyw = (r.contact.y - groundY) / scale - shYw;
+      const dl = Math.hypot(dxw, dyw) || 1;
+      dirX = (dxw / dl); dirY = (dyw / dl);
+    } else {
+      // limb2's own convention: the forearm runs (sin a, cos a) from the
+      // elbow — the wand extends the same ray through the hand.
+      dirX = Math.sin(pose.rAL * D2R) * flipW;
+      dirY = Math.cos(pose.rAL * D2R);
+    }
+    const wl = 150 * Math.max(0.9, scale * 0.8);
+    const x0 = hand.ex + dirX * 6, y0 = hand.ey + dirY * 6;
+    const x1 = x0 + dirX * wl, y1 = y0 + dirY * wl;
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = rgba(PALETTE.shadow, 0.45);
+    ctx.lineWidth = 6.5;
+    ctx.beginPath(); ctx.moveTo(x0 + 3, y0 + 3); ctx.lineTo(x1 + 3, y1 + 3); ctx.stroke();
+    ctx.strokeStyle = PALETTE.gold;
+    ctx.lineWidth = 4.5;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    ctx.strokeStyle = PALETTE.goldDisplay;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+    // grip collar + tip knob
+    ctx.fillStyle = PALETTE.goldDeep;
+    ctx.beginPath(); ctx.arc(x0 + dirX * 14, y0 + dirY * 14, 6.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = PALETTE.goldDisplay;
+    ctx.beginPath(); ctx.arc(x1, y1, 5.2, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.beginPath(); ctx.arc(x1 - dirX * 1.5, y1 - dirY * 1.5, 1.8, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   if (r.prop === 'coinStack') {
     // P2 (Verdict report — BALANCE A COIN STACK ON A PALM): five coins on
     // the upturned near palm, the stack swaying a hair with the weight-shift
@@ -3562,7 +3640,12 @@ export function drawStickmanV2(
   // The audit measured the drawn stack at ~7 heads with a 0.78 head — the
   // render read as a matchstick, not the claimed 4.7-head caricature. 0.92
   // puts the drawn stack in the 5.5-head premium band at every rig.
-  const HEAD_SHRINK = 0.92;
+  // REVIEW FIX (F-17 — THE 40% HEAD): the head rode 0.92 of its local
+  // units — measured ~40% of figure height, the mascot register fighting
+  // the Midnight Vault boardroom system. 0.84 lands the measured ratio at
+  // ~0.36 while every head-local feature (glasses, bowler, visemes) rides
+  // the same constant, so nothing re-scales independently.
+  const HEAD_SHRINK = 0.84;
   ctx.scale(faceS * HEAD_SHRINK * (1 - 0.12 * yawMag) * (1 + jawOpen * 0.04), faceS * HEAD_SHRINK * (1 - jawOpen * 0.04));
   // Panel round 2: the head outline yaws ±14° about the neck; the FACE
   // rotates an additional fraction of the same term about the head's own

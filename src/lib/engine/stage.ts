@@ -39,8 +39,17 @@ const STAGE_TABLE: Record<FrameFamily, {
   // gradient behind the one card. The data hall now carries a full but
   // quieter architecture (4 mullions @ 0.22, 4 floor lines) — every scene
   // keeps depth cues while the host room stays the deepest set.
-  data:      { horizonY: 0.72, mullions: 4, mullionAlpha: 0.22, floorAlpha: 0.28, floorLines: 4 },
-  statement: { horizonY: 0.74, mullions: 2, mullionAlpha: 0.09, floorAlpha: 0.22, floorLines: 2 },
+  // REVIEW FIX (F-24 — THE FLAT DATA ROOM): 0.22 mullions / 0.28 floor
+  // still measured under the perception floor at the feed twin — the data
+  // chapters read as wallpaper (the review's 8:00/12:10 evidence). One
+  // register up: mullions 0.30, floor 0.34, 5 floor lines — the hall is
+  // FELT at 320px while staying under the content contrast.
+  data:      { horizonY: 0.72, mullions: 4, mullionAlpha: 0.30, floorAlpha: 0.34, floorLines: 5 },
+  // REVIEW FIX (F-25 — THE BARE STATEMENT WALL): the statement family drew
+  // 2 mullions at 0.09 — invisible, so slams played on nothing. 3 mullions
+  // at 0.14 + a 0.26 floor give the verdict frames a wall without
+  // competing with the type.
+  statement: { horizonY: 0.74, mullions: 3, mullionAlpha: 0.14, floorAlpha: 0.26, floorLines: 3 },
 };
 
 const STAGE_SCENE_OVERRIDES: Record<string, Partial<{ floorLines: number; floorAlpha: number; horizonY: number }>> = {

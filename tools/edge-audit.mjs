@@ -26,7 +26,11 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
-const REPO = '/home/z/my-project/repo';
+// REVIEW FIX (F-33 — THE PORTABLE PATH): the audit hard-coded the author's
+// own checkout path, so the tool failed on every other machine (the 20:30
+// edge-crop class it exists to catch was unverifiable outside one box).
+// Resolve the repo from the tool's own location like preview.mjs does.
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD = path.join(REPO, '.render-check-build');
 const MARGIN = 44;                    // the safe-margin band (px @1080p)
 const BOTTOM_CAPTION_BAND = 940;      // karaoke captions own the bottom band

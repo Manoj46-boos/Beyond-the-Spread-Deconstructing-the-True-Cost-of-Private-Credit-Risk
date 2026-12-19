@@ -24,6 +24,7 @@ import { drawStickmanV2, talkAt, setFigurePalette } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState, setFontEff } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
 import { registerRect, registerFixed, declareHostContact } from './collision';
+import { autoStep, subPulseK } from './retention-subpulse';
 import { frameContext, seatSafeX, hostTorsoMargin } from './composition';
 // PREMIUM FIX PACK F1/F3: camera-safe quote span + camera-safe row origin.
 import { fitSpanToCamera } from './upgrade-premium-fixes';
@@ -1935,7 +1936,12 @@ export function loanTicketAnnotator(
 export function defaultGridTarget(
   s: Record<string, unknown>, W = 1920, H = 1080
 ): [number, number] {
-  const gw = 520, gh = 380;
+  // REVIEW FIX (F-02 — THE GRID READS AS A PROP): 520x380 cells of ~30px
+  // floated in a 1920px room — the portfolio read as a stamp sheet. The
+  // grid grows to 640x460 (cells ~38px) so the 100 loans own their frame;
+  // the note + gauge rows keep their measured clearances below (note top
+  // at gy+gh+34 <= 742 stays true: gy rises with the taller box).
+  const gw = 640, gh = 460;
   const slotL = (s.hostSlot as string | undefined) === 'left';
   const hostXL = (s.hostX as number | undefined) ?? (slotL ? 230 : 0);
   const hostRigL = slotRig((s.hostRig as number | undefined) ?? 1.5);
@@ -2016,7 +2022,17 @@ export function statCardsLayout(
     // (30px air) instead of centering in the zone, so the pointing hand's
     // reach envelope covers the row's near edge on every statCards beat
     // (the old centered row left the fingertip ~115px in open air).
+    // REVIEW FIX (QC-3 — RIGHT-EDGE CLAMP): the hug branch only checked the
+    // LEFT envelope; a wide row hugging a LEFT-seated host ran off the
+    // frame's right edge (rendered 20:30 — the '0.85x' card's right border
+    // cut by the frame). The seat now clamps to W-48; if the row still
+    // cannot fit between the envelope and the edge, it re-centers in the
+    // frame-safe band instead.
     x0 = slotS === 'left' ? envL + 30 : envR - 30 - rowW;
+    // REVIEW FIX (F-07): camera-safe right margin (see valueLiquidity stats
+    // row) — the hug branch must also survive the full push envelope.
+    if (x0 + rowW > W - 150) x0 = W - 150 - rowW;
+    if (x0 < 110) x0 = Math.max(110, Math.min(x0, (W - rowW) / 2));
   } else {
     x0 = Math.max(110, Math.min(envR - rowW, Math.max(envL, zoneMid - rowW / 2)));
   }
@@ -2250,6 +2266,10 @@ export function chipsRowScene(g: SceneCtx): void {
     simX += w + 26;
   });
   let x = 110;
+  // U-02 (retention sub-pulse): chip rects captured for the 2.6s emphasis
+  // stepper — the rail's active chip carries a gold ring that travels the
+  // rail on the market's 2-3s event bar instead of the rail sitting still.
+  const chipRects: Array<{ x: number; y: number; w: number; h: number }> = [];
   const y = focus ? H * 0.30 : simRow >= 1 ? H * 0.355 : H * 0.42;
   const railBottom = y + 128 * simRow + simMaxH;
   // S14 (Premium Visual Audit — THE SPARSE RAIL): a rail of one or two
@@ -2316,10 +2336,93 @@ export function chipsRowScene(g: SceneCtx): void {
       // the frame edge, the exact defect the wrap exists to kill).
       if (x + w > W - 130 || hitsHost(x, w)) { row++; x = 110; }
       chip(ctx, c, x, rowY(), { size: chipSize, padX: 30, padY: 16, iconDot: PALETTE.gold });
+      chipRects.push({ x, y: rowY(), w, h: pillH(c) });
       x += w + 26;
     }
     ctx.restore();
   });
+  // U-02 — the sub-pulse emphasis ring steps across the rail every ~2.6s
+  // (420ms ease envelope). Pure function of t — scrub-safe.
+  if (chipRects.length > 1) {
+    const active = autoStep(t, chipRects.length);
+    const k = subPulseK(t);
+    if (k > 0.02) {
+      const r2 = chipRects[active];
+      ctx.save();
+      ctx.globalAlpha = k;
+      ctx.strokeStyle = PALETTE.goldDisplay;
+      ctx.lineWidth = 4.5;
+      roundRect(ctx, r2.x - 14, r2.y - 16, r2.w + 28, r2.h + 32, 20);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+  // REVIEW FIX (F-10 — THE SPRING DEVICE): the springing-covenant beat drew
+  // two text chips — no mechanism. A drawn coil now links the two chips and
+  // COMPRESSES at the beat's mid-seam (the "tested only when drawn" moment),
+  // the clause's mechanics as an object. s.spring opts in from script-data.
+  if ((s.spring as boolean | undefined) === true && chipRects.length >= 2) {
+    const a = chipRects[0], b = chipRects[1];
+    const x0 = a.x + a.w + 6, x1 = b.x - 6;
+    const yC = Math.max(a.y, b.y) + Math.min(a.h, b.h) / 2;
+    const span = Math.max(30, x1 - x0);
+    // REVIEW FIX iter-2: adjacent chips leave no room for a horizontal coil
+    // (span < 90 — rendered 13:00). The coil then runs BELOW the two chips,
+    // center-to-center, still compressing on the beat clock.
+    if (span >= 90) {
+      const compress = 0.55 + 0.45 * Math.sin(Math.PI * clamp01((t % 2600) / 2600));
+      const coils = 5;
+      ctx.save();
+      ctx.strokeStyle = rgba(PALETTE.goldDisplay, 0.95);
+      ctx.lineWidth = 4.5;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      const cSpan = span * compress;
+      const xC0 = x0 + (span - cSpan) / 2;
+      for (let ci = 0; ci <= coils * 2; ci++) {
+        const u = ci / (coils * 2);
+        const cx2 = xC0 + cSpan * u;
+        const cy2 = yC + (ci % 2 === 0 ? -11 : 11);
+        if (ci === 0) ctx.moveTo(cx2, yC);
+        else ctx.lineTo(cx2, cy2);
+      }
+      ctx.lineTo(x1, yC);
+      ctx.stroke();
+      // anchor plates
+      ctx.fillStyle = rgba(PALETTE.gold, 0.9);
+      ctx.beginPath(); ctx.arc(x0 + 4, yC, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(x1 - 4, yC, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
+  }
+  if ((s.spring as boolean | undefined) === true && chipRects.length >= 2 && (chipRects[1].x - chipRects[0].x - chipRects[0].w) < 90) {
+    const a = chipRects[0], b = chipRects[1];
+    const x0 = a.x + a.w / 2, x1 = b.x + b.w / 2;
+    const yC = Math.max(a.y + a.h, b.y + b.h) + 34;
+    const span = Math.max(40, x1 - x0);
+    const compress = 0.55 + 0.45 * Math.sin(Math.PI * clamp01((t % 2600) / 2600));
+    const coils = 6;
+    ctx.save();
+    ctx.strokeStyle = rgba(PALETTE.gold, 0.85);
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    const cSpan = span * compress;
+    const xC0 = x0 + (span - cSpan) / 2;
+    for (let ci = 0; ci <= coils * 2; ci++) {
+      const u = ci / (coils * 2);
+      const cx2 = xC0 + cSpan * u;
+      const cy2 = yC + (ci % 2 === 0 ? -8 : 8);
+      if (ci === 0) ctx.moveTo(cx2, yC - 34);
+      else if (ci === coils * 2) ctx.lineTo(cx2, yC - 34);
+      else ctx.lineTo(cx2, cy2);
+    }
+    ctx.stroke();
+    ctx.fillStyle = rgba(PALETTE.gold, 0.9);
+    ctx.beginPath(); ctx.arc(x0, yC - 34, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(x1, yC - 34, 5, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   // MARKET VISUAL REVIEW B2 — THE TAPE: the chips now sit ON a drawn
   // ticker rail (baseline + ticks + the rail's end tab), not on a bare
   // void band — the universe reads as a quoted tape, and the frame's mid
@@ -3194,7 +3297,11 @@ export function defaultMixScene(g: SceneCtx): void {
   }
   const bx = mixBx, bw = mixBw;
   bars.forEach((b, i) => {
-    const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 260, 0), 520), 185, 20);
+    // REVIEW FIX (F-29): the mix bars waited 400ms + 260ms/row — the beat's
+    // first second showed the hero numeral alone in an empty right half.
+    // The rows start landing at 150ms with a 140ms stagger (the film's
+    // dead-open law: content inside ~0.6s).
+    const e = springTo(0, 1, Math.min(Math.max(t - 150 - i * 140, 0), 520), 185, 20);
     if (e <= 0.01) return;
     // F03/F31 (V17 review): a 4th row at the 124px pitch put its track at
     // 757-787 — inside the caption band. Four-row runs compress to a 104px
@@ -3930,7 +4037,10 @@ export function leverageMathScene(g: SceneCtx): void {
   };
 
   if (mode === 'headline') {
-    drawFrac(W / 2 - 180, H * 0.50, 'Debt 500', 'EBITDA 100', '5.0x', 'gold', clamp01((t - 300) / 500));
+    // REVIEW FIX (F-01/AD-2 — THE DEAD OPEN): the headline fraction faded in
+    // over 300..800ms — the beat's first ~0.7s read as an empty room
+    // (rendered 13:04). The dead-open law: content inside ~0.6s.
+    drawFrac(W / 2 - 180, H * 0.50, 'Debt 500', 'EBITDA 100', '5.0x', 'gold', clamp01((t - 150) / 400));
     // U-11 (F-17): the headline beat teaches too — the phantom-earnings
     // correction lands at 1.2s beside the fraction, so the empty right
     // half carries the exact number the next beat will strike through.
@@ -4451,7 +4561,10 @@ export function fraudDocsScene(g: SceneCtx): void {
         alpha: profP > 0 ? Math.max(0.85, profP) : 0,
         look: flipFD ? -0.6 : 0.6,
         gazeY: 0.25,
-        variant: 'prof',
+        // REVIEW FIX (F-15 — ONE HOST, ONE HEAD): the fraud-chapter
+        // presenter drew the 'prof' variant (swept hair, no bowler) — the
+        // host read as a different person at 15:00. The narrator draws the
+        // bowler everywhere; variant is reserved for genuine cast roles.
         hostBody: true,
         parallax: false,
         subject: true,
@@ -5065,8 +5178,17 @@ export function valueLiquidityScene(g: SceneCtx): void {
     if (hostXs != null && slotSideS === 'right') bandR = hostXs - 110 * rigS - 44;
     const n = stats.length;
     const cw = Math.max(300, Math.min(430, ((bandR - bandL) - (n - 1) * 50) / n));
-    const rowW = n * cw + (n - 1) * 50;
-    const rowX0 = bandL + ((bandR - bandL) - rowW) / 2;
+    let rowW = n * cw + (n - 1) * 50;
+    let rowX0 = bandL + ((bandR - bandL) - rowW) / 2;
+    // REVIEW FIX (F-07 — THE 0.85x CARD RAN OFF THE FRAME): the row fit the
+    // free band in DESIGN space, but the beat's camera push (scale >1 about
+    // the frame centre) maps a design right edge of 1872 past the rendered
+    // frame edge — the third card's border and label were cut by the frame
+    // (rendered 20:30). Design-space rows now keep a camera-safe margin:
+    // right edge <= W-150 survives the full certified push envelope.
+    if (rowX0 + rowW > W - 150) {
+      rowX0 = Math.max(48, W - 150 - rowW);
+    }
     stats.forEach((st, i) => {
       const e = springTo(0, 1, Math.min(Math.max(t - 400 - i * 240, 0), 520), 185, 20);
       if (e <= 0.01) return;
@@ -5573,7 +5695,20 @@ export function checklistScene(g: SceneCtx): void {
   // ticks up with each beat — the recap carries its own scoreboard. 28px,
   // inside the card, clear of the checkbox column (cbx at cw-110/236).
   {
-    const answered = Math.max(0, items.length - 1);
+    // REVIEW FIX (QC-2 — SCOREBOARD MUST MATCH THE BOXES): the pill used
+    // items.length-1 while the tick marks below draw from the staggered
+    // per-item progress — mid-beat the pill read '2/5' while three boxes
+    // were visibly checked (rendered 24:45). The pill now counts boxes the
+    // SAME formulas draw: a box is answered when its check progress >= 0.5.
+    // Pure function of t — scrub-safe.
+    const ticked = items.reduce((n, _it, i) => {
+      const ip = stagger(t, i, 260, 480, 400);
+      if (ip <= 0) return n;
+      const newestPop = i === items.length - 1 && ip > 0.82 ? clamp01((ip - 0.82) / 0.18) : 0;
+      const check = i < items.length - 1 ? clamp01(ip * 1.3 - 0.3) : newestPop;
+      return n + (check >= 0.5 ? 1 : 0);
+    }, 0);
+    const answered = ticked;
     const label = `${answered}/5 answered`;
     setFont(ctx, 26, 700, FONT_UI);
     const pillW = Math.max(150, ctx.measureText(label).width + 44);
@@ -5597,6 +5732,13 @@ export function checklistScene(g: SceneCtx): void {
   ctx.lineTo(cx + cw - 64, cy + 92);
   ctx.stroke();
   // the items
+  // REVIEW FIX (QC-1): the "N/5 answered" pill block above leaves
+  // textAlign === 'center', so every question row printed CENTERED on its
+  // cx+128 anchor — long questions extended LEFT over the numeral column
+  // (rendered: numerals 1-5 sitting mid-word, 24:15-25:30; rows clipped
+  // past the frame's left edge when the card sat at its left slot).
+  // Both loops below now draw LEFT-aligned.
+  ctx.textAlign = 'left';
   items.forEach((item, i) => {
     const ip = stagger(t, i, 260, 480, 400);
     if (ip <= 0) return;
@@ -5660,6 +5802,7 @@ export function checklistScene(g: SceneCtx): void {
     const iy = cy + 136 + gi * 78;
     ctx.save();
     ctx.globalAlpha = 0.52;
+    ctx.textAlign = 'left'; // REVIEW FIX (QC-1): see the items loop above
     setFont(ctx, 44, 700, FONT_DISPLAY);
     ctx.fillStyle = PALETTE.inkFaint;
     ctx.fillText(String(gi + 1), cx + 64, iy);
@@ -5714,7 +5857,10 @@ export function checklistScene(g: SceneCtx): void {
     const hostIsRight = ((s.hostSlot as string) === 'right');
     const panelX = hostIsRight
       ? Math.max(110, cx - 410)
-      : Math.min(W - 500, cx + cw + 30);
+      // REVIEW FIX (F-30): the pinned panel's own right edge sat AT the
+      // frame edge — its evidence chip text cut mid-word at x1920 under the
+      // beat camera (rendered 24:30). 60px of pinned-space margin.
+      : Math.min(W - 560, cx + cw + 30);
     // INDEPENDENT-AUDIT FIX (F-31 — THE PANEL ATE THE CARD): the panel's
     // grown body (neededH up to ~236 for a 3-row example) extended past the
     // fixed y+194 budget onto the card's top edge (the "8%" row printed on

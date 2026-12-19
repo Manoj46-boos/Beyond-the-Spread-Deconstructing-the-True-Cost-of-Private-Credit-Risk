@@ -623,6 +623,47 @@ export function stampCardScene(g: SceneCtx): void {
         ctx.restore();
       }
     }
+    // REVIEW FIX (F-14/U-05 — THE STATEMENT SLAM CARRIES ITS EVIDENCE): the
+    // stamp frames ran ~90% empty room — the verdict floated on a bare
+    // wall (rendered 26:10). An optional s.rail of content-true chips
+    // (each chip a figure the film's own narration states) draws as a
+    // three-chip evidence rail under the sub — the slam keeps its typographic
+    // drama AND holds the data that justifies it.
+    const rail = (s.rail as string[] | undefined) ?? [];
+    if (rail.length > 0) {
+      const rp2 = clamp01((t - 1400) / 600);
+      if (rp2 > 0) {
+        ctx.save();
+        ctx.globalAlpha = rp2;
+        setFont(ctx, 26, 600);
+        const ws = rail.map((c) => ctx.measureText(c).width + 56);
+        const gap = 26;
+        const totalW = ws.reduce((a2, b2) => a2 + b2, 0) + gap * (rail.length - 1);
+        let rx2 = cx - totalW / 2;
+        const ry2 = cy + 196 + subLines.length * 48 + (chip ? 106 : 22);
+        rail.forEach((c, i) => {
+          const cp2 = clamp01(rp2 * 1.4 - i * 0.2);
+          if (cp2 <= 0) return;
+          ctx.globalAlpha = rp2 * cp2;
+          ctx.fillStyle = rgba(PALETTE.card, 0.9);
+          roundRect(ctx, rx2, ry2, ws[i], 62, 31);
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = rgba(stampFrameCol, 0.55);
+          roundRect(ctx, rx2, ry2, ws[i], 62, 31);
+          ctx.stroke();
+          ctx.fillStyle = PALETTE.gold;
+          ctx.beginPath();
+          ctx.arc(rx2 + 24, ry2 + 31, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = PALETTE.inkSoft;
+          ctx.textAlign = 'left';
+          ctx.fillText(c, rx2 + 40, ry2 + 40);
+          rx2 += ws[i] + gap;
+        });
+        ctx.restore();
+      }
+    }
     // P2-3: no sparkle burst on the stamp statement (see bigText note).
   }
   // PANEL-12 / P2-3 (report §14.3): THE IMPACT FRAME — the stamp SLAMS at
@@ -1917,18 +1958,10 @@ export function endScreenScene(g: SceneCtx): void {
         ctx.fillText(String(qi + 1), mx, my + 7);
         ctx.restore();
       }
-      {
-        const lp = clamp01((t - 2380) / 400);
-        if (lp > 0) {
-          ctx.save();
-          ctx.globalAlpha = ap * lp;
-          setFont(ctx, 24, 600, FONT_UI);
-          ctx.fillStyle = PALETTE.inkFaint;
-          ctx.textAlign = 'left';
-          ctx.fillText('the five questions behind every yield', ax + 140, ay + 70);
-          ctx.restore();
-        }
-      }
+      // REVIEW FIX (F-32/U-08 — THE DUPLICATED TITLE): this caption printed
+      // the NEXT WEEK card's exact title a second time on the same frame —
+      // two identical headlines compete at the subscribe moment. The
+      // mini-map circles carry the navigation on their own.
       ctx.restore();
     }
   }
@@ -1994,14 +2027,17 @@ export function endScreenScene(g: SceneCtx): void {
       ctx.beginPath();
       ctx.arc(bx + 48, avY, 26, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.strokeStyle = PALETTE.gold;
-      ctx.lineWidth = 5;
-      ctx.lineCap = 'round';
+      // REVIEW FIX (F-32/U-08): the gold K read as a third brand mark and,
+      // on YouTube, as another platform's logo. The avatar now carries the
+      // neutral play glyph in the film's own ink — the platform-standard
+      // affordance, zero brand noise.
+      ctx.fillStyle = PALETTE.ink;
       ctx.beginPath();
-      ctx.moveTo(bx + 48 - 9, avY - 12); ctx.lineTo(bx + 48 - 9, avY + 11);
-      ctx.moveTo(bx + 48 - 9, avY); ctx.lineTo(bx + 48 + 4, avY - 12);
-      ctx.moveTo(bx + 48 - 9, avY); ctx.lineTo(bx + 48 + 4, avY + 10);
-      ctx.stroke();
+      ctx.moveTo(bx + 41, avY - 12);
+      ctx.lineTo(bx + 41, avY + 12);
+      ctx.lineTo(bx + 61, avY);
+      ctx.closePath();
+      ctx.fill();
       // the label + the bell affordance
       setFont(ctx, 34, 700, FONT_UI);
       ctx.fillStyle = PALETTE.ink;

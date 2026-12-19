@@ -121,9 +121,16 @@ export function drawDotPayoffFixed(
     // The bars grow to 356x208 (tops at y536, still clear of the statement
     // sub band) and the value badge prints inside the cap — the data is now
     // the frame's second hero, not a caption ornament.
+    // REVIEW FIX (F-28 — THE RULE CROSSES THE BARS): at 208px the bar tops
+    // reached y536 — ABOVE the statement's supportive underline rule
+    // (y 0.560H = 605), so the gold rule cut through both bar bodies and
+    // the "53" badge printed ON the line (rendered 11:30 / 24:00). The
+    // bar mass is capped at 119px: tops at y625 clear the rule by 20px,
+    // every badge clears it too, and the film's own "the rule lands on
+    // the total bar" staging survives intact.
     const barW = Math.min(356, slotW * 0.78);
     const baseYb = 744;
-    const barMax = 208;
+    const barMax = 119;
     ctx.save();
     ctx.strokeStyle = rgba(PALETTE.inkSoft, 0.35);
     ctx.lineWidth = 2.5;
@@ -183,15 +190,22 @@ export function drawDotPayoffFixed(
       // band/frame edges. The label wraps (2 rows max, shrink-then-fit)
       // inside a width clamped to the band's edges — never a slice, never
       // a clip: the evidence line reads IN FULL at the payoff moment.
+      // REVIEW FIX (F-06 — THE LABEL ROW RAN INTO THE CAPTION PILL): the
+      // 560px wrap cap force-wrapped 40+ char labels to two rows, and the
+      // second row (806..836) sat UNDER the 2-row caption pill's top edge
+      // (y812) — the pill cut the citation (rendered 24:00). The wrap
+      // width opens to 900px (the band's own clearance math still clamps
+      // at the frame edges) so these labels hold one row (776..806), and
+      // the whole label band is yield-registered below.
       setFont(ctx, 26, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkFaint;
-      const labMaxW = Math.max(160, Math.min(560, (1856 - cx) * 2, (cx - (bandX0 - 24)) * 2));
+      const labMaxW = Math.max(160, Math.min(900, (1856 - cx) * 2, (cx - (bandX0 - 24)) * 2));
       fitLines(ctx, String(b.label), labMaxW, 2, 26, 600, FONT_UI, 26).forEach((ln, li) => {
         ctx.fillText(ln, cx, baseYb + 32 + li * 30);
       });
     });
     ctx.restore();
-    registerFixed('payoff-bars', bandX0 - 10, 640, span + 20, 160);
+    registerFixed('payoff-bars', bandX0 - 10, baseYb - barMax - 34, span + 20, baseYb - (baseYb - barMax - 34) + 110);
     return;
   }
   if (payoff.kind === 'stack' && payoff.bars && payoff.bars.length >= 2) {

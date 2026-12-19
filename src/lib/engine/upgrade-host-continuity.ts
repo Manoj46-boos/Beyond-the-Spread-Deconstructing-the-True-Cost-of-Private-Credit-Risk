@@ -83,7 +83,9 @@ export function drawSlotHost(
     pose: ReturnType<typeof Stickman.poseAt>;
     /** the mandatory contact verb (director's hostTarget/hostHand). */
     hostTarget?: [number, number];
-    hostHand?: 'point' | 'fist';
+    hostHand?: 'point' | 'fist' | 'wand';
+    /** REVIEW FIX (F-18): the scene/beat tone for the expression floor. */
+    tone?: 'up' | 'down' | 'gold' | 'neutral';
     /** beat-armed reaction blend, already applied by the caller (poseH2). */
     seed?: number;
     briefcase?: boolean;
@@ -236,8 +238,12 @@ export function drawSlotHost(
     // keeps the body's own arm grammar until then. A carry beat grips the
     // card's edge instead of pointing past it.
     ...(contactTarget && !entrance.walking && exitP === 0
-      ? { contact: { x: contactTarget[0], y: contactTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand ?? 'point') } }
+      ? { contact: { x: contactTarget[0], y: contactTarget[1], hand: opts.carry ? 'fist' : (opts.hostHand === 'wand' ? 'point' : (opts.hostHand ?? 'point')) } }
       : {}),
+    // REVIEW FIX (F-16/U-07): 'wand' hands the host the film's gold pointer
+    // in pointing data scenes; F-18 threads the beat's tone to the face.
+    ...(opts.hostHand === 'wand' ? { prop: 'wand' as const } : {}),
+    ...(opts.tone ? { tone: opts.tone } : {}),
   }, seed);
   // U-1c — the carried card, drawn AFTER the figure (the grip rides IN
   // FRONT of the card's edge, the hostScene held-card grammar). The card

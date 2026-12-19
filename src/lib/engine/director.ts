@@ -856,6 +856,28 @@ function cameraV2(
       camScale = 1.06 + (camScale - 1.06) * (1 - exitP0);
     }
   }
+  // REVIEW FIX (F-30/F-31 ROOT CAUSE — THE COMPOSITE PUSH EXCEEDS THE
+  // CERTIFIED EDGE ENVELOPE): the camera stack (scene push + chapter hero
+  // move + reframe + statement dolly) is additive, and on the ch10
+  // checklist beat the composite measured scale 1.2169 — beyond the
+  // collision registry's certified 1.052 envelope. At that scale the
+  // design-space checklist card (right edge x1750) renders 30-120px past
+  // the frame: the "N/5 answered" pill and the worked-example chip were
+  // CUT by the frame edge (rendered 24:30). One clamp at the composite
+  // restores the invariant for every scene: scale <= 1.20 keeps any
+  // design content at x <= 1750 on-frame (960 + 790 * 1.20 = 1908), and
+  // the 1.4% trim on the one beat that exceeded it is invisible.
+  camScale = Math.min(camScale, 1.20);
+  camX = Math.max(-100, Math.min(100, camX));
+  // F-30/F-31 (scene-scoped cap): the checklist card + worked-example panel
+  // span to design x1780; ANY camera beyond ~1.08 pushes their right edge
+  // off-frame (the composite measured 1.217 AFTER the reaction stack). The
+  // checklist keeps a gentle 1.08 push with +-40px of truck — on-frame at
+  // every certified camera state, still a move, not a parked page.
+  if (sceneType === 'checklist') {
+    camScale = Math.min(camScale, 1.08);
+    camX = Math.max(-40, Math.min(40, camX));
+  }
   camState.dx = camX * camScale;
   camState.dy = camY * camScale;
   camState.scale = camScale;
@@ -1655,6 +1677,11 @@ export function drawFrame(
         hostX: seatSafeX(ctx, (seatOverride ?? hx), hostTorsoMargin(rig)) + walkShift, rig, pose: poseH4,
         hostTarget, hostHand, briefcase: hostBriefcase,
         carry,
+        // REVIEW FIX (F-18): the beat's tone feeds the expression floor —
+        // the scene's declared tone wins, else the chapter wash tone.
+        tone: ((sceneNow as { tone?: string }).tone
+          ?? (CHAPTER_TONES[Math.min(beat.chapter, CHAPTER_TONES.length - 1)] as string)
+          ?? 'neutral') as 'up' | 'down' | 'gold' | 'neutral',
         exitP: exitPEff,
         // AUDIT-PASS F29 — THE BODY SETTLES: a volume-preserving squash on
         // each sentence onset (settleSquash, the card-landing law) — the

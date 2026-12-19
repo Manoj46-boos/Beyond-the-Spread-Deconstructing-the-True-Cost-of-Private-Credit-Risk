@@ -207,6 +207,14 @@ def stage_render(args) -> None:
 
 
 def stage_upload(args) -> str:
+    # REVIEW FIX (F-38 — THE QA GATE): the render ships to Hugging Face only
+    # after the sampled-frame QC pass (edge clearance, blank share) — the
+    # defect classes the review caught (a stat card cut by the frame edge,
+    # caption plate breaches) become blocking instead of cosmetic. The gate
+    # never touches the HF token (it stays in Kaggle Secrets, read below).
+    final_qc = WORK / "final.mp4"
+    sh([sys.executable, "scripts/kaggle_qa_gate.py", "--video", str(final_qc),
+        "--strict", "--out", str(WORK / "qa_gate_report.json")], cwd=REPO)
     token = get_hf_token()
     final = WORK / "final.mp4"
     env = dict(os.environ, HF_TOKEN=token)
