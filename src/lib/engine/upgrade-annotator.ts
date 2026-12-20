@@ -86,6 +86,10 @@ const DATA_TYPES = new Set([
   'statCards', 'statVersus', 'defaultGrid', 'defaultMix', 'capWaterfall',
   'covenantClock', 'covLiteShift', 'leverageMath', 'pikToggle', 'maturityWall',
   'valueLiquidity', 'returnColumns', 'loanTicket', 'upstreamFlow',
+  // FIX-BT7 (repetitive-hold round 2026-12): the fraud document chain and
+  // the chip rows were the two data families with no hold event of their
+  // own — their 8s windows measured the film's lowest frame-diff means.
+  'fraudDocs', 'chipsRow',
   // chainFlow is served by its own contact verbs (grip + node zoom + coins);
   // a second annotation stroke crossed the 04 card (panel round-2).
 ]);
@@ -99,7 +103,7 @@ export function annotatorWants(
   if (sceneType === 'covLiteShift' || sceneType === 'loanTicket'
     || sceneType === 'upstreamFlow' || sceneType === 'leverageMath') return false; // VFX-R2 P11 (F08): the scene already carries the Δ bracket + idle pulse — a third device stacks the hero zone
   if (!DATA_TYPES.has(sceneType)) return false;
-  if (gt < 2600) return false;           // never during the build
+  if (gt < 2000) return false;           // never during the build
   return true;
 }
 
@@ -131,7 +135,10 @@ export function drawAnnotatorPass(ctx: CanvasRenderingContext2D, spec: Annotator
   // cadence was one event per 4.2s of hold; the market bar (and the
   // rubric's motion-floor check) wants a visible event at least every
   // 2.5s. The hold now annotates on the floor cadence.
-  const HOLD_START = 2600;
+  // FIX-BT7b: HOLD_START 2600 → 2000 — the first annotation lands inside the
+  // market's first-3s window instead of after it (the 2.5s event cadence
+  // measured on the 8s hold windows: pik/checklist means were 6.5/6.9).
+  const HOLD_START = 2000;
   const PERIOD = 2500;
   const DUR = 1200;
   const local = gt - HOLD_START;

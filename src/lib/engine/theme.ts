@@ -1162,14 +1162,17 @@ export function paintBg(
   // building (measured ΔRGB ≥ 6 between families) while the navy identity
   // holds.
   {
+    // FIX-BT8 (dark-on-dark round 2026-12): the family tints rise ~40% —
+    // each stays ≤ 0.063, under the 8% blob-alpha law U13 set — so the
+    // chapter rooms register on phone screens instead of one flat navy.
     const famTint: Record<string, [string, number]> = {
-      market: [PALETTE.gold, 0.045],
-      survey: [PALETTE.up, 0.03],
-      machines: ['#5FA8D3', 0.04],
-      odds: [PALETTE.down, 0.04],
-      debt: [PALETTE.gold, 0.03],
-      charts: [PALETTE.up, 0.035],
-      data: ['#C7CDDD', 0.03],
+      market: [PALETTE.gold, 0.062],
+      survey: [PALETTE.up, 0.042],
+      machines: ['#5FA8D3', 0.056],
+      odds: [PALETTE.down, 0.056],
+      debt: [PALETTE.gold, 0.042],
+      charts: [PALETTE.up, 0.049],
+      data: ['#C7CDDD', 0.042],
     };
     const fam = chapterFamily(washChapter);
     const ft = fam ? famTint[fam] : null;

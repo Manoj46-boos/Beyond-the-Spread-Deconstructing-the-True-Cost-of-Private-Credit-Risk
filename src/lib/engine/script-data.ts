@@ -849,7 +849,12 @@ export const SCRIPT: ChapterSpec[] = [
         scene: P('maturityWall', 'c8-wall', {
           mode: 'build',
           title: 'The maturity schedule — one sample, not the market',
-          hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [495, 640],
+          // FIX-BT6: hostX 300 put the presenter's hip envelope at ~361-406 —
+          // inside the registered maturity-axis band (x >= 370; guard logged
+          // a 36px host⇄axis depth at 17:00). The seat moves to 240: the body
+          // envelope clears the axis band by ~65px, the reach target is
+          // unchanged, and the annotator still fires (|target-seat| > 170).
+          hostSlot: 'left', hostX: 200, hostRig: 1.45, hostTarget: [495, 640],
           caption: '32 public BDCs · $112.2bn principal · as of 31 March 2026',
           bars: [
             { label: '2026', pct: 13, tone: 'gold' },
@@ -864,7 +869,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'That is a meaningful sample. It is not the whole market. And a maturity is not automatically a default.',
         pauseAfter: 600,
-        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 300, hostRig: 1.45, hostTarget: [495, 640], title: '', caption: 'a meaningful sample — not the whole market' }),
+        scene: P('maturityWall', 'c8-wall', { mode: 'sample', hostSlot: 'left', hostX: 200, hostRig: 1.45, hostTarget: [495, 640], title: '', caption: 'a meaningful sample — not the whole market' }),
       },
       {
         vo: 'A healthy borrower may refinance normally. A weaker one may pay a higher spread. Another may need an extension, fresh sponsor equity or a more complicated restructuring. Only a subset may fail.',

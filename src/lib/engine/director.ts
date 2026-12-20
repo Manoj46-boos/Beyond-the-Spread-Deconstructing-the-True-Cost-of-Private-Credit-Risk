@@ -2379,8 +2379,15 @@ function drawReHook(ctx: CanvasRenderingContext2D, chapter: number, btMs: number
   // site — the checklist scene IS the five questions; an overlay repeating
   // one of them on top of the rows was a collision, not a re-hook.
   const cw = 900, chh = 158;
-  const cx = chapter === 10 ? (1920 - cw) / 2 : 960;
-  const cy = chapter === 10 ? 320 : 118;
+  // FIX-BT1 (review round 2026-12): chapter 10's centered seat (510..1410 x
+  // 320..478) plated the ch10 HOST beats' serif quote — the checklist scene
+  // type is suppressed at the call site, so the only ch10 frames the re-hook
+  // can land on are host beats, and the centered seat collided with their
+  // quote column (verified 25:32.5 in the offline harness). Every re-hook
+  // chapter now seats in the certified top-right band (960..1860 x 118..276)
+  // — below the watermark, right of the headline band, above right-host heads.
+  const cx = 960;
+  const cy = 118;
   ctx.save();
   ctx.globalAlpha = a;
   ctx.fillStyle = 'rgba(11,19,38,0.94)';

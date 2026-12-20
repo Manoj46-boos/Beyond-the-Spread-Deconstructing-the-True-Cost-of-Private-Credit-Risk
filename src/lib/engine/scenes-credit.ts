@@ -611,9 +611,14 @@ export function hostScene(g: SceneCtx): void {
     // U-04 mix variant: three mini-bars (senior recoveries gold, junior
     // teal, equity red) drawing up in sequence — the board's own story.
     // UPGRADE C: the bar heights ride the run's own series (vals).
-    if (boardKind === 'mix') {
+    // FIX-BT5 (review round 2026-12): when the beat's own numeric chips own
+    // the chart plane (payoff bars below), the invented 3-bar mix sketch
+    // DREW THROUGH them — two encodings overprinted on c4-host (8:00). The
+    // invented bars now stand down whenever chip bars are present, and run
+    // wider (72px) when they do draw, so the board's chart owns its plane.
+    if (boardKind === 'mix' && chartChips.length === 0) {
       const barCols = [PALETTE.gold, PALETTE.up, PALETTE.down];
-      const bw2 = 44;
+      const bw2 = 72;
       vals.forEach((v, i) => {
         const bx2 = px0 + 26 + i * ((px1 - px0 - 40) / 3);
         const bh2 = (pyBase - pyTop) * v * drawP;
@@ -1321,6 +1326,11 @@ export function letterRevealScene(g: SceneCtx): void {
   // (envL − glyphW/2 − 26). Gate mode keeps its left column but gets the
   // same right-edge clamp so a longer value can never slide under the card.
   const bxRaw = mode === 'gate' ? W * 0.185 : W * 0.55;
+  // FIX-BT4b scope: the gate strip's label end (measured when the strip
+  // draws) feeds the source-tag meta row further down — declared here so
+  // both blocks share it.
+  let gateStripLabelEnd = -1;
+  const stYMeta = H * 0.705 - 12;
   const by = H * 0.42;
   // U8: the numeral lands WITH the brace (after the letter crash); gate
   // mode retimes 420 → 2450, distribution keeps the fast clock.
@@ -1396,6 +1406,7 @@ export function letterRevealScene(g: SceneCtx): void {
       ctx.textAlign = 'left';
       ctx.fillStyle = PALETTE.inkFaint;
       ctx.fillText('requested vs repurchased', stX, stY - 12);
+      gateStripLabelEnd = stX + ctx.measureText('requested vs repurchased').width;
       ctx.globalAlpha = 1;
     }
   }
@@ -1487,7 +1498,17 @@ export function letterRevealScene(g: SceneCtx): void {
   // bottom-left for the film's first ten seconds. The chip moves to the
   // caption-safe lane on the RIGHT side; the strip + label own the left
   // band alone.
-  noteChip(g, 'fund disclosures — dated as filed', 763, null, 'left', 585);
+      // FIX-BT4b (round 2): the source tag joins the strip label on ONE
+      // baseline — "requested vs repurchased · fund disclosures — dated as
+      // filed" reads as a single meta row instead of two 30px lines on a
+      // 16px pitch (the merged-line read at 0:03-0:06). The chip seats at
+      // the label's MEASURED end + 46px, clear of the strip bars below and
+      // the caption band above at every stX state.
+      if (gateStripLabelEnd > 0) {
+        noteChip(g, 'fund disclosures — dated as filed', stYMeta, null, 'left', gateStripLabelEnd + 46);
+      } else {
+        noteChip(g, 'fund disclosures — dated as filed', 763, null, 'left', 585);
+      }
 }
 
 // ── THE CHAIN — Borrower → Loan → Fund → Investor ────────────────────────────
@@ -2933,7 +2954,11 @@ export function upstreamFlowScene(g: SceneCtx): void {
     setFont(ctx, 24, 600, FONT_UI);
     ctx.textAlign = 'center';
     ctx.fillStyle = PALETTE.inkFaint;
-    fitLines(ctx, 'financing costs · management fees · expenses leave here', 250, 2, 24, 600, FONT_UI, 28)
+    // FIX-BT3 (review round 2026-12): the 250px 2-row budget ellipsized the
+    // line to "financing costs · management …" (verified 5:00) — exactly the
+    // costs the narration names. 340px × 3 rows carries the full string
+    // under the fund stage, clear of the row band.
+    fitLines(ctx, 'financing costs · management fees · expenses leave here', 340, 3, 24, 600, FONT_UI, 28)
       .forEach((ln, li) => ctx.fillText(ln, x0 + 2 * gap, y + bh / 2 + 46 + li * 28));
     ctx.strokeStyle = rgba(PALETTE.down, 0.5 * cp);
     ctx.lineWidth = 3;
@@ -4927,8 +4952,24 @@ export function maturityWallScene(g: SceneCtx): void {
     ctx.fillText(b.label, x + bw / 2, captionSafeY(yBase + 42, 30));
     ctx.restore();
   });
-  // the axis row is REGISTERED so the guard owns it against the pill
-  registerRect('maturity-axis', x0 - 20, yBase + 16, bars.length * (bw + 100) - 100, 36, 'content');
+  // the axis row is REGISTERED so the guard owns it against the pill.
+  // FIX-BT6b (round 2): the band registered from x0-20 — 90px of EMPTY floor
+  // left of the first label — and the left-seated presenter's reach envelope
+  // crossed that dead zone (guard: hostBodyHip depth 36px at 17:00). The
+  // band now spans the labels' MEASURED extents only (first glyph left to
+  // last glyph right), so the guard checks real ink against real ink.
+  if (bars.length > 0) {
+    setFont(ctx, 28, 600, FONT_UI);
+    const axisHalf = Math.max(28, ...bars.map((b) => ctx.measureText(String(b.label)).width / 2));
+    registerRect(
+      'maturity-axis',
+      x0 + bw / 2 - axisHalf,
+      yBase + 16,
+      (bars.length - 1) * (bw + 100) + 2 * axisHalf,
+      36,
+      'content',
+    );
+  }
 
   // the 37% callout — MARKET VISUAL REVIEW D3: the bigLabel drew at a
   // fixed width and clipped the frame edge ("matures 2026-202…"). It now
@@ -6030,7 +6071,11 @@ export function checklistScene(g: SceneCtx): void {
     // clamped inside the safe frame.
     const hostIsRight = ((s.hostSlot as string) === 'right');
     const panelX = hostIsRight
-      ? Math.max(110, cx - 410)
+      // FIX-BT2 (review round 2026-12): the old floor (110) let the plate
+      // enter the top-left watermark band — the evidence chip printed over
+      // "BEYOND THE SPREAD" at 25:30 (guard: depth 46px). 360 = clear of the
+      // watermark's right edge with 30px of air.
+      ? Math.max(360, cx - 410)
       // REVIEW FIX (F-30): the pinned panel's own right edge sat AT the
       // frame edge — its evidence chip text cut mid-word at x1920 under the
       // beat camera (rendered 24:30). 60px of pinned-space margin.
@@ -6044,7 +6089,9 @@ export function checklistScene(g: SceneCtx): void {
     // U-REVIEW F9.3 note: the shipped head-room (cy-236 / bottom cy-12)
     // let the panel's chip collide with the card header on the five-mode
     // beat — the bottom now holds 36px clear of the card's top edge.
-    const panelY = Math.max(cy - 260, minYDesign, 96);
+    // FIX-BT2b: the design-space floor rises 96 → 132 so the plate's top
+    // edge can never enter the watermark's 92px face band at any camera.
+    const panelY = Math.max(cy - 260, minYDesign, 132);
     const panelH = Math.max(120, Math.min(224, cy - 36 - panelY));
     // U5 (review — THE 89s STAGE HOLD): the worked example SWAPS with a
     // directional slide per question (each new question is a new framing),
@@ -6056,7 +6103,21 @@ export function checklistScene(g: SceneCtx): void {
       ctx.save();
       ctx.translate(slide, 0);
       ctx.globalAlpha = 1 - (1 - easeOutCubic(clamp01((g.beatT - 150) / 500))) * 0.35;
+    // FIX-BT2c (round 2 — the plate that cannot fit stands down): the plate
+    // grows UPWARD from the card's bottom edge (yEff = bottom − neededH).
+    // Under this beat's camera the band between the chrome floor (screen 96,
+    // below the watermark) and the card top can be narrower than the plate's
+    // own compact need (~175px) — growth then plated the watermark band
+    // (guard: worked-example depth 46px at 25:30, rect top at screen −17).
+    // When the band cannot carry the plate, the plate stands down for that
+    // beat: the checklist rows below carry the same figures, so nothing is
+    // lost — 'shrink, never crop' taken to its conclusion.
+    const camM2 = ctx.getTransform();
+    const cardTopScreen = camM2.a * cy + camM2.f;
+    const bandOK = cardTopScreen - 96 >= 175;
+    if (bandOK) {
       drawWorkedExample(g, panelX, panelY, 380, panelH, items.length - 1);
+    }
       ctx.restore();
     }
     // the answered-progress strip — five cells in the header band, RIGHT

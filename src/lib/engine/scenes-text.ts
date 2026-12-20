@@ -1508,7 +1508,16 @@ export function commentPromptScene(g: SceneCtx): void {
     // top edge (y−34) straight onto the wrapped sub's second line (its
     // descenders reach ~0.47H), printing the comment card THROUGH the sub's
     // tail. The rows drop below the sub's wrap envelope: no shared pixels.
-    const y = H * (0.505 + row * 0.14) + Math.cos(t / 1100 + i) * 10;
+    // F16b-R2 (review round 2 — THE DIMMED CHIP TOUCH): row 1 at 0.645H put
+    // its pill's bottom border (y+28, ±1.25 stroke, bob ±10) at/under the
+    // answered chip's top border (0.66H, −1 stroke) — zero clearance, the
+    // borders intersect under the 27:00 camera push. The row pitch narrows
+    // 0.14 → 0.10 (row 1 → 0.605H): worst-case border air = 0.66H −
+    // (0.605H + 10 + 29.25) ≈ 19px ≥ 14 at any bob phase and camera scale,
+    // the tail (y+44 ≤ 0.605H+54) clears the chip top (0.66H) again —
+    // F13's "below the bubble rows' tails" invariant restored — and the
+    // row-0/row-1 pill gap keeps ≥23px at adverse bob phases.
+    const y = H * (0.505 + row * 0.10) + Math.cos(t / 1100 + i) * 10;
     const toneCol = i % 2 ? PALETTE.up : PALETTE.gold;
     ctx.save();
     ctx.globalAlpha = bp * 0.95;
@@ -1631,7 +1640,21 @@ export function commentPromptScene(g: SceneCtx): void {
     // the HOST moves with the card (their relative offset is the design:
     // the fist grips the card's left edge) — the composition translates,
     // never re-stacks.
-    var hostAdj = adj;
+    // ROUND-3 FIX (reviewer-verified edge clip @1624400ms — guard log
+    // `edge stickman@1578,686 depth 11px`): hostAdj carried the card's
+    // shift with the SIGN INVERTED. The F16 clamp moves the card LEFT
+    // (adj < 0), so `hostAdj = adj` moved the host RIGHT — off his card
+    // and toward the frame edge (the designed 100px grip offset collapsed
+    // to 100 + 2·adj ≈ 19px at the beat's 1.148 push; the contact solve
+    // then dragged the body and its registered stickman@ feet band to
+    // screen x 1921 — 11px past the 1910 safe edge). hostAdj = -adj makes
+    // the host follow the card by the SAME delta: the grip keeps the
+    // designed 100px offset at every camera state, and the body envelope's
+    // right edge now rides 26 design-px INSIDE the card's clamped right
+    // edge (card right ≤ 1880 screen ⇒ band right ≤ 1880 − 26·scale — the
+    // edge rule can never fire). At rest (adj = 0) the rendering is
+    // byte-identical.
+    var hostAdj = -adj;
   }
   // PART-3 R2 (F-06 — THE TRUNCATED COMMENT): the held card grew 140×96 →
   // 190×118 and the text shrinks-then-fits across 4 rows — the longest

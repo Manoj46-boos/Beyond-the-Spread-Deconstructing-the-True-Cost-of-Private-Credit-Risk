@@ -84,9 +84,18 @@ const chapter = arg('chapter');
 // R2 (retention cut): `--cut` assembles the opt-in 15-17 min cut
 // (CUT_DROP_BEATS skipped); the default master keeps the repo's length.
 const cut = process.argv.includes('--cut');
+// FIX-BT10 (supersample, review round 2026-12): `--ss N` renders at Nx the
+// master grid and lets ffmpeg downscale with lanczos — hairline ink edges
+// stop shimmering at 1080p. Default 1 (the shipped 0.6-0.7 s/frame budget);
+// 2 costs ~2.2x frame time, so it is an opt-in quality flag.
+const SS = Math.max(1, Number(arg('ss', 1)) || 1);
+if (SS !== 1) console.log(`supersample: ${SS}x (${1920 * SS}x${1080 * SS} → lanczos 1920x1080)`);
 // R10 (delivery gate): `--gate` samples frames during the render pass and
 // runs the feed check (320px twin: background share, luminance variance)
-// — a transcode/render regression fails the run with exit 1.
+// — a transcode/render regression fails the run with exit 1. FIX-BT9: the
+// gate now ALSO hard-fails on collision-guard violations (host-on-text,
+// text-on-text, off-canvas) — the classes that shipped as advisory log
+// lines before. --lenient downgrades both to warnings.
 const gate = process.argv.includes('--gate');
 
 // the voice manifest: real Edge-TTS word timings when provided (or when
@@ -132,7 +141,7 @@ if (chapter !== undefined) {
   console.log(`chapter ${chapter} "${ch.title}": ${fromS.toFixed(1)}s → ${toS.toFixed(1)}s`);
 }
 console.log(`timeline: ${(tl.durationMs / 60000).toFixed(1)} min · ${tl.beats.length} beats · ${tl.totalFrames} frames${cut ? ' (CUT)' : ''}`);
-const W = 1920, H = 1080;
+const W = 1920 * SS, H = 1080 * SS;
 const canvas = createCanvas(W, H);
 const ctx = canvas.getContext('2d');
 ctx.imageSmoothingQuality = 'high';
@@ -350,6 +359,9 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
       gateStats.push({ f, fgPct, std });
     }
     fs.writeFileSync(fp, canvas.toBuffer('image/png'));
+    // FIX-BT9: accumulate this frame's collision-guard violations (the
+    // per-frame reset happens inside drawFrame when the guard is enabled).
+    guardViolations += (guard.collisionGuard.violations || []).length;
     // U-6 pacing sample: 4x per second, 480x270 twin, mean abs luminance diff
     if (f % pacingEvery === 0) {
       pSmallCtx.drawImage(canvas, 0, 0, 480, 270);
@@ -408,9 +420,27 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
     console.log(`GATE ${pass ? 'PASS' : 'FAIL'}: min foreground ${worst ? worst.fgPct.toFixed(1) : '?'}% (frame ${worst?.f}), min lum-std ${worstStd ? worstStd.std.toFixed(1) : '?'} (frame ${worstStd?.f}) over ${gateStats.length} samples`);
     if (!pass) process.exitCode = 1;
   }
+  // FIX-BT9 (guard hard-fail on the frames path): the raw (--raw) path has
+  // had the blocking GUARD GATE since the ship-gate round; the default
+  // frames path only logged. The same verdict runs here now — collision
+  // violations fail the run (exit 1) unless GUARD_WARN_ONLY=1 or --lenient.
+  if (GUARD_ON && guardViolations > 0) {
+    const msg = `GUARD GATE: ${guardViolations} collision violation(s) on the frames path`;
+    if (process.env.GUARD_WARN_ONLY === '1' || process.argv.includes('--lenient')) {
+      console.warn(`GUARD GATE WARN-ONLY: ${msg}`);
+    } else {
+      console.error(msg);
+      console.error('GUARD GATE FAIL — fix the collision or set GUARD_WARN_ONLY=1 to ship with the warning.');
+      process.exitCode = 1;
+    }
+  } else {
+    console.log(`guard gate: 0 collision violations across ${n} frames ✓`);
+  }
   // encode — image2 demuxer over the numbered files (start_number matches
   // the span so a mid-film chunk encodes with the right timestamps)
-  const vf = shortMode ? 'scale=1080:1920' : 'scale=1920:1080';
+  const vf = shortMode
+    ? 'scale=1080:1920'
+    : (SS > 1 ? 'scale=1920:1080:flags=lanczos' : 'scale=1920:1080');
   const ff = spawn('ffmpeg', [
     '-y', '-framerate', String(FPS), '-start_number', String(f0),
     '-i', path.join(framesDir, 'f_%06d.png'),
