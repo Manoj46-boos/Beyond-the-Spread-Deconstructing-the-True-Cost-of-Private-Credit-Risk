@@ -31,6 +31,7 @@
 import { PALETTE, rgba, roundRect, setFont, FONT_UI, FONT_DISPLAY, captionSafeY, fitLines } from './theme';
 import { clamp01 } from './easing';
 import { registerFixed } from './collision';
+import { sceneIdlePulse } from './scenes-credit';
 
 export interface DotPayoff {
   gold?: number;
@@ -82,25 +83,38 @@ export function drawDotPayoffFixed(
   // declare no kind now render the DESIGNED segmented stack (two segments,
   // values printed inside their own fills); the dot field survives only for
   // beats that explicitly ask for kind 'dots'.
+  // FLW-03 (Visual Systems Review — ONE FACT, ONE ENCODING): the default
+  // conversion built a second "in total" bar even when the payoff says
+  // ALL of the total (the 26:40 frame printed "5 of 5" + "5" + a tick
+  // reading "in total 5" — three encodings of one fact). When gold equals
+  // the total, the payoff renders as ONE bar whose badge reads the
+  // part-whole fraction; the "in total" bar and the tick's duplicate text
+  // retire. The tick mark + drop line survive (the rule stays connected to
+  // the chart); its text prints only when totalDisp adds a real unit.
+  const allOfTotal = goldN === totalDots && goldN > 0;
   if (!payoff.kind && payoff.bars == null) {
     payoff = {
       ...payoff,
       kind: 'bars',
-      bars: [
-        // F12 (review — THE SLICED EVIDENCE LINE): the default conversion
-        // truncated the label at 18 chars — "of 53 defaulting i…" was a
-        // hard slice, not a clip. The full label carries; the bar-row
-        // draw wraps it (below).
-        // F-MG-2: the derived gold bar may carry a display override
-        // ('≈0' — a zero-value bar must not print a phantom '1').
-        { label: label || 'the few that matter', v: Math.max(1, goldN), disp: payoff.goldDisp },
-        // F-QC-2 (review round 1 — THE INFLATED TOTAL): `Math.max(totalDots,
-        // goldN + 1)` silently rewrote a declared total upward — the
-        // five-question payoff (total 5, gold 5) rendered "5 of 6" / "6" /
-        // "in total 5" on the recap statement (26:38). The total bar now
-        // prints the DECLARED total, and never less than the gold value.
-        { label: 'in total', v: Math.max(totalDots, goldN) },
-      ],
+      bars: allOfTotal
+        ? [
+            { label: label || 'the few that matter', v: Math.max(1, goldN), disp: payoff.goldDisp },
+          ]
+        : [
+            // F12 (review — THE SLICED EVIDENCE LINE): the default conversion
+            // truncated the label at 18 chars — "of 53 defaulting i…" was a
+            // hard slice, not a clip. The full label carries; the bar-row
+            // draw wraps it (below).
+            // F-MG-2: the derived gold bar may carry a display override
+            // ('≈0' — a zero-value bar must not print a phantom '1').
+            { label: label || 'the few that matter', v: Math.max(1, goldN), disp: payoff.goldDisp },
+            // F-QC-2 (review round 1 — THE INFLATED TOTAL): `Math.max(totalDots,
+            // goldN + 1)` silently rewrote a declared total upward — the
+            // five-question payoff (total 5, gold 5) rendered "5 of 6" / "6" /
+            // "in total 5" on the recap statement (26:38). The total bar now
+            // prints the DECLARED total, and never less than the gold value.
+            { label: 'in total', v: Math.max(totalDots, goldN) },
+          ],
     };
   }
 
@@ -191,13 +205,15 @@ export function drawDotPayoffFixed(
       // unit mismatch — "10 of 5" (c1, 0:31) or "9 of 1.9" (c7, 14:36)
       // pairs a count with a $bn figure and reads as a wrong number.
       const whole = (v: number) => Number.isInteger(v) && v >= 1;
-      const partWhole = i === 0 && bars.length === 2
-        && whole(b.v) && whole(bars[1].v) && b.v <= bars[1].v;
+      // FLW-03: the part-whole badge also serves the single all-of-total bar
+      // ("5 of 5" on one bar — no second bar, no duplicate tick text).
+      const partWhole = i === 0 && whole(b.v) && whole(totalDots) && b.v <= totalDots
+        && (bars.length === 1 || (bars.length === 2 && bars[1].label === 'in total'));
       // F-MG-2 (review round 1 — UNIT-LESS BADGES): a bare "9" / "1.9" on a
       // bar whose unit story lives only in a sub-label reads as decoration
       // at feed scale. A bar may now declare `disp` — the verbatim figure
       // with its unit ($9bn+, 1.9, 5) — and the badge prints it verbatim.
-      const vText = b.disp ?? (partWhole ? `${b.v} of ${bars[1].v}` : String(b.v));
+      const vText = b.disp ?? (partWhole ? `${b.v} of ${bars.length === 2 ? bars[1].v : totalDots}` : String(b.v));
       setFont(ctx, i === 0 && bars.length === 2 ? 30 : 36, 700, FONT_UI);
       ctx.textAlign = 'center';
       if (bh > 110) {
@@ -227,13 +243,35 @@ export function drawDotPayoffFixed(
       });
     });
     ctx.restore();
-    registerFixed('payoff-bars', bandX0 - 10, baseYb - barMax - 34, span + 20, baseYb - (baseYb - barMax - 34) + 110);
+    // BUG-REP (Visual Systems Review — THE HOLD NEVER FREEZES): statement
+    // payoff bars landed once and sat still for the rest of a 10-14s hold
+    // (the film's most repetitive class — 60-80% of frames measured
+    // near-static). The film's own U2 idle-pulse grammar now breathes a
+    // hairline gold frame around the payoff band on a 5.2s loop, so every
+    // statement hold shows a visible change well inside the market's 3-5s
+    // event bar. Pure function of t — scrub-safe.
+    // BUG-ST companion: the register + the pulse scope to the DRAWN bars'
+    // extent — the old full-band register (190..1250) reached 106px under a
+    // statement host's body envelope at 9:20 (hostBody ⇄ payoff-bars,
+    // depth 20-60) while the drawn bars end ~1155.
+    const lastCx = bandX0 + slotW * (bars.length - 0.5);
+    const bandRight = lastCx + barW / 2 + 14;
+    const bandDrawnW = bandRight - bandX0;
+    // Review round 2: the pulse frame only draws once every bar has landed —
+    // mid-build it read as an empty outlined box floating under the statement.
+    if (t > 2400) {
+      sceneIdlePulse(ctx, { x: bandX0 + bandDrawnW / 2, y: baseYb - barMax / 2 - 17 },
+        bandDrawnW, barMax + 34, t, 3);
+    }
+    registerFixed('payoff-bars', bandX0 - 10, baseYb - barMax - 34, bandDrawnW + 10, baseYb - (baseYb - barMax - 34) + 110);
     // REVIEW FIX (F-09/U-06 — THE LABELLED TICK): the statement's gold rule
     // now carries a tick at the TOTAL bar's centre with a drop line to the
     // bar head and the film's own count printed beside it — the comparison
     // line and the chart are one mechanism, not two overlapping graphics.
     {
-      const totalCx = Math.min(190 + 525 * 1.5, 1240);
+      // FLW-03 companion: the tick rides the LAST drawn bar's centre — the
+      // single all-of-total bar's centre, not the hard-coded two-bar slot.
+      const totalCx = lastCx;
       const tickY = H * 0.560;
       ctx.save();
       ctx.strokeStyle = rgba(PALETTE.gold, 0.9);
@@ -249,8 +287,12 @@ export function drawDotPayoffFixed(
       ctx.stroke();
       setFont(ctx, 30, 700, FONT_UI);
       ctx.textAlign = 'left';
-      ctx.fillStyle = PALETTE.goldDisplay;
-      ctx.fillText(payoff.totalDisp ?? `in total ${Math.round(totalDots)}`, totalCx + 12, tickY - 12);
+      // FLW-03: the tick's text prints only when totalDisp adds a unit the
+      // bars don't already carry — the derived "in total N" duplicate retired.
+      if (payoff.totalDisp) {
+        ctx.fillStyle = PALETTE.goldDisplay;
+        ctx.fillText(payoff.totalDisp, totalCx + 12, tickY - 12);
+      }
       ctx.restore();
     }
     return;

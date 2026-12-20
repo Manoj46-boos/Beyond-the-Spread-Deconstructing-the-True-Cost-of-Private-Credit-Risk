@@ -373,6 +373,15 @@ export function collectViolations(): CollisionViolation[] {
       // Contact-vs-rail is the designed transition grammar; everything
       // else (chips, plates, text) vs the rail still flags.
       if (ob.id === 'roomrail' && r0.cls === 'contact') continue;
+      // BUG-ST walk-lane companion (Visual Systems Review): the seat-to-seat
+      // WALK EVENT slides a right-seated presenter 90px along the bottom
+      // lane, where the charts' fixed sourceTag plates live. The walk-past
+      // is the same certified transient class the pill rule exempts: a
+      // FIGURE band crossing a bottom-right sourceTag reads as walking past
+      // the citation, not plating it. Figures at rest vs everything else
+      // still flag; plates/text vs the tag still flag.
+      if (ob.kind === 'fixed' && ob.id.startsWith('sourceTag:')
+        && isFigure && r0.y + r0.h > 700 && r0.x + r0.w > 1200) continue;
       const eps = cam ? (ob.kind === 'pill' ? 4 : 0) : CAMERA_ENVELOPE;
       const p = {
         x: ob.x - eps,

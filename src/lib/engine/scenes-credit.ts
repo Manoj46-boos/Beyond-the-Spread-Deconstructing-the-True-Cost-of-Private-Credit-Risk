@@ -23,7 +23,7 @@ import { Stickman, POSES, walkIn, accentPulse, nodPulse, blendPose } from './sti
 import { drawStickmanV2, talkAt, setFigurePalette } from './stickman-v2';
 import { subjectHalo, floatCoins, drawK3D, camState, setFontEff } from './effects';
 import { sceneTitle, statCard, wrapText } from './charts';
-import { registerRect, registerFixed, declareHostContact } from './collision';
+import { registerRect, registerFixed, declareHostContact, guardRects } from './collision';
 import { autoStep, subPulseK } from './retention-subpulse';
 import { frameContext, seatSafeX, hostTorsoMargin } from './composition';
 // PREMIUM FIX PACK F1/F3: camera-safe quote span + camera-safe row origin.
@@ -148,6 +148,20 @@ function seamRule(g: SceneCtx, x: number, y: number, w: number, text = ''): void
 }
 function seamPulse(g: SceneCtx, cx: number, cy: number, r: number): void {
   if (g.seamEvent !== 'pulse') return;
+  // FLW-14 (Visual Systems Review — THE RING NEVER CROSSES INK): the seam
+  // pulse drew a r≈230 gold ring centered on the scene's hero anchor — at
+  // 25:00 the checklist ring crossed the card's question rows and the
+  // "4/5 answered" chip. The ring now tests its own bbox against the
+  // frame's registered content rects (the same ledger the annotator uses):
+  // if it would cross any text-bearing rect, the ring STANDS DOWN — the
+  // seam beat keeps its timing, the ink keeps its lane.
+  const ringHit = guardRects().some((rc) => {
+    if (rc.cls === 'host' || rc.cls === 'contact') return false;
+    if (rc.id === 'host-overlay' || rc.id === 'slot-carry') return false;
+    return !(cx + r < rc.x || rc.x + rc.w < cx - r
+      || cy + r < rc.y || rc.y + rc.h < cy - r);
+  });
+  if (ringHit) return;
   // A11: group clock, same law as seamRule.
   const p = clamp01((g.p * g.d) / 560);
   if (p <= 0 || p >= 1) return;
@@ -176,7 +190,7 @@ function screenSafeRight(ctx: CanvasRenderingContext2D, screenX = 1856): number 
  *  U-REVIEW F10.3: `side` 'right' seats the chip in the bottom-right corner —
  *  the shipped left seat put the Banker identity chip ON the left-staged
  *  host's feet at 16:00/18:10/21:42. */
-function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: string | null = null, side: 'left' | 'right' = 'left'): void {
+function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: string | null = null, side: 'left' | 'right' = 'left', xAt?: number): void {
   if (!text) return;
   const ctx = g.ctx;
   // PART-3 R2 (F-01): the chip is reading text — camera-compensated x so
@@ -188,9 +202,12 @@ function noteChip(g: SceneCtx, text: string, y = captionSafeY(972, 30), tone: st
   const noteFs = SETFONT_FLOOR; // F-08: aligned with the floor — no clamp
   setFont(ctx, noteFs, 600, FONT_UI);
   const twR = ctx.measureText(text).width;
-  const x = side === 'right'
+  // BUG-ST: an explicit xAt seats the chip in a MEASURED free rect (the
+  // cold open's chip sits below the letter, right of the strip lane, left
+  // of the host's body envelope — the only band every nearby element clears).
+  const x = xAt ?? (side === 'right'
     ? screenSafeRight(ctx, g.W - 96) - twR - 28
-    : keepOnScreenX(110, 90);
+    : keepOnScreenX(110, 90));
   ctx.save();
   ctx.globalAlpha = 0.85 * clamp01(g.t / 380);
   ctx.fillStyle = rgba(PALETTE.shadow, 0.55);
@@ -263,7 +280,7 @@ function sheenSweep(
 // around the scene's hero object on a 5.2s loop — pure function of t, so the
 // scrub-deterministic render path is untouched and every frozen scene now
 // shows a visible change every second (the market's pattern-interrupt bar).
-function sceneIdlePulse(
+export function sceneIdlePulse(
   ctx: CanvasRenderingContext2D,
   anchor: { x: number; y: number },
   w: number,
@@ -630,7 +647,16 @@ export function hostScene(g: SceneCtx): void {
         // PANEL-FIX R3 (B1): the bar carries only its VALUE (inside the
         // head when tall) — the labels live in the restored bottom chip
         // band, so a bar label and a chip can never overprint again.
-        setFont(ctx, 30, 700, FONT_UI);
+        // FLW-16 round 2 (independent reviewer — the value straddled the
+        // tile): the board bar's value shrink-FITS its own bar width
+        // (floor 15, the miniature-card register) — "32 / $112bn" at a
+        // fixed 30px ran ~40px past the 170px tile on both c8 beats.
+        let vFs2 = 30;
+        ctx.font = `700 ${vFs2}px Inter, sans-serif`; // miniature register: direct font, like the held card
+        while (vFs2 > 15 && ctx.measureText(String(c.big)).width > bwC - 16) {
+          vFs2 -= 1;
+          ctx.font = `700 ${vFs2}px Inter, sans-serif`;
+        }
         ctx.textAlign = 'center';
         if (bhC > 52) {
           ctx.fillStyle = ci === 0 ? '#1F1600' : '#FFFFFF';
@@ -673,7 +699,13 @@ export function hostScene(g: SceneCtx): void {
       // c2-host / c7-host / c8-host). The band is a MINIATURE surface: it
       // uses the same direct-ctx.font exception the held stat card already
       // uses (stickman-v2 holdCardData), with measured shrink-then-fit.
-      const chipY = consoleY + consoleH - 84; // VFX-R2b (F05): the cell insets 10px above the board's bottom border
+      // FLW-13 (Visual Systems Review — THE CHIP'S TWO LANES): the value
+      // (26px serif, baseline +25) and the 30px label rows (baseline +46,
+      // +78) shared one 74px cell — row 1 printed THROUGH the value on
+      // every two-chip host beat (verified 4:00). The cell is 92px tall
+      // with three disjoint lanes: value +24, label rows +52 / +84, and
+      // the cell keeps its 10px inset above the board's bottom border.
+      const chipY = consoleY + consoleH - 102;
       const shown = bandSrc.slice(0, 2);
       shown.forEach((c, ci) => {
         const cxc = consoleX + 24 + ci * ((consoleW - 48) / shown.length);
@@ -681,21 +713,21 @@ export function hostScene(g: SceneCtx): void {
         if (cp2 <= 0) return;
         ctx.globalAlpha = op * cp2;
         const cellW = Math.max((consoleW - 48) / shown.length - 14, 150);
-        const cellH = 74;
+        const cellH = 92;
         ctx.fillStyle = rgba(TONE(c.tone ?? 'gold').main, 0.16);
         roundRect(ctx, cxc, chipY, cellW, cellH, 10);
         ctx.fill();
         ctx.textAlign = 'left';
-        // the value — 22px display serif, shrink-to-fit the cell (direct
+        // the value — 26px display serif, shrink-to-fit the cell (direct
         // font: the SETFONT_FLOOR would inflate it past the cell)
         let vFs = 26;
         ctx.font = `700 ${vFs}px Fraunces, Georgia, serif`;
-        while (vFs > 26 && ctx.measureText(c.big).width > cellW - 24) {
+        while (vFs > 18 && ctx.measureText(c.big).width > cellW - 24) {
           vFs -= 1;
           ctx.font = `700 ${vFs}px Fraunces, Georgia, serif`;
         }
         ctx.fillStyle = TONE(c.tone ?? 'gold').vivid;
-        ctx.fillText(c.big, cxc + 12, chipY + 25);
+        ctx.fillText(c.big, cxc + 12, chipY + 24);
         // the label — 14px UI on a 19px pitch, two rows, measured wrap
         // REVIEW FIX E9 (sub-floor type): the board band labels shipped at a
         // direct 14px ctx.font (below the 30px setFont floor, invisible at
@@ -741,7 +773,7 @@ export function hostScene(g: SceneCtx): void {
           }
           wrapped.rows[1] = r2 + '…';
         }
-        wrapped.rows.forEach((ln, li2) => ctx.fillText(ln, cxc + 12, chipY + 46 + li2 * labPitch));
+        wrapped.rows.forEach((ln, li2) => ctx.fillText(ln, cxc + 12, chipY + 52 + li2 * labPitch));
       });
       ctx.globalAlpha = op;
     }
@@ -1109,9 +1141,13 @@ export function letterRevealScene(g: SceneCtx): void {
     ctx.fillStyle = i === rows.length - 1 ? '#8F6E12' : '#23251E';
     ctx.fillText(big, lx + 48, ry);
     if (sub) {
-      setFont(ctx, 22, 400, FONT_UI);
+      // FLW-18: the strip's sub declared 22px — the 30px floor silently
+      // raised it, and at 30px its glyph tops grazed the 44px figure's
+      // descenders on the row above. The size is now declared at its real
+      // register (30) and the baseline drops 4px to keep the lanes apart.
+      setFont(ctx, 30, 400, FONT_UI);
       ctx.fillStyle = '#6E6E5E';
-      ctx.fillText(sub, lx + 48, ry + 30);
+      ctx.fillText(sub, lx + 48, ry + 34);
     }
     ctx.restore();
     ry += sub ? 104 : 66;
@@ -1182,7 +1218,14 @@ export function letterRevealScene(g: SceneCtx): void {
   // 0.74H — head top ≈ y208 design, clear of the 92px watermark band at
   // every certified camera state. (drawStickmanV2's vertical content floor
   // is the generic guarantee for every other hero staging.)
-  drawStickmanV2(ctx, hostXg, H * 0.74, 2.55, t, {
+  // BUG-ST (Visual Systems Review — THE FEET IN THE PILL): rig 2.55 at
+  // 0.74H put the feet band at 768..891 — the guard measured hostBodyHip
+  // ⇄ caption-pill at 51-60px depth for the whole cold open (0:01-0:09).
+  // The figure's full span is 328·rig (292 head + 36 feet band), so the
+  // free band (watermark 100 .. pill 788) caps the rig at 1.95 with the
+  // ground at 0.665H: feet band ends at 788, head top 149 clears the
+  // watermark at rest, and the transition windows are guard-exempt.
+  drawStickmanV2(ctx, hostXg, H * 0.665, 1.95, t, {
       pose: facePose2,
       alpha: 1,
       look: -0.55,
@@ -1240,7 +1283,9 @@ export function letterRevealScene(g: SceneCtx): void {
       const seatD = keepOnScreenX(1270, 160);
       const walkD = walkIn(t, W + 100, seatD, 700, arrive, 1.42);
       const pose = walkD.walking ? walkD.pose : arrive;
-      drawStickmanV2(ctx, walkD.x, H * 0.74, 1.42, t, {
+      // BUG-ST companion: the walk host's ground rises to 0.682H so the
+      // rig-1.42 feet band (ground ± 36·rig) ends above the 788 caption line.
+      drawStickmanV2(ctx, walkD.x, H * 0.682, 1.42, t, {
         pose,
         alpha: Math.max(0.85, hp),
         look: -0.6,
@@ -1395,7 +1440,11 @@ export function letterRevealScene(g: SceneCtx): void {
       // chip's lane (768). The label now lives INSIDE the plate (the
       // report's fold-into-the-plate option): the stamp carries its own
       // caption, the chip owns its lane, ~60px clearance.
-      ctx.translate(mode === 'gate' ? W * 0.185 : W * 0.72, H * 0.615);
+      ctx.translate(mode === 'gate' ? W * 0.185 : W * 0.72, H * 0.595);
+      // FLW-05 companion: the plate raises one step (664 → 628) so its
+      // bottom edge (~679) clears the proportion strip label's top (~722)
+      // with 40px of air — the plate and the strip label shared 11px in the
+      // old stack.
       // INDEPENDENT-AUDIT FIX (F-08 — THE PLATE KISSED THE PAPER): the
       // −0.10 rad swing carried the widened plate's top-right corner onto
       // the letter paper's bottom-left. A gentler −0.065 plus the seat
@@ -1406,7 +1455,7 @@ export function letterRevealScene(g: SceneCtx): void {
       // smaller sizes back up — a shrink loop can never win), so the PLATE
       // widens to the measured label instead: the label lives inside the
       // border at the feed-legal size, on both axes.
-      setFont(ctx, 24, 600, FONT_UI);
+      setFont(ctx, 30, 600, FONT_UI); // FLW-18: declare at the real floor register
       const labW2 = ctx.measureText(stamp.label).width;
       const plateW = Math.max(340, labW2 + 72);
       ctx.strokeStyle = PALETTE.gold;
@@ -1422,7 +1471,7 @@ export function letterRevealScene(g: SceneCtx): void {
       // numeral — a ~930px serif on a plate measured for 26px Inter, so the
       // label overflowed the frame's left edge in the film's first 10
       // seconds ("und agreed to repurchas"). The label re-sets its own font.
-      setFont(ctx, 24, 600, FONT_UI);
+      setFont(ctx, 30, 600, FONT_UI);
       ctx.fillStyle = PALETTE.inkSoft;
       ctx.fillText(stamp.label, 0, 38);
       ctx.restore();
@@ -1432,13 +1481,13 @@ export function letterRevealScene(g: SceneCtx): void {
   // (MARKET REVIEW A2 z-split — the figure draws first, the glyphs
   // occlude the press).
   headline(g, mode === 'distribution' ? 'The distribution rate' : 'The gate', 110, 190);
-  // F-14 (audit): the tag rode the default caption-safe y and crowded the
-  // caption pill (and the stamp block above it). It now owns its own lane
-  // at y 768 — 32px clear of the stamp label above, 80px clear of the
-  // two-row pill top, and (as a registered rect) the pill yields around it
-  // horizontally; the position also clears the caption-clearance band
-  // (content must end above y 788).
-  noteChip(g, 'fund disclosures — dated as filed', 768);
+  // FLW-05 (Visual Systems Review — THE COLD-OPEN TRIPLE STACK): the chip's
+  // explicit y 768 sat exactly on the proportion strip's band (761-787) and
+  // its label lane (749) — three layers printed through each other at
+  // bottom-left for the film's first ten seconds. The chip moves to the
+  // caption-safe lane on the RIGHT side; the strip + label own the left
+  // band alone.
+  noteChip(g, 'fund disclosures — dated as filed', 763, null, 'left', 585);
 }
 
 // ── THE CHAIN — Borrower → Loan → Fund → Investor ────────────────────────────
@@ -1548,26 +1597,22 @@ export function chainFlowScene(g: SceneCtx): void {
   // hostTarget then kisses the card's right edge instead of crossing it.
   const hostXc = (s.hostX as number | undefined) ?? null;
   const hostRigC = slotRig((s.hostRig as number | undefined) ?? 1.5);
-  const cardW = 250, cardH = 226;
+  const cardW = 205, cardH = 226; // FLW-07: the narrower card lets the cascade clear the walked host envelope
   let x0 = W / 2 - ((n - 1) * stepX) / 2;
-  // PART-2 FIX (F-04 FOLLOW-UP): the clearance shift ran on even seams only —
-  // with the mirror retired, ODD runs kept the un-shifted x0 and the host's
-  // body/briefcase plated the 04 card (panel-flagged). The shift now runs on
-  // every run with a declared host seat.
+  // FLW-07 (Visual Systems Review — THE BRIEFCASE ON THE CARD): the cascade
+  // reserved 110·rig of host envelope while the guard's registered body
+  // envelope is 122·rig (+24 edge band), and the seat-to-seat WALK EVENT
+  // slides a right-seated presenter 90px TOWARD the cards mid-hold — the
+  // 25:50 frame measured hostBodyHip ⇄ chain-node-3 at 25-32px. The
+  // clearance now reserves the guard envelope against the walked seat.
   if (hostXc != null) {
-    // PART-2 (F-04 round-2): the margin grows 24 -> 90 — the briefcase swing
-    // still clipped the 04 label at 24px (panel round-2).
-    const limit = hostXc - 110 * hostRigC - (n - 1) * stepX - cardW / 2 - 90;
-    // REVIEW FIX EC-1 (THE LEFT-EDGE LABEL, ROUND 2): the pair render proved
-    // the clip is the CAMERA (exit truck + drift + scale 1.29), not the
-    // cascade seat — node 1's card needs x0 ≥ ~500 so its label survives the
-    // worst certified camera state. The seat floor rises 236 → 500 and the
-    // pitch compresses (min 265) so the LAST card keeps its 90px host
-    // clearance — both ends hold.
+    const envHalf = 122 * hostRigC + 24;
+    const hostCenterWorst = hostXc - 90; // the walk event's worst case (right seat walks left)
+    const limit = hostCenterWorst - envHalf - (n - 1) * stepX - cardW / 2 - 24;
     if (x0 > limit) x0 = Math.max(500, limit);
-    if (x0 + (n - 1) * stepX + cardW / 2 > hostXc - 110 * hostRigC - 90) {
-      const availPitch = (hostXc - 110 * hostRigC - 90 - cardW / 2 - x0) / (n - 1);
-      stepX = Math.max(265, Math.min(stepX, availPitch));
+    if (x0 + (n - 1) * stepX + cardW / 2 > hostCenterWorst - envHalf - 24) {
+      const availPitch = (hostCenterWorst - envHalf - 24 - cardW / 2 - x0) / (n - 1);
+      stepX = Math.max(225, Math.min(stepX, availPitch));
     }
   }
   const y0 = H * (g.seamIdx % 2 === 1 ? 0.385 : 0.415);
@@ -1591,7 +1636,7 @@ export function chainFlowScene(g: SceneCtx): void {
       // VFX-PATCH P6: with a declared slot host the title left-aligns and
       // shrinks into the free band — the centered 70px register plated the
       // presenter's bowler (glyph band vs head band at 0.24H).
-      const maxWt = hostXc - 110 * hostRigC - 80 - 110;
+      const maxWt = hostXc - (122 * hostRigC + 24) - 80 - 110;
       let tFs = 70;
       while (tFs > 34 && ctx.measureText(title).width > maxWt) {
         tFs -= 2;
@@ -1638,11 +1683,14 @@ export function chainFlowScene(g: SceneCtx): void {
 
   // the layer notes — drawn INSIDE each card as its subline (the old
   // floating row below the cards plaited the caption zone on the cascade)
+  // FLW-07 round 2 (reviewer): the narrower 205px cards ellipsized three
+  // sublines mid-thought — the notes shorten to feed-scale lengths (the
+  // meaning is unchanged; the narration carries the full sentence).
   const notes = [
     'stress can enter here',
-    'documents decide who is protected',
-    'structure gates the exit',
-    'liquidity is not the yield',
+    'documents set priority',
+    'structure gates exit',
+    'liquidity is not yield',
   ];
 
   // connectors — diagonal, with traveling coins
@@ -1735,14 +1783,15 @@ export function chainFlowScene(g: SceneCtx): void {
     ctx.fillStyle = roomInk().ink;
     ctx.fillText(label.toUpperCase(), cx, cy + 58);
     if (mode === 'final') {
-      setFont(ctx, 22, 600, FONT_UI);
+      // FLW-18 companion: the notes declared 22px on a 24px pitch — the
+      // 30px floor inflated the glyphs THROUGH each other (the garbled
+      // card caption verified at 5:30). Declared at the real 30px register
+      // with a 30px pitch; the rows end above the card's bottom edge.
+      setFont(ctx, 30, 600, FONT_UI);
       // F-11: shrink-then-fit (was a silent 2-line slice)
-      // F27 (V17 review): line 2's descenders overflowed the card bottom by
-      // ~9px — the block lifts to cy+80 with a 24px pitch, and the fit floor
-      // drops to 22px, so both lines always end inside the card.
-      fitLines(ctx, notes[i] ?? '', cardW - 44, 2, 22, 600, FONT_UI, 26).forEach((ln, li) => {
+      fitLines(ctx, notes[i] ?? '', cardW - 44, 2, 30, 600, FONT_UI, 30).forEach((ln, li) => {
         ctx.fillStyle = highlight === i || highlight < 0 ? PALETTE.goldInk : PALETTE.inkFaint;
-        ctx.fillText(ln, cx, cy + 80 + li * 24);
+        ctx.fillText(ln, cx, cy + 76 + li * 30);
       });
     }
     ctx.restore();
@@ -1899,7 +1948,7 @@ export function chainFlowTarget(
   const stepY = 68;
   const hostXc = (s.hostX as number | undefined) ?? null;
   const hostRigC = slotRig((s.hostRig as number | undefined) ?? 1.5);
-  const cardW = 250, cardH = 226;
+  const cardW = 205, cardH = 226; // FLW-07: the narrower card lets the cascade clear the walked host envelope
   let x0 = W / 2 - ((n - 1) * stepX) / 2;
   if (hostXc != null) {
     // PART-2 (F-04 round-2): the margin grows 24 -> 90 — the briefcase swing
@@ -1910,7 +1959,7 @@ export function chainFlowTarget(
     if (x0 > limit) x0 = Math.max(500, limit);
     if (x0 + (n - 1) * stepX + cardW / 2 > hostXc - 110 * hostRigC - 90) {
       const availPitch = (hostXc - 110 * hostRigC - 90 - cardW / 2 - x0) / (n - 1);
-      stepX = Math.max(265, Math.min(stepX, availPitch));
+      stepX = Math.max(225, Math.min(stepX, availPitch));
     }
   }
   // PART-2 FIX (F-04): the cascade never mirrors node order — see chainFlowScene
@@ -3151,24 +3200,33 @@ export function defaultGridScene(g: SceneCtx): void {
   // the 470px grid + its note rows ran to y 871 — the gauge sat fully
   // under the caption pill. The grid compresses to 380px at 0.40H and the
   // note + gauge ride directly under it, clear of the 742 pill top.
-  const gw = 520, gh = 380;
+  // FLW-12 (Visual Systems Review — THE GRID OWNS THE FRAME): the 520×380
+  // grid filled ~27% of the frame width while the film's central metaphor
+  // played quarter-scale (verified 7:00). The grid grows to 600×460 — the
+  // maximum the caption-free band allows — with rectangular 52×38 tiles
+  // on SYMMETRIC 8px gutters (the F30 law holds on both axes), the host
+  // clearance now reserves the guard's full envelope (122·rig + 48).
+  const gw = 920, gh = 460; // FLW-12 round 3: reviewer measured the drawn cells at 791px of the 860 box — the box widens so the DRAWN cells clear 864px (45%)
   // F6 (PREMIUM FIX PACK): when the beat stages a LEFT slot host, the grid
   // shifts right of the host's certified body envelope — the presenter
   // stops standing ON the leftmost cells (c4-grid 6:44-7:52).
   const slotL = (s.hostSlot as string | undefined) === 'left';
   const hostXL = (s.hostX as number | undefined) ?? (slotL ? 230 : 0);
   const hostRigL = slotRig((s.hostRig as number | undefined) ?? 1.5);
-  const gridClear = slotL ? Math.max(0, hostXL + 110 * hostRigL + 26 - (W * 0.27 - gw / 2)) : 0;
-  const gx = W * 0.27 - gw / 2 + gridClear, gy = H * 0.40 - gh / 2;
+  const gridClear = slotL ? Math.max(0, hostXL + 122 * hostRigL + 48 - (W * 0.30 - gw / 2)) : 0;
+  const gx = W * 0.30 - gw / 2 + gridClear, gy = H * 0.40 - gh / 2;
   // F30 (V17 review): the cell pitch was asymmetric — 22px x-gutters vs 8px
   // y-gutters (cell = min(pitch)-8 on a 38px y-pitch vs 52px x-pitch). The
-  // grid now uses ONE pitch on both axes, centered in the 520px box.
-  const pitch = Math.min(gw, gh) / 10;
-  const cell = pitch - 8;
-  const gxc = gx + (gw - pitch * 10) / 2;
+  // grid now uses ONE GUTTER width on both axes (8px), centered in the box;
+  // the tiles themselves are mildly rectangular (52×38) so the 10×10 grid
+  // fills the free band without breaking the caption lane.
+  const pitchX = gw / 10, pitchY = gh / 10;
+  const cellW = pitchX - 8, cellH = pitchY - 8;
+  const cell = Math.max(cellW, cellH); // the stamp ring's radius basis
+  const gxc = gx;
   for (let i = 0; i < 100; i++) {
-    const cx = gxc + (i % 10) * pitch + cell / 2 + 4;
-    const cy = gy + Math.floor(i / 10) * pitch + cell / 2 + 4;
+    const cx = gxc + (i % 10) * pitchX + pitchX / 2;
+    const cy = gy + Math.floor(i / 10) * pitchY + pitchY / 2;
     // FIX (V17 review): the 100-cell wave keyed to the BEAT clock (t) — at
     // every beat boundary the grid erased and rebuilt (a 10.2s wave on beats
     // as short as 8s: the room never finished building). It now keys to the
@@ -3227,7 +3285,7 @@ export function defaultGridScene(g: SceneCtx): void {
       // budget): the grid breathes at ~8px-equivalent at the 320 twin.
       const shim = 0.62 + 0.30 * Math.sin(rt / 520 - (i % 10 + Math.floor(i / 10)) * 0.4);
       ctx.fillStyle = rgba(PALETTE.upVivid, shim);
-      roundRect(ctx, cx - cell / 2, cy - cell / 2, cell, cell, 6);
+      roundRect(ctx, cx - cellW / 2, cy - cellH / 2, cellW, cellH, 6);
       ctx.fill();
     }
     ctx.restore();
@@ -3410,10 +3468,18 @@ export function defaultMixScene(g: SceneCtx): void {
     // ink on the fill, so the number and its bar are one object (no eye
     // travel between a right-aligned numeral and a 30px track), and every
     // legend glyph sits at the 30px feed floor.
-    setFont(ctx, 36, 700, FONT_DISPLAY);
-    ctx.textAlign = 'right';
-    ctx.fillStyle = TONE(b.tone).main;
-    ctx.fillText(`${b.pct}%`, bx + bw, y);
+    // FLW-11 (Visual Systems Review — ONE VALUE PER BAR): the percentage
+    // printed BOTH right of the track AND inside the fill's end on every
+    // bar that could carry the badge (verified 8:20 — "49%" twice on one
+    // bar). The value prints ONCE: inside the fill when the fill can
+    // carry it, right of the track only when it cannot.
+    const inFill = bw * (b.pct / 100) > 96; // final width — the lane never flips mid-build
+    if (!inFill) {
+      setFont(ctx, 36, 700, FONT_DISPLAY);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = TONE(b.tone).main;
+      ctx.fillText(`${b.pct}%`, bx + bw, y);
+    }
     ctx.fillStyle = PALETTE.track;
     // F7 (Visual Quality Review): 22px bars carried too little ink mass on
     // a 1920px canvas — 30px reads as a data bar at the feed twin.
@@ -3427,9 +3493,9 @@ export function defaultMixScene(g: SceneCtx): void {
     // bar grows to 36px so the 30px-rendered badge sits INSIDE the fill.
     roundRect(ctx, bx, y + 14, fillW, 36, 18);
     ctx.fill();
-    // MG-4: the percentage rides INSIDE the fill's end (dark ink on the
-    // vivid fill) whenever the bar can carry it — number and bar read as one.
-    if (fillW > 96) {
+    // MG-4 + FLW-11: the percentage rides INSIDE the fill's end (dark ink on
+    // the vivid fill) when the bar can carry it — the single print.
+    if (inFill) {
       setFont(ctx, 26, 700, FONT_UI);
       ctx.textAlign = 'right';
       ctx.fillStyle = rgba('#101826', 0.85);

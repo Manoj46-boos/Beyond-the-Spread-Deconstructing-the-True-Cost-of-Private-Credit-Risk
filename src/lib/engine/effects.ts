@@ -454,23 +454,39 @@ export function drawK(
     ctx.lineTo(x - s * 0.95 + s * 1.02 * bar2, y + s * 0.52);
     ctx.stroke();
   }
+  // FLW-02 round 2 (independent reviewer — THE MARK STILL GESTALTS AS AN
+  // ARROW): the junction leg alone did not make a K. The mark now draws its
+  // STEM — a vertical stroke through both spread bars' left ends — so the
+  // glyph reads stem + arms + arrow at every size (the report's "the
+  // diagonal originates from the stem" law). Rides the bottom bar's clock.
+  ctx.beginPath();
+  ctx.moveTo(x - s * 0.95, y - s * 0.85);
+  ctx.lineTo(x - s * 0.95, y + s * 0.85 * bar2);
+  ctx.stroke();
   // the breakout diagonal — from below the spread to beyond it
   if (shaft > 0) {
+    // FLW-02 round 3 (reviewer): the diagonal now SPRINGS FROM THE STEM's
+    // foot — stem + diagonal + arrowhead form the true K-with-arrow.
     ctx.beginPath();
-    ctx.moveTo(x - s * 0.55, y + s * 0.85);
-    ctx.lineTo(x - s * 0.55 + s * 1.55 * shaft, y + s * 0.85 - s * 1.7 * shaft);
+    ctx.moveTo(x - s * 0.95, y + s * 0.85);
+    ctx.lineTo(x - s * 0.55 + s * 1.55 * shaft, y + s * 0.85 - s * 1.7 * shaft - s * 0.35 * shaft);
     ctx.stroke();
     // F-17/U-8 (verdict report — THE MARK READS AS A LETTER): a short leg
     // from the shaft's midpoint toward the lower-left gives the breakout
     // diagonal its K-junction — the logo reads as the channel initial, not
     // as a bare ≥/arrow. Gated to the shaft's own draw clock.
-    if (shaft > 0.45 && s >= 110) { // VFX-PATCH P4: the short K-junction leg draws at mark scale only — below 110px it fused the bars+diagonal into a squiggle
+    // FLW-02 (Visual Systems Review — THE K MUST READ AT EVERY SIZE): the
+    // leg was a 0.46s stub gated to s >= 110 — at the film's hero sizes it
+    // still read as a 7-with-a-tick (verified frame 0). The leg is now
+    // always-on and 35% longer/lower: the junction reads as the K's lower
+    // arm at the watermark (s≈16) and at the frame-zero hero (s≈300).
+    if (shaft > 0.45) {
       const legK = clamp01((shaft - 0.45) / 0.55);
       const mx = x - s * 0.55 + s * 1.55 * shaft * 0.46;
       const my = y + s * 0.85 - s * 1.7 * shaft * 0.46;
       ctx.beginPath();
       ctx.moveTo(mx, my);
-      ctx.lineTo(mx - s * 0.46 * legK, my + s * 0.56 * legK);
+      ctx.lineTo(mx - s * 0.62 * legK, my + s * 0.72 * legK);
       ctx.stroke();
     }
   }

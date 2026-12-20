@@ -2112,7 +2112,14 @@ export function drawFrame(
   // 2-row caption pill descended into it (the audit frame caught both
   // texts fighting). One row keeps the pill high; the strip keeps its band.
   const isOneRowScene =
-    isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen';
+    isHostScene || beat.beat.scene.type === 'splitNumbers' || beat.beat.scene.type === 'endScreen'
+    // BUG-ST companion (Visual Systems Review): the cold open's evidence
+    // chip (y 737-783) sat inside the TWO-row pill's 40px clearance zone
+    // (top ~741) — depth 17-38px on every gate-beat frame. The hero beats
+    // join the one-row caption class: the pill top drops below 850, the
+    // chip and the caption hold disjoint lanes, and the film's opening
+    // reads on one line (the feed norm for hero frames).
+    || beat.beat.scene.type === 'letterReveal';
   // AUDIT-PASS F03/U13 — THE CHROME GRID: every fixed-chrome system from
   // here to the progress bar draws in DESIGN space (1920×1080) under a
   // uniform grid scale, so a non-1080p canvas lays chrome out identically
@@ -2131,6 +2138,13 @@ export function drawFrame(
   // screen space UNDER the captions, skipped during chapter cards.
   drawReHook(ctx, beat.chapter, bt, isStatementScene
     || beat.beat.scene.type === 'checklist'
+    // FLW-08 (Visual Systems Review): the end screen draws its own banker at
+    // rig 1.9 centered-left (head top ~223) — the re-hook card's certified
+    // band (118..276) plates his FACE. The farewell beats are suppressed
+    // like the checklist: the card repeated the checklist's own question
+    // over the character it belongs to.
+    || beat.beat.scene.type === 'endScreen'
+    || beat.beat.scene.type === 'commentPrompt'
     || Boolean((tl.chapterCards || []).some((c: { startMs: number; endMs: number }) => t >= c.startMs && t < c.endMs)));
   drawCaptions(ctx, DW, DH, t, tl.captionLines, {
     mode: opts.captions,

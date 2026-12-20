@@ -28,6 +28,9 @@ else
 fi
 
 echo "== 2/4 frame render (drawFrame → ffmpeg image2pipe) =="
+# UPGRADE-2 (Visual Systems Review): the render carries the BLOCKING
+# collision gate — any sampled guard violation fails the build (exit 1)
+# before the mux/upload step. GUARD_WARN_ONLY=1 downgrades to a warning.
 node scripts/kaggle-render.mjs $CUT_FLAG --manifest "$VO_DIR/manifest.json" --out film-video.mp4
 
 echo "== 2.5/4 motion gate (the retention pacing law — report U-03) =="

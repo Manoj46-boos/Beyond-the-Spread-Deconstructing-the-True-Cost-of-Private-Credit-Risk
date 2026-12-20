@@ -290,8 +290,14 @@ export function seatSafeX(ctx: CanvasRenderingContext2D, xDesign: number, margin
   return Math.min(maxD - marginPx, Math.max(minD + marginPx, xDesign));
 }
 
-/** The seat clamp margin: torso half-width (+40px breathing), not the guard's
- *  full-body envelope — over-reserving pulled presenters onto the data. */
+/** The seat clamp margin: UPGRADED by the Visual Systems Review fix loop
+ *  (FLW-06 — THE EDGE-CLIPPED SLOT HOST): the old torso-half margin
+ *  (110*rig*0.62 + 40 ≈ 139 at rig 1.45) reserved less than the guard's own
+ *  registered full-body envelope (122*rig ≈ 177 at rig 1.45), so a declared
+ *  seat at x 170 still measured hostBody@-5 — the presenter clipped by the
+ *  frame edge (verified at 420s). The clamp now reserves the guard's
+ *  envelope plus the 24px screen-edge band, so a seat can never place a
+ *  registered body rect off-frame. */
 export function hostTorsoMargin(rig: number): number {
-  return Math.round(110 * rig * 0.62) + 40;
+  return Math.round(122 * rig) + 24;
 }

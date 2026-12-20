@@ -531,7 +531,7 @@ let boilRigScale = 1;
 // each other (verified at native res, hook 8.5s). The cap drops to ±2.5px
 // screen at hero rigs (±2px elsewhere): the ink stays alive, the silhouette
 // stays continuous. Benchmark: rubric role 6 — "no jittering or pops".
-const BOIL_CAP_PX = 2.0;
+const BOIL_CAP_PX = 1.4;
 function boilReset(t: number, fast = false, rigScale = 1): void {
   boilT = t;
   boilJoint = 0;
@@ -553,8 +553,10 @@ function boilOff(): { dx: number; dy: number } {
   // P2-6: quiet = on-threes (3 phases, full amplitude); fast = on-twos
   // (2 phases), half amplitude.
   const mod = boilFast ? 2 : 3;
-  // F-CHAR-1: the hero cap 6.0 → 2.5 — see BOIL_CAP_PX above.
-  const capPx = boilRigScale >= 2 ? 2.5 : BOIL_CAP_PX;
+  // F-CHAR-1: the hero cap 2.5 → 1.8 — rides the BOIL_CAP_PX tightening
+  // (UPG-1: the torso fill and its contour must never tear against each
+  // other at hero rigs; the hero cap keeps its proportional headroom).
+  const capPx = boilRigScale >= 2 ? 1.8 : BOIL_CAP_PX;
   const amp = (boilFast ? 0.5 : 1) * Math.min(AMP.boilPx, capPx / boilRigScale);
   const phase = Math.floor(boilT / BOIL_MS) % mod;
   const j = boilJoint++;
@@ -2552,43 +2554,29 @@ export function drawStickmanV2(
     ctx.strokeStyle = FIG_CUR.contour;
     ctx.lineWidth = 3.5;
     ctx.stroke();
-    // P1 — THE LAPELS + THE GOLD TIE: the host's one brand accent. Two
-    // lapel strokes open the jacket V; a slim champagne tie drops from the
-    // collar knot with a live sway (the talk/walk clocks move the cloth).
-    // PART-3 R7 (F-09 — THE IDENTITY FLOOR): the lapels, tie knot, tie
-    // blade and pocket square are the character's SIGNATURE — at the side
-    // rigs (1.15-1.5) they drew as sub-5px whispers and the banker read as
-    // a generic figure. Every signature element is floored in SCREEN units
-    // (≥5px lapel stroke, ≥8px knot, ≥9px blade root, ≥8.5px square) via
-    // the same idFloor pattern the hands/eyes use — nameable at every rig.
+    // UPG-1 (Visual Systems Review — ONE CLEAN SUIT READ): the old chest
+    // stacked lapels 0.92 alpha + collar wedges + pocket square over the
+    // boiled fill and read as torn fabric at working rigs. The jacket now
+    // draws as ONE soft V (two strokes, 0.85 alpha) with a single shirt
+    // triangle inside it; the wedges, pocket square and hem stroke retire.
     if (!prof && !worker) {
       const idFloor = (local: number, screenMin: number) => Math.max(local, screenMin / Math.max(0.35, scale));
-      const lapW = wC * 0.55;
-      // U9: the lapels draw in the WARM NAVY shadow family (rgba of the
-      // film's deep shadow navy) — they belonged to the cool blue-grey
-      // contour family and vanished on the ivory; now they read as the
-      // jacket's opening, in the one-light world the film draws in.
-      ctx.strokeStyle = 'rgba(31, 41, 66, 0.92)';
+      // the jacket opening: ONE soft V from shoulders to sternum (2 strokes, 5px)
+      ctx.strokeStyle = 'rgba(31, 41, 66, 0.85)';
       ctx.lineWidth = idFloor(3.4, 5);
       ctx.lineCap = 'round';
       ctx.beginPath();
-      ctx.moveTo(rX(0.95, wS * 0.42), rY(0.95, wS * 0.42));
+      ctx.moveTo(rX(0.95, wS * 0.40), rY(0.95, wS * 0.40));
       ctx.quadraticCurveTo(rX(0.72, wW * 0.2), rY(0.72, wW * 0.2), rX(0.50, 0), rY(0.50, 0));
-      ctx.moveTo(lX(0.95, wS * 0.42), lY(0.95, wS * 0.42));
+      ctx.moveTo(lX(0.95, wS * 0.40), lY(0.95, wS * 0.40));
       ctx.quadraticCurveTo(lX(0.72, wW * 0.2), lY(0.72, wW * 0.2), lX(0.50, 0), lY(0.50, 0));
       ctx.stroke();
-      // the shirt collar — two small white wedges at the neck
+      // the shirt triangle INSIDE the V (one fill, no wedges)
       ctx.fillStyle = FIG_CUR.shirt;
       ctx.beginPath();
-      ctx.moveTo(rX(0.99, wS * 0.18), rY(0.99, wS * 0.18));
-      ctx.lineTo(rX(0.88, wS * 0.05), rY(0.88, wS * 0.05));
-      ctx.lineTo(rX(0.97, 0), rY(0.97, 0));
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(lX(0.99, wS * 0.18), lY(0.99, wS * 0.18));
-      ctx.lineTo(lX(0.88, wS * 0.05), lY(0.88, wS * 0.05));
-      ctx.lineTo(lX(0.97, 0), lY(0.97, 0));
+      ctx.moveTo(rX(0.99, wS * 0.16), rY(0.99, wS * 0.16));
+      ctx.lineTo(lX(0.99, wS * 0.16), lY(0.99, wS * 0.16));
+      ctx.lineTo(rX(0.50, 0), rY(0.50, 0));
       ctx.closePath();
       ctx.fill();
       // U9: the tie is a WEDGE, not a sliver — the knot widens to 6.2 units
@@ -2647,29 +2635,9 @@ export function drawStickmanV2(
       ctx.moveTo(knotX, knotY + 5);
       ctx.quadraticCurveTo((knotX + tipX) / 2, (knotY + tipY) / 2, tipX, tipY - 2);
       ctx.stroke();
-      // MARKET VISUAL REVIEW B1 — THE POCKET SQUARE: the third brand
-      // anchor (gold band + wire glasses + square). A peaked gold square
-      // in the jacket's FAR breast pocket (the near side is where the
-      // hanging arm hides it) — one more nameable accent on the
-      // silhouette at feed scale.
-      {
-        const psX = rX(0.28, wW * 0.06), psY = rY(0.70, 0);
-        // E-CHAR-1 (this review — THE DOUBLE-GOLD CLUTTER): at mid rigs the
-        // pocket square read as a second stray gold badge beside the tie
-        // knot (review sheet C, 3:01-3:22). The square drops ~25% and stays
-        // a whisper accent — the knot remains THE gold anchor of the chest.
-        const psR = idFloor(5.6, 6.6);
-        ctx.fillStyle = FIG_CUR.tie;
-        ctx.beginPath();
-        ctx.moveTo(psX - psR, psY + psR * 0.67);
-        ctx.lineTo(psX, psY - psR * 0.87);
-        ctx.lineTo(psX + psR, psY + psR * 0.67);
-        ctx.closePath();
-        ctx.fill();
-        ctx.strokeStyle = FIG_CUR.tieDeep;
-        ctx.lineWidth = 1.4;
-        ctx.stroke();
-      }
+      // UPG-1: the POCKET SQUARE retires — a second stray gold badge beside
+      // the tie knot on the chest (Visual Systems Review: the chest must
+      // read as ONE mass with the tie, never stacked badges).
     }
     // shoulder caps — small rounded delts at the shoulder line (ivory suit:
     // the deltoid sits on the jacket's shoulder). U9: the caps ride the
@@ -2688,17 +2656,9 @@ export function drawStickmanV2(
     ctx.beginPath();
     ctx.ellipse(tx0 + tdx * 0.08, ty0 + tdy * 0.08, wH * 1.1, wH * 0.45, Math.atan2(tdx, -tdy), 0, Math.PI * 2);
     ctx.fill();
-    // 100-JUDGE PANEL REPORT (fix A3 — THE HEM): a 3px contour line across the
-    // capsule's bottom edge — the ivory mass becomes a hemmed jacket
-    // instead of a leotard. Skips the prof (tone-on-tone).
-    if (!prof) {
-      ctx.strokeStyle = rgba(FIG_CUR.contour, 0.9);
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(lX(0.045, wH * 0.86), lY(0.045, wH * 0.86));
-      ctx.lineTo(rX(0.045, wH * 0.86), rY(0.045, wH * 0.86));
-      ctx.stroke();
-    }
+    // UPG-1: the separate hem stroke retires — the hip block ellipse already
+    // reads as the jacket's bottom edge; the extra 3px line was the sixth
+    // overprinting layer on the chest-to-hip read.
     // F-CHAR-1: close of the shared-boil torso block (see fill above).
     ctx.restore();
   }
@@ -2737,10 +2697,11 @@ export function drawStickmanV2(
 
   // AUDIT-2 / 1.4 (report §10.2, C6) — THE COLLAR BREAK. The gold knot
   // flowed into the head circle with no separation ("the head looks
-  // welded to clothing"). Two short tapered ink strokes flare from the
-  // neck, and the knot drops 3px so background shows between chin,
-  // collar and scarf: three tailored layers instead of one stack.
-  if (r.scarf !== false) {
+  // welded to clothing"). UPG-1: the two ink neck flares retire — at
+  // working rigs they printed as the dark bib patches on the chest. The
+  // ivory collar band below alone separates head from collar (one layer,
+  // one read).
+  if (false) {
     taper(ctx, neckX - 4, neckY + 1, neckX - 13, neckY + 13, 7, 3.5, ink);
     taper(ctx, neckX + 4, neckY + 1, neckX + 13, neckY + 13, 7, 3.5, ink);
   }
@@ -3264,11 +3225,11 @@ export function drawStickmanV2(
     ctx.translate(hand.ex + propS * 10, hand.ey - 26);
     ctx.rotate(Math.max(-0.3, Math.min(0.3, (armA - Math.PI / 2) * 0.35 * propS)) + Math.sin(t / 900 + seed) * 0.02);
     ctx.fillStyle = PALETTE.card;
-    roundRect(ctx, -6, -32, 62, 68, 7);
+    roundRect(ctx, -6, -32, 62, 96, 7);
     ctx.fill();
     ctx.strokeStyle = ink;
     ctx.lineWidth = 3;
-    roundRect(ctx, -6, -32, 62, 68, 7);
+    roundRect(ctx, -6, -32, 62, 96, 7);
     ctx.stroke();
     ctx.fillStyle = PALETTE.gold;
     roundRect(ctx, 2, -22, 44, 16, 4);
@@ -3282,15 +3243,42 @@ export function drawStickmanV2(
     if (r.holdCardData) {
       // (direct ctx.font, not setFont — this is a MINIATURE card in rig
       // units; the TYPE_FLOOR clamp would inflate the text past the plate)
+      // FLW-16 (Visual Systems Review — THE VALUE STAYS IN ITS BOX): long
+      // compound values ("32 / $112bn", "5.0x / 6.25x") shrank only to the
+      // 15px floor and still ran ~40px past the card's right edge (verified
+      // 18:20). The value now WORD-WRAPS to two rows inside the card (each
+      // row shrink-fits 48px, floor 12) and the label rows move to lanes
+      // that stay inside the taller plate (row 2 previously drew 8px BELOW
+      // the plate's bottom edge).
       ctx.font = '700 24px Inter, sans-serif';
-      let vSize = 24;
-      while (vSize > 15 && ctx.measureText(r.holdCardData.value).width > 48) {
-        vSize -= 1;
-        ctx.font = `700 ${vSize}px Inter, sans-serif`;
+      const vWords = String(r.holdCardData.value).split(' ');
+      const vRows: string[] = [];
+      let vCur = '';
+      for (const vw of vWords) {
+        const cand = vCur ? vCur + ' ' + vw : vw;
+        let fs = 24;
+        ctx.font = `700 ${fs}px Inter, sans-serif`;
+        while (fs > 12 && ctx.measureText(cand).width > 48) {
+          fs -= 1;
+          ctx.font = `700 ${fs}px Inter, sans-serif`;
+        }
+        if (ctx.measureText(cand).width <= 48 || !vCur) vCur = cand;
+        else { vRows.push(vCur); vCur = vw; if (vRows.length === 2) break; }
+      }
+      if (vCur && vRows.length < 2) vRows.push(vCur);
+      let vFs = 24;
+      ctx.font = `700 ${vFs}px Inter, sans-serif`;
+      for (const vr of vRows) {
+        vFs = 24;
+        ctx.font = `700 ${vFs}px Inter, sans-serif`;
+        while (vFs > 12 && ctx.measureText(vr).width > 48) {
+          vFs -= 1;
+          ctx.font = `700 ${vFs}px Inter, sans-serif`;
+        }
       }
       ctx.fillStyle = PALETTE.ink;
       ctx.textAlign = 'left';
-      ctx.fillText(r.holdCardData.value, 3, 10);
+      vRows.slice(0, 2).forEach((vr, vi) => ctx.fillText(vr, 3, vRows.length > 1 ? 10 + vi * 15 : 10));
       ctx.font = '600 14px Inter, sans-serif';
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.9);
       // two-row word wrap inside the plate; ellipsize ROW 2 at a word
@@ -3309,7 +3297,8 @@ export function drawStickmanV2(
         while (ctx.measureText(r2 + '…').width > 52 && r2.includes(' ')) r2 = r2.slice(0, r2.lastIndexOf(' '));
         rowsLab[1] = r2 + '…';
       }
-      rowsLab.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, 3, 28 + li * 16));
+      const labY0 = vRows.length > 1 ? 40 : 28;
+      rowsLab.slice(0, 2).forEach((ln, li) => ctx.fillText(ln, 3, labY0 + li * 14));
     } else {
       ctx.fillStyle = rgba(PALETTE.inkSoft, 0.75);
       roundRect(ctx, 4, 2, 30, 5, 2.5);

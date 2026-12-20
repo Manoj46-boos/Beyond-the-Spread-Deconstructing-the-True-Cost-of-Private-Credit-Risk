@@ -214,10 +214,22 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
   // film used to ship with dead beats. The render now FAILS (exit 1) if
   // any scene errored, so a broken render can never reach the upload step.
   const { sceneRenderErrors } = require(path.join(BUILD, 'director.js'));
+  // UPGRADE-2 (Visual Systems Review — THE BLOCKING COLLISION GATE): the
+  // guard logged violations for the whole life of the film and shipped
+  // anyway (five verified classes rode to YouTube inside that log). The
+  // render now COUNTS every sampled violation and FAILS (exit 1, like the
+  // scene-error gate) unless GUARD_WARN_ONLY=1 — a collision can never
+  // again reach the mux/upload step unnoticed.
+  let guardViolations = 0;
+  let guardFirst = '';
   for (let f = f0; f <= f1; f++) {
     drawFrame(ctx, tl, Math.round(f * 1000 / FPS), OPTS);
     if (GUARD_ON && (f % 30 === 0)) {
       const vs = guard.collectViolations();
+      if (vs.length) {
+        guardViolations += vs.length;
+        if (!guardFirst) guardFirst = `f${f} ${vs[0].kind} ${vs[0].id} depth ${vs[0].depth}px`;
+      }
       for (const v of vs.slice(0, 2)) {
         console.log(`[guard] f${f} ${v.kind} ${v.id} depth ${v.depth}px`);
       }
@@ -229,6 +241,11 @@ console.log(`rendering frames ${f0}..${f1} (${frames}) @ ${FPS}fps → ${outPath
       const etaMin = ((frames - n) / rate / 60).toFixed(1);
       console.log(`  ${n}/${frames} frames · ${rate.toFixed(2)} fps · ETA ${etaMin} min`);
     }
+  }
+  if (GUARD_ON && guardViolations > 0) {
+    const msg = `GUARD GATE: ${guardViolations} collision violation(s) sampled — first: ${guardFirst}`;
+    if (process.env.GUARD_WARN_ONLY === '1') console.warn(`GUARD GATE WARN-ONLY: ${msg}`);
+    else { console.error(msg); console.error('GUARD GATE FAIL — fix the collision or set GUARD_WARN_ONLY=1 to ship with the warning.'); process.exit(1); }
   }
   if (sceneRenderErrors.length > 0) {
     console.error(`RENDER GATE FAIL: ${sceneRenderErrors.length} scene drawer error(s):`);

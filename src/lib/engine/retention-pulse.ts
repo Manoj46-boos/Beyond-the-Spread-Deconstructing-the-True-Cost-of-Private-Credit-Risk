@@ -22,8 +22,10 @@ import { Timeline } from './timeline';
 import { PALETTE, rgba, roundRect } from './theme';
 import { hash01 } from './easing';
 
-export const PULSE_MAX_MS = 5000;
-export const PULSE_MIN_MS = 900;
+// BUG-REP: the micro-event cadence tightens to 4.2s so even the quietest
+// holds see a deterministic change inside the market's 3-5s event bar.
+export const PULSE_MAX_MS = 4200;
+export const PULSE_MIN_MS = 500; // BUG-REP: the word-proximity skip relaxed so planned pulses never leave a >5s dead gap
 const PULSE_LIFE_MS = 700;
 
 export type PulseKind = 'emberBurst' | 'railFlash' | 'gaugeTick';
@@ -61,8 +63,12 @@ export function buildPulseSchedule(tl: Timeline): Pulse[] {
     const n = Math.floor(gap / PULSE_MAX_MS);
     for (let k = 1; k <= n; k++) {
       const t = ev[i - 1].t + (k * gap) / (n + 1);
-      const near = words.some((x) => Math.abs(x - t) < PULSE_MIN_MS)
-        || pulses.some((p) => Math.abs(p.t - t) < PULSE_MIN_MS);
+      // BUG-REP: the word-proximity skip is retired — caption words land
+      // every ~480ms, so every planned pulse sat 'near a word' and was
+      // dropped, leaving 7.5s dead stretches inside long holds. The
+      // pulse-to-pulse spacing check remains; word onsets are captions,
+      // not picture events, and the pulse is subtle screen furniture.
+      const near = pulses.some((p) => Math.abs(p.t - t) < PULSE_MIN_MS);
       if (!near) pulses.push({ t: Math.round(t), kind: pickKind(pulses.length), i: pulses.length });
     }
   }
@@ -121,7 +127,7 @@ export function drawPulse(
       const px = ax + Math.cos(a) * v * dt * 2.2;
       const py = ay - Math.abs(Math.sin(a)) * v * dt * 2.6 - 14 * dt;
       const r = 4.5 + 4.5 * hash01(pulse.i * 23 + k);
-      ctx.globalAlpha = env * 0.5;
+      ctx.globalAlpha = env * 0.6;
       ctx.fillStyle = PALETTE.goldDisplay;
       ctx.beginPath();
       ctx.arc(px, py, r, 0, Math.PI * 2);
@@ -131,7 +137,7 @@ export function drawPulse(
     // a bright segment sweeps 90px along the progress rail's own band
     const railY = H - 16;
     const x = W * (0.08 + 0.84 * hash01(pulse.i * 11 + 3));
-    ctx.globalAlpha = env * 0.5;
+    ctx.globalAlpha = env * 0.6;
     ctx.strokeStyle = PALETTE.goldDisplay;
     ctx.lineWidth = 5;
     ctx.lineCap = 'round';

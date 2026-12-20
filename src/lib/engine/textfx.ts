@@ -522,7 +522,15 @@ export function drawChapterCard(
   // (verified 9:28.7 "The capital-structure waterfall" printing across the
   // CH5 card). The backdrop lands fully opaque by ~230ms; the dissolve
   // stays, the ghost dies.
-  const a = Math.min(1, p * 2.4) * (1 - easeInOutSine(out));
+  // FLW-04 (Visual Systems Review — THE CARD NEVER DISSOLVES ONTO THE NEXT
+  // SCENE): the old out-fade dropped the WHOLE plate's alpha over the last
+  // 200ms, cross-dissolving the outgoing card content with the incoming
+  // beat's serif — two texts printed through each other mid-fade (verified
+  // 6:36.5, CHAPTER 04 vs "DEFAULT ≠ LOSS ≠ GATE"). The plate now HOLDS
+  // opaque for its full window and cuts out: the incoming beat is already
+  // running underneath (backdated), so the handover lands as a cut-on-action
+  // — the same grammar the exit system uses — never a double exposure.
+  const a = Math.min(1, p * 2.4);
   ctx.save();
   ctx.globalAlpha = a;
   // P1-2 (report §12.2): the card's backdrop wipes in the chapter's OWN room
@@ -884,7 +892,7 @@ export function drawChapterCard(
     ctx.save();
     ctx.translate(px, sy - 148);
     ctx.rotate(-0.05);
-    setFont(ctx, 28, 700); // U5: signpost board label rides the readable register
+    setFont(ctx, 30, 700); // U5: signpost board label rides the readable register
     const label = `CH. ${String(index).padStart(2, '0')}`;
     const bw = ctx.measureText(label).width + 92;
     ctx.fillStyle = PALETTE.card;
@@ -1101,7 +1109,7 @@ export function drawMidRollCTA(
     const label = 'save the five questions — pinned comment';
     ctx.save();
     ctx.globalAlpha = a;
-    setFont(ctx, 28, 700, FONT_UI); // U5: mid-roll CTA at the readable register
+    setFont(ctx, 30, 700, FONT_UI); // U5: mid-roll CTA at the readable register
     const tw = ctx.measureText(label).width;
     const cw = tw + 74, ch = 48;
     // y 94: the chip bottoms at 142 — above every scene headline's cap

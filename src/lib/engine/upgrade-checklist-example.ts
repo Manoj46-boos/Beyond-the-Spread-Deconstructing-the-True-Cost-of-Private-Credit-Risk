@@ -99,9 +99,9 @@ export function drawWorkedExample(
   const TITLE_FS = 28, LABEL_FS = 28, VALUE_FS = 36, ROW_LEAD = 44;
   const compact = h < 240;
   const titleFs = compact ? 26 : TITLE_FS;
-  const labelFs = compact ? 26 : LABEL_FS;
+  const labelFs = compact ? 30 : LABEL_FS; // FLW-18: declare at the real 30px floor register
   const valueFs = compact ? 32 : VALUE_FS;
-  const rowLead = compact ? 40 : ROW_LEAD;
+  const rowLead = compact ? 46 : ROW_LEAD; // FLW-18: carries the 30px label rows
   // F-MG-3 (review round 1 — THE ELLIPSIZED EVIDENCE): row labels were
   // squeezed to ONE line and ellipsized ("cov-lite …", "principal …") —
   // the evidence chips truncated their own data. Labels now wrap to TWO
@@ -109,12 +109,12 @@ export function drawWorkedExample(
   setFont(ctx, valueFs, 700, FONT_DISPLAY);
   const rowValueW = ex.rows.map(([, value]) => ctx.measureText(value).width);
   const rowLines = ex.rows.map(([label], i) =>
-    fitLines(ctx, label, w - 48 - rowValueW[i] - 18, 2, labelFs, 600, FONT_UI, 26));
+    fitLines(ctx, label, w - 48 - rowValueW[i] - 18, 2, labelFs, 600, FONT_UI, 34));
   ctx.save();
   ctx.font = `700 ${titleFs}px Inter, sans-serif`;
   const titleLinesPre = (compact && ex.short ? ex.short : ex.title).split('\n');
   const neededH = 20 + titleLinesPre.length * (titleFs + 4) + 12
-    + rowLines.reduce((a, ls, i) => a + rowLead + (ls.length - 1) * 28, 0)
+    + rowLines.reduce((a, ls, i) => a + rowLead + (ls.length - 1) * 34, 0)
     + (compact ? 14 : 40);
   const hEff = Math.max(h, neededH);
   const yEff = y + h - hEff; // grow UPWARD — the caller's bottom edge holds

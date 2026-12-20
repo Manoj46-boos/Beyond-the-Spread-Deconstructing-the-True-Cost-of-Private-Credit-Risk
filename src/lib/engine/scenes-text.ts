@@ -222,12 +222,17 @@ export function bigTextScene(g: SceneCtx): void {
     });
   };
   const SMEAR = t >= 240 && t < 280; // the frame the block lands (P9: ap completes at ~240)
+  // FLW-03 (Visual Systems Review — THE SLAM RING STAYS BEHIND THE TYPE):
+  // the impact ring drew AFTER the statement block and swept across the
+  // headline glyphs for its 380ms life (verified 0:22). The ring now draws
+  // before the type: the slam still gets its light beat, the words own
+  // their lane.
+  impactRing(ctx, W / 2, H * 0.36, t, 340, 210, HERO.ringScale);
   drawBlock(SMEAR ? W * 0.015 : 0, SMEAR ? 0.35 : 0); // the motion-blur ghost, UNDER
   drawBlock(0, 1); // the solid block
   // AUDIT-2 / §10.4: the impact triple's visible members — ring + glow
   // (the micro-shake was applied at the top of the scene).
   // PHASE-0 (Fix 2): ring + glow pivot to the new statement center (0.40H).
-  impactRing(ctx, W / 2, H * 0.36, t, 340, 210, HERO.ringScale);
   if (t >= 340 && t < 340 + 66) {
     // the double-radius glow frame — one beat of the number's own light
     glowBlob(ctx, W / 2, H * 0.32, 640, PALETTE.goldDisplay, 0.30);
@@ -601,7 +606,19 @@ export function stampCardScene(g: SceneCtx): void {
     const subLines = (s.sub as string)
       ? fitLines(ctx, s.sub as string, hostOn ? 1000 : 1240, 2, subFs, 600, FONT_UI, 48)
       : [];
-    subLines.forEach((ln, li) => ctx.fillText(ln, subCx, cy + 196 + li * 48));
+    // FLW-09 (Visual Systems Review — THE PILL NEVER PLATES THE RAIL): the
+    // sub + data chip + evidence-rail stack is measured BEFORE it draws —
+    // when its bottom would cross the caption-free band (788), the whole
+    // stack shifts up (capped at 72px so the sub never rises onto the
+    // plate). The caption pill and the evidence chips now hold disjoint
+    // lanes on every stamp frame.
+    const railLen = ((s.rail as string[] | undefined) ?? []).length;
+    const hasChip = Boolean(s.dataChip);
+    const stackBottom = cy + 196 + subLines.length * 48
+      + (hasChip ? 106 : 22) + (railLen > 0 ? 62 : (hasChip ? 74 : 0));
+    const stackShift = Math.min(72, Math.max(0, stackBottom - 788));
+    const stackY = cy + 196 - stackShift;
+    subLines.forEach((ln, li) => ctx.fillText(ln, subCx, stackY + li * 48));
     ctx.restore();
     // 100-JUDGE VISUAL AUDIT (Phase 1 — CUT-TO-VALUE PACING): the merged
     // data chip — the neighboring journey chart's landing value, plated in
@@ -620,7 +637,7 @@ export function stampCardScene(g: SceneCtx): void {
         const lw2 = ctx.measureText(chip.label).width;
         const cw = bw + lw2 + 96;
         const chx = cx - cw / 2;
-        const chy = cy + 196 + subLines.length * 48 + 16;
+        const chy = stackY + subLines.length * 48 + 16;
         ctx.fillStyle = PALETTE.white;
         roundRect(ctx, chx, chy, cw, 74, 37);
         ctx.fill();
@@ -658,7 +675,7 @@ export function stampCardScene(g: SceneCtx): void {
         const gap = 26;
         const totalW = ws.reduce((a2, b2) => a2 + b2, 0) + gap * (rail.length - 1);
         let rx2 = cx - totalW / 2;
-        const ry2 = cy + 196 + subLines.length * 48 + (chip ? 106 : 22);
+        const ry2 = stackY + subLines.length * 48 + (chip ? 106 : 22);
         rail.forEach((c, i) => {
           const cp2 = clamp01(rp2 * 1.4 - i * 0.2);
           if (cp2 <= 0) return;
