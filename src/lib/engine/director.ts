@@ -45,6 +45,7 @@ import {
   // REVIEW UPGRADE U-01 — the layout-target law: scenes export the geometry
   // their drawer uses, and the presenter/annotator aim at it.
   loanTicketTarget, defaultGridTarget, maturityWallTarget, covenantClockTarget, valueLiquidityTarget,
+  defaultGridAnnotator, maturityWallAnnotator, covenantClockAnnotator, valueLiquidityAnnotator,
 } from './scenes-credit';
 
 /** U-02 signature index: per-timeline map chapter → first 'host' beatIndex
@@ -1729,9 +1730,21 @@ export function drawFrame(
         // exports the anchor (loanTicket: the highlighted row band), so the
         // ring never hangs on the projected reach point (air between the
         // ticket edge and the presenter).
-        const annotAnchor = String(sceneNow.type ?? '') === 'loanTicket'
+        // PREMIUM-10 U5: the four target scenes get the same law — their
+        // annotators re-derive the scene's own geometry, so the ring lands
+        // ON the object (the verified air-ring on maturityWall dies here).
+        const annotType = String(sceneNow.type ?? '');
+        const annotAnchor = annotType === 'loanTicket'
           ? loanTicketAnnotator(sceneNow as Record<string, unknown>, 1920, 1080, seamIdx)
-          : null;
+          : annotType === 'defaultGrid'
+            ? defaultGridAnnotator(sceneNow as Record<string, unknown>, 1920, 1080)
+            : annotType === 'maturityWall'
+              ? maturityWallAnnotator(sceneNow as Record<string, unknown>, 1920, 1080)
+              : annotType === 'covenantClock'
+                ? covenantClockAnnotator(sceneNow as Record<string, unknown>, 1920, 1080)
+                : annotType === 'valueLiquidity'
+                  ? valueLiquidityAnnotator(sceneNow as Record<string, unknown>, 1920, 1080)
+                  : null;
         drawAnnotatorPass(ctx, {
           x: annotAnchor ? annotAnchor.x : hostTarget[0],
           y: annotAnchor ? annotAnchor.y : hostTarget[1],
@@ -2131,11 +2144,20 @@ export function drawFrame(
   // screen space UNDER the captions, skipped during chapter cards.
   drawReHook(ctx, beat.chapter, bt, isStatementScene
     || beat.beat.scene.type === 'checklist'
+    // PREMIUM-10 F05 (owner report — text-on-text): chapter 10's re-hook
+    // printed over the comment prompt's OWN question card ("Which matters
+    // most in YOUR mandate?" verified 27:07) — the same collision the CO-3
+    // note already prosecuted for checklist. Same suppression applies.
+    || beat.beat.scene.type === 'commentPrompt'
     || Boolean((tl.chapterCards || []).some((c: { startMs: number; endMs: number }) => t >= c.startMs && t < c.endMs)));
   drawCaptions(ctx, DW, DH, t, tl.captionLines, {
     mode: opts.captions,
     maxRows: isOneRowScene ? 1 : 2,
     maxWords: isOneRowScene ? 6 : 8,
+    // PREMIUM-10 F05: the cold open's rig-2.55 banker owns the right half —
+    // his caption seats at the left margin (the centered pill structurally
+    // cannot yield out of a hero-rig body envelope; the gate proved it).
+    seatLeft: String(beat.beat.scene.type) === 'letterReveal',
     // PHASE-0 (§7-D2): the 16:9 path opts into the caption-vs-headline
     // dedup — while a scene's serif headline is on screen, the karaoke
     // pill stands down for windows that repeat its words.

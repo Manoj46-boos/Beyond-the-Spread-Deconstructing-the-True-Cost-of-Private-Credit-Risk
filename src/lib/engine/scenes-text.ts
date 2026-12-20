@@ -98,6 +98,26 @@ export function bigTextScene(g: SceneCtx): void {
     if (shake.dx !== 0 || shake.dy !== 0) ctx.translate(shake.dx, shake.dy);
   }
   const lines = (s.lines as string[]) || [];
+  // PREMIUM-10 F07d round-3 (panel: the 1500px design fit still became
+  // ~1800px at the ~1.19x camera): the fit bound itself is camera-aware —
+  // line 1 shrinks until its width at the CURRENT camera scale keeps >=24px
+  // on both frame edges, and the block shifts by the same measured width.
+  setFont(ctx, 118, 700, FONT_DISPLAY);
+  const camS4 = Math.max(0.2, camState.scale || 1);
+  const camDX4 = camState.dx || 0;
+  // the slam's own block scale (0.9 + blockTravel at ap=1) multiplies the
+  // camera — the fit must bound the FINAL screen width, so both factors go in
+  const blockS4 = 0.9 + (HERO.blockTravel ?? 0.1);
+  const maxW1 = Math.max(720, 2 * (876 - camDX4) / (camS4 * blockS4));
+  let w1m = ctx.measureText(lines[0] ?? '').width;
+  let l1Fit = 118;
+  while (w1m > maxW1 && l1Fit > 72) {
+    l1Fit -= 2;
+    setFont(ctx, l1Fit, 700, FONT_DISPLAY);
+    w1m = ctx.measureText(lines[0] ?? '').width;
+  }
+  const camR4 = 960 + (1876 - 960 - camDX4) / camS4;
+  const blockShift = Math.min(0, camR4 - (W / 2 + w1m / 2));
   // PART-3 R2 (F-08 — THE PUNCHLINE UNDER THE HOST): line 2 had NO fit check
   // and the host drew at a fixed 1360 — on long punchlines the tail
   // disappeared behind his head ("STILL WANTING ACCES"). Line 2 now
@@ -179,21 +199,19 @@ export function bigTextScene(g: SceneCtx): void {
       // read as "two lines near-equal in scale" — a couplet, not a headline.
       // The hierarchy is now unambiguous: line 1 at 118px (auto-fit to 1660),
       // line 2 at 62px/600 — a 1.9× editorial ratio, statement + kicker.
+      // PREMIUM-10 F07d (round-2 panel — THE STATEMENT SPANNED THE FRAME):
+      // line 1's 1660px fit let the serif run to x=1919 (0px right margin,
+      // verified 26:45). The fit tightens to 1500 design px.
       const size = i === 0 ? 118 : i === 1 ? line2Size : 62;
       // PHASE-0 round 3 (bigText's residual 27% band measured at y 0-48 of
       // 180 — the zone ABOVE line 1's cap): line 1's baseline moves to
       // 0.30H (cap top ~0.21H); line 2 to 0.49H; underline 0.62H; host
       // 0.672H. Top gap ~0.21H < 20% bar. A statement beat starts high and
       // heavy — the top-heavy stack is also the correct editorial read.
-      ctx.translate(W / 2, H * 0.30 + i * 190);
+      ctx.translate(W / 2 + blockShift, H * 0.30 + i * 190);
       ctx.scale(scale, scale);
       if (i === 0) {
-        setFont(ctx, size, 700, FONT_DISPLAY);
-        let s2 = size;
-        while (ctx.measureText(ln).width > 1660 && s2 > 72) {
-          s2 -= 2;
-          setFont(ctx, s2, 700, FONT_DISPLAY);
-        }
+        setFont(ctx, Math.min(size, l1Fit), 700, FONT_DISPLAY);
       } else {
         // PART-3 R2 (F-08): line 2 keeps its measured auto-fit (the shrink
         // loop above already found the size; re-apply it here per line)
@@ -360,9 +378,17 @@ export function bigTextScene(g: SceneCtx): void {
     // defect at feed scale on wide line-2 statements).
     setFont(ctx, line2Size, 600, FONT_DISPLAY);
     const w2m = ctx.measureText(lines[1] ?? '').width;
+    // PREMIUM-10 F04 (owner report — THE HOST ON THE PUNCHLINE): capX was a
+    // fixed staging glide (W/2 - 280 + 620e) that ignored the measured
+    // line-2 width — on "WHAT CAME BACK?" the grip parked ~130px INSIDE the
+    // serif tail and his head plated the "K" (verified 9:20 native crop).
+    // The glide now clamps to the measured clearance band: grip lands ≥150px
+    // right of the punchline's tail, ≤1560 design. Pure function of the text.
+    const capXRaw = W / 2 - 280 + 620 * easeOutCubic(up2);
+    const capXMin = W / 2 + w2m / 2 + 150;
     drawStatementHostUpgraded(ctx, {
       W, H, t: g.sceneT, beatT: g.beatT, d: g.d, sceneKey: g.beat.scene.sceneKey,
-      capX: W / 2 - 280 + 620 * easeOutCubic(up2), capY: H * 0.560, sag, // VFX-R2 P12 (F11): the grip follows the lifted rule
+      capX: Math.min(1560, Math.max(capXRaw, capXMin)), capY: H * 0.560, sag, // VFX-R2 P12 (F11): the grip follows the lifted rule
       textRect: lines.length > 1
         ? { x: W / 2 - w2m / 2, y: H * 0.30 + 190 - 52, w: w2m, h: 104 }
         : undefined,
@@ -2115,7 +2141,12 @@ export function endScreenScene(g: SceneCtx): void {
         // band reads lockup + click target; the plinth carries sources.
         const cw = ctx.measureText(srcLabel).width + 18;
         const chipX = nx + 24;
-        const chipY = H - 56;
+        // PREMIUM-10 F03 (owner report — THE CLIPPED SOURCE CHIP): the chip
+        // sat at H-56, and the end-screen camera push maps that band below
+        // the frame edge — the pill printed half-under the progress bar
+        // (verified 27:30 native crop). H-118 keeps the whole pill inside
+        // the frame at the scene's deepest camera state, clear of the bar.
+        const chipY = H - 118;
         ctx.fillStyle = rgba(PALETTE.card, 0.9);
         roundRect(ctx, chipX, chipY, cw, 36, 18);
         ctx.fill();

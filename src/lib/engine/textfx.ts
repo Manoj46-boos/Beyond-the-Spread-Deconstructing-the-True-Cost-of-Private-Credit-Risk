@@ -38,6 +38,11 @@ export interface CaptionStyle {
   /** v9 (report P0-7): words per sliding window (default 8; host scenes
    *  pass 6 so the single row fits the pill width cap). */
   maxWords?: number;
+  /** PREMIUM-10 F05: seat the pill at the left margin instead of frame
+   *  center — hero-rig scenes (the cold open's rig-2.55 banker) have a
+   *  body envelope the centered 1144px two-row pill cannot yield out of
+   *  (±600px search + vertical escape all blocked, verified by the gate). */
+  seatLeft?: boolean;
   /** PHASE-0 (§7-D2): opt-in caption-vs-headline dedup. Only the 16:9
    *  drawFrame path sets it — the Shorts pipeline calls drawCaptions
    *  directly with its own vertical composition and its captions must
@@ -304,11 +309,14 @@ export function drawCaptions(
   // position with no significant overlap, staying inside the frame.
   // Deterministic in tMs — scrub-safe.
   const pillW = widest + 68;
-  const pillX0 = W / 2 - widest / 2 - 34;
+  // PREMIUM-10 F05: the left seat shifts pill AND rows by the same delta.
+  let pillX0 = W / 2 - widest / 2 - 34;
+  const seatShift = style.seatLeft ? 46 - (W / 2 - widest / 2 - 34) : 0;
+  if (seatShift) pillX0 += seatShift;
   const pillY = baseY - totalH + 4;
-  const protectedRects: Array<{ x: number; y: number; w: number; h: number }> = [];
+  const protectedRects: Array<{ x: number; y: number; w: number; h: number; id?: string }> = [];
   for (const f of guardYieldFixed()) {
-    protectedRects.push({ x: f.x, y: f.y, w: f.w, h: f.h });
+    protectedRects.push({ x: f.x, y: f.y, w: f.w, h: f.h, id: f.id });
   }
   const cam = guardCamera();
   for (const r of guardYieldContent()) {
@@ -318,9 +326,10 @@ export function drawCaptions(
         y: (r.y - 540) * cam.scale + 540 + cam.dy,
         w: r.w * cam.scale,
         h: r.h * cam.scale,
+        id: r.id,
       });
     } else {
-      protectedRects.push({ x: r.x, y: r.y, w: r.w, h: r.h });
+      protectedRects.push({ x: r.x, y: r.y, w: r.w, h: r.h, id: r.id });
     }
   }
   const overlapArea = (a: { x: number; y: number; w: number; h: number }, ox: number, oy = 0): number => {
@@ -341,6 +350,12 @@ export function drawCaptions(
     for (const a of protectedRects) {
       const ov = overlapArea(a, ox, oy);
       if (ov <= 0) continue;
+      // PREMIUM-10 F05 (owner report — the stickman on text; gate evidence
+      // 0:04): a FIGURE band under the pill never plates. The old criterion
+      // (35% of the rect / 22% of the pill) legally ignored a 31% kiss of a
+      // host's feet band; any ≥900px² overlap with a figure now blocks the
+      // seat, same threshold as the guard's own host-vs-pill check.
+      if ((a.id?.startsWith('stickman@') || a.id?.startsWith('hostBody')) && ov >= 900) return true;
       sum += ov;
       const aArea = Math.max(1, a.w * a.h);
       if (ov > 0.35 * aArea) return true;
@@ -421,7 +436,7 @@ export function drawCaptions(
   rows.forEach((row, ri) => {
     const last = ri === rows.length - 1;
     const rowW = measure(row) + (ri === 0 ? ellW : 0) + (last ? trlW : 0);
-    let x = W / 2 - rowW / 2 + shift; // U15: the words ride the pill's yield shift
+    let x = W / 2 - rowW / 2 + shift + seatShift; // U15 yield shift; PREMIUM-10 F05: rides the left seat too
     const y = py + 22 + ri * rowH + fontSize / 2;
     for (const w of row) {
       const spoken = tMs >= w.t;

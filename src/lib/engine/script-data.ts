@@ -550,7 +550,7 @@ export const SCRIPT: ChapterSpec[] = [
         pauseAfter: 650,
         voStyle: 'calm',
         scene: P('capWaterfall', 'c5-waterfall', {
-          mode: 'build', hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557],
+          mode: 'build', hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'point', hostTarget: [1408, 557],
           title: 'The capital-structure waterfall',
           layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'],
           highlight: 0,
@@ -559,7 +559,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: 'A substantial equity cushion can absorb deterioration before the lender\u2019s claim is impaired. A lender with control rights may be able to intervene, negotiate and preserve value rather than wait for a disorderly collapse.',
         pauseAfter: 600,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'cushion', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: 3, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'point', hostTarget: [1408, 557] }),
       },
       {
         vo: 'That matters. Seniority and security should not be dismissed because they are frequently used in marketing.',
@@ -583,7 +583,7 @@ export const SCRIPT: ChapterSpec[] = [
       {
         vo: "The collateral may be worth less than assumed. The business may depend on intangible assets that lose value quickly. Other claims may have priority. A unitranche loan can contain different economic priorities among lenders, so the single 'first lien' label may hide a more complex waterfall. And a first-lien claim on a severely impaired business is still a claim on a severely impaired business.",
         pauseAfter: 700,
-        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'wand', hostTarget: [1408, 557] }),
+        scene: P('capWaterfall', 'c5-waterfall', { mode: 'risks', title: '', layers: ['First lien', 'Other secured claims', 'Junior debt', 'Equity'], highlight: -1, hostSlot: 'right', hostX: 1540, hostRig: 1.45, hostHand: 'point', hostTarget: [1408, 557] }),
       },
       {
         vo: "Fitch's analysis of its 2024 privately monitored ratings portfolio illustrates the dispersion. In eight of eleven bankruptcy or liquidation cases, estimated first-lien recoveries were below 25 percent. But across all 53 defaulting issuers—including restructurings and refinancings—it assessed 22 cases as near-par recoveries.",
@@ -634,13 +634,13 @@ export const SCRIPT: ChapterSpec[] = [
           mode2: 'maintenance',
           // S7/U-2 (presence law): the covenant room gets its presenter — the
           // scene shortens the lane track so the host's target stays certified.
-          hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'wand', hostTarget: [1500, 470],
+          hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 470],
         }),
       },
       {
         vo: 'The value is often timing. A useful covenant can bring the lender to the table before the borrower runs out of cash. A weak covenant can leave the lender waiting while the problem becomes more expensive.',
         pauseAfter: 650,
-        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare', hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'wand', hostTarget: [1500, 470] }),
+        scene: P('covenantClock', 'c6-clock', { mode: 'run', title: '', mode2: 'compare', hostSlot: 'right', hostX: 1700, hostRig: 1.45, hostHand: 'point', hostTarget: [1500, 470] }),
       },
       {
         vo: 'This is where competition can change the economics of private credit without changing the headline yield very much.',
@@ -671,7 +671,7 @@ export const SCRIPT: ChapterSpec[] = [
           // U-REVIEW F3.3 (13:00 — THE EMPTY RIGHT HALF): the 1030 seat
           // left the frame's right 40% bare. The presenter moves to the
           // right aisle, fingertip still on the chips' read edge.
-          hostSlot: 'right', hostX: 1480, hostRig: 1.4, hostHand: 'wand', hostTarget: [1120, 470],
+          hostSlot: 'right', hostX: 1480, hostRig: 1.4, hostHand: 'point', hostTarget: [1120, 470],
           spring: true,
           chips: ['tested only when the RCF is drawn', 'vs a quarterly leverage test on the whole business'],
         }),
@@ -683,13 +683,13 @@ export const SCRIPT: ChapterSpec[] = [
         // fill the center column and the note runs under every standing
         // slot — a presenter would plate both. The seam event carries the
         // content cadence here.)
-        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'wand', hostTarget: [1250, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'headline', title: 'The denominator question', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'point', hostTarget: [1250, 560] }),
       },
       {
         vo: 'If thirty of those earnings are assumed future savings rather than current operating earnings, a lender asking a more conservative question might compare the same debt with eighty. That is 6.25 times.',
         pauseAfter: 650,
         voStyle: 'reveal',
-        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'wand', hostTarget: [1250, 560] }),
+        scene: P('leverageMath', 'c6-leverage', { mode: 'adjusted', title: '', hostSlot: 'right', hostX: 1500, hostRig: 1.45, hostHand: 'point', hostTarget: [1250, 560] }),
       },
       {
         vo: 'This is an illustration, not an allegation about a named company. Some adjustments are legitimate. The issue is whether projected improvements arrive—and whether the covenant gives the lender room to act when they do not.',
@@ -1169,7 +1169,7 @@ export const SCRIPT: ChapterSpec[] = [
           // log); a grip that cannot land reads as a hover. The verb is a
           // point-at (honest max extension along the aim), which lands the
           // fingertip exactly at the card-edge line.
-          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'wand', hostTarget: [540, 500],
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'point', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?'],
         }),
       },
@@ -1194,7 +1194,7 @@ export const SCRIPT: ChapterSpec[] = [
           // A6: with the card pushed right (510-1750), the host flips to
           // the card's LEFT edge — the old right-side seat at 1700 stood
           // inside the card and crossed the checkbox rail.
-          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'wand', hostTarget: [540, 500],
+          hostSlot: 'left', hostX: 280, hostRig: 1.3, hostHand: 'point', hostTarget: [540, 500],
           items: ['how much of the income is cash?', 'what protects me before the cash runs out?', 'what do I have a claim on?', 'what happens at maturity?'],
         }),
       },

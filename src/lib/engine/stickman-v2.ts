@@ -25,6 +25,7 @@
  */
 
 import { PALETTE, rgba, roundRect, hexLerp } from './theme';
+import { limbLitFill } from './materials';
 import { clamp, clamp01, hash01, easeOutCubic, easeInOutSine, springTo } from './easing';
 import { registerRect } from './collision';
 import { camState, drawK } from './effects';
@@ -38,6 +39,33 @@ import { frameContext, registerFigureArea } from './composition';
 import { notePropDraw } from './scene-props';
 
 const D2R = Math.PI / 180;
+
+/**
+ * PREMIUM-10 U3 — the flip state of the figure currently drawing, consumed
+ * by limbLitFill so a mirrored host is still lit from the SCREEN's
+ * upper-right (the one-light law holds in local rig space). Set at
+ * drawStickmanV2 entry, like the module's other live-palette state.
+ */
+let FLIP_CUR = 1;
+
+/** Local colour multiplier (hex/rgb/rgba) — the torso gradient helper.
+ *  Kept beside FLIP_CUR so the lit-torso edit stays self-contained. */
+function mulColLocal(col: string, mul: number): string {
+  const s = col.trim();
+  const cl = (v: number) => Math.round(Math.max(0, Math.min(255, v * mul)));
+  if (s[0] === '#') {
+    const h = s.length === 4
+      ? [1, 2, 3].map((i) => parseInt(s[i] + s[i], 16))
+      : [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16));
+    return `rgb(${cl(h[0])},${cl(h[1])},${cl(h[2])})`;
+  }
+  const m = /rgba?\(([^)]+)\)/.exec(s);
+  if (m) {
+    const p = m[1].split(',').map((v) => parseFloat(v));
+    return `rgba(${cl(p[0])},${cl(p[1])},${cl(p[2])},${p.length > 3 ? p[3] : 1})`;
+  }
+  return col;
+}
 
 /**
  * PHASE 3 (Composition & value) — the figure's drawn-bbox tracker. One
@@ -656,7 +684,10 @@ function drawnBone(
     qx.push(px); qy.push(py); tx.push(vx / vl); ty.push(vy / vl);
     ww.push(Math.max(lerp2(w0, w1, k), 0.5));
   }
-  ctx.fillStyle = col;
+  // PREMIUM-10 U3 — THE ONE-LIGHT FILL: every limb ribbon fills with the
+  // shared lit gradient (key-facing edge +16%, far edge −22%) instead of a
+  // flat hex — the figure finally RECEIVES the light its shadows claim.
+  ctx.fillStyle = limbLitFill(ctx, x, y, ex, ey, Math.max(w0, w1) / 2, col, FLIP_CUR);
   ctx.beginPath();
   // left offset forward, around the wrist cap, right offset back, around
   // the shoulder cap
@@ -1792,6 +1823,9 @@ export function drawStickmanV2(
   // and the push-off stretch straight from the stride clock (two strikes
   // per cycle, closed form, scrub-safe). Callers passing explicit squash
   // keep it.
+  // PREMIUM-10 U3: publish the flip for the lit-fill layer (limbLitFill
+  // keeps the key light on the SCREEN's upper-right for mirrored hosts).
+  FLIP_CUR = r.flip ? -1 : 1;
   let squash = r.squash ?? 0;
   let stretch = Math.min(1, r.stretch ?? 0);
   if (r.walkPhase !== undefined && r.squash === undefined) {
@@ -2534,7 +2568,16 @@ export function drawStickmanV2(
       ctx.save();
       ctx.translate(boilCo.dx, boilCo.dy);
     }
-    ctx.fillStyle = torsoMass;
+    // PREMIUM-10 U3 — THE LIT TORSO: the ivory jacket mass fills with the
+    // same one-light gradient as the limbs (key-facing side +14%, shadow
+    // side −20% across the chest), flip-aware via FLIP_CUR — the torso
+    // reads as lit volume instead of a flat decal.
+    const torsoLit = FLIP_CUR === 1 ? 1 : -1;
+    const torsoGrad = ctx.createLinearGradient(-torsoLit * wH * 1.15, 0, torsoLit * wH * 1.15, 0);
+    torsoGrad.addColorStop(0, mulColLocal(torsoMass, 0.80));
+    torsoGrad.addColorStop(0.55, torsoMass);
+    torsoGrad.addColorStop(1, mulColLocal(torsoMass, 1.14));
+    ctx.fillStyle = torsoGrad;
     ctx.beginPath();
     ctx.moveTo(rX(0, wH), rY(0, wH));
     ctx.quadraticCurveTo(rX(0.25, wH * 0.7), rY(0.25, wH * 0.7), rX(0.45, wW), rY(0.45, wW));
@@ -2999,8 +3042,16 @@ export function drawStickmanV2(
       let bendP: 1 | -1 = (pt.bend ?? 1) as 1 | -1;
       let ikP = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, bendP);
       {
+        // PREMIUM-10 NEW-5 (panel round-1 — THE FACE-BAND ELBOW): the RG-1
+        // gate covered below-shoulder targets only; an ABOVE-shoulder point
+        // (the grid room's up-right aim) could still ride the elbow into
+        // the face band — the forearm crossed the chin and the pose read
+        // contorted at 7:15 (verified clip-grid f00300). The gate now runs
+        // for every target: below the shoulder the elbow must stay under
+        // the shoulder line; above it, out of the face band (shYp − 30).
+        const elbowCeil = wy >= shYp - 40 ? shYp + 2 : shYp - 30;
         const elbowYp = shYp + Math.cos((ikP.aU * Math.PI) / 180) * U_ARM;
-        if (wy >= shYp - 40 && elbowYp < shYp + 2) {
+        if (elbowYp < elbowCeil) {
           const ikP2 = armIk(shXp, shYp, wx, wy, U_ARM, L_ARM, (-bendP) as 1 | -1);
           const elbowYp2 = shYp + Math.cos((ikP2.aU * Math.PI) / 180) * U_ARM;
           if (elbowYp2 > elbowYp) { bendP = (-bendP) as 1 | -1; ikP = ikP2; }

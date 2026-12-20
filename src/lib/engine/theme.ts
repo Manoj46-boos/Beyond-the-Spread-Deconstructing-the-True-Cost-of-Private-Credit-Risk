@@ -1,4 +1,5 @@
 import { settleSquash } from './easing';
+import { litSurfaceStops } from './materials';
 /**
  * Design system — "MIDNIGHT VAULT": a cinematic, dark-luxury financial
  * documentary look. NOT black — deep midnight navy with ambient gold light,
@@ -346,10 +347,15 @@ export function card(
     roundRect(ctx, x - 3, y - 3, w + 6, h + 6, r + 3);
     ctx.fill();
   }
-  // the glass panel — a vertical sheen so it reads as LIT glass
-  const g = ctx.createLinearGradient(x, y, x, y + h);
-  g.addColorStop(0, mixHex(PALETTE.card, '#FFFFFF', 0.05));
-  g.addColorStop(1, PALETTE.card);
+  // the glass panel — PREMIUM-10 U4 (LIGHT EVERY SURFACE): the sheen was a
+  // vertical wash with no direction; the panel now shades along the
+  // one-light diagonal (key-facing upper-right corner +9% white, lower-left
+  // −8%) so cards answer the same sun as the figure's lit limbs.
+  const litStops = litSurfaceStops(PALETTE.card);
+  const g = ctx.createLinearGradient(x + w * 0.85, y, x + w * 0.12, y + h);
+  g.addColorStop(0, litStops[0]);
+  g.addColorStop(0.55, litStops[1]);
+  g.addColorStop(1, litStops[2]);
   ctx.fillStyle = g;
   roundRect(ctx, x, y, w, h, r);
   ctx.fill();

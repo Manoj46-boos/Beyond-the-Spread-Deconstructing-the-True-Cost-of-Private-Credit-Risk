@@ -22,7 +22,8 @@
     "audio": "node scripts/music-bed.mjs --dur 1548 --out vo/bed.wav && node scripts/sfx-bed.mjs --manifest vo/manifest.json --out vo/sfx.wav && node scripts/build-mix.mjs --vo vo --out vo/mix.wav && bash scripts/master-loudness.sh vo/mix.wav vo/mix-master.wav",
     "retention-gate": "node tools/retention-gate.mjs",
     "figure-check": "node tools/figure-check.mjs",
-    "kaggle": "python3 scripts/kaggle_pipeline.py"
+    "kaggle": "python3 scripts/kaggle_pipeline.py",
+    "gate:premium10": "node tools/gate-premium10.mjs"
   },
   "dependencies": {
     "@andresaya/edge-tts": "^1.9.1",
